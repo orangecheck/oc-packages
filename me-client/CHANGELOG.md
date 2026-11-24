@@ -36,6 +36,19 @@ this file tracks the package's TS / Node / runtime API surface.
   entry's example now send it. The Hono section names the Workers setting
   `process.env` needs.
 
+### Correction to 0.64.0
+
+- 0.64.0's "Now refused" named only `revokeToken` and `exchangeNativeCode` as
+  issuers. `checkOcToken`, `checkOcSession`, `withOcAuth`, `ocAuthExpress` and
+  `ocAuthHono` take their `issuer` by the same rule, so they also refuse
+  everything auth-core 2.34.0 lists under its own "Now refused", a path above
+  all: `http://localhost:3000/stand-in`, which each of them took with auth-core
+  2.33 or earlier, now throws. The adapters throw when they are made;
+  `checkOcToken` and `checkOcSession` when they are called, and they do so
+  under 0.63.0 too once it resolves auth-core 2.34.0. A stand-in that issued
+  from a path issues as its origin instead: it signs `iss` as that origin and
+  serves its keys at `/.well-known/jwks.json` there.
+
 ## [0.71.0] — 2026-12-09
 
 ### Added
