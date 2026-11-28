@@ -2,9 +2,10 @@
 
 **Unreleased (0.0.0, private).** The reference implementation and vectors for
 an account's own keys: the two secrets, what each one derives, the lock that
-keeps them, and the public records that say who holds the identity key. The
-normative text will move to a spec repo; until then this file is it, and the
-section numbers below are the ones the source comments cite.
+keeps them, the public records that say who holds the identity key, and the
+handover of a custodial key to its user. The normative text will move to a
+spec repo; until then this file is it, and the section numbers below are the
+ones the source comments cite.
 
 ## §1 Two secrets
 
