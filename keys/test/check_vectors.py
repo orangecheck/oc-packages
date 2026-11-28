@@ -140,19 +140,6 @@ def handover_aad(f):
     return ("\n".join(lines) + "\n").encode()
 
 
-def authorize_text(i):
-    lines = [
-        "oc-keys:authorize:v1",
-        f"did_oc: {i['did_oc']}",
-        f"address: {i['address']}",
-        f"operation: {i['operation']}",
-        f"credential_id: {i.get('credential_id', '-')}",
-        f"nonce: {i['nonce']}",
-        "audience: ochk.io",
-    ]
-    return "\n".join(lines) + "\n"
-
-
 # The BIP-39 English list, pinned to the hash of bitcoin/bips bip-0039/english.txt.
 WORDLIST_SHA256 = "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
 
@@ -593,10 +580,6 @@ def main(path):
                     assert plain is not None and len(plain) == 32, (v["id"], c["name"])
                 else:
                     assert c["expected"]["reason"] == "open_failed" and plain is None, (v["id"], c["name"])
-                checked += 1
-        elif cat == "authorize":
-            for c in v["cases"]:
-                assert authorize_text(c["input"]) == c["expected"]["text"], (v["id"], c["name"])
                 checked += 1
         elif cat == "takeover_request":
             # kr03's envelope, less the issuer's signature.

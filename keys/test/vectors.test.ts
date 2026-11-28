@@ -10,7 +10,6 @@ import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 import { verifySignature } from '@orangecheck/bip322';
 
-import { authorizeText } from '../src/authorize';
 import { fromB64url, fromHex, toHex, utf8 } from '../src/bytes';
 import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, identityKeys, secretToMnemonic } from '../src/derive';
 import { custodySealAad, handoverAad, openCustodySeal, openHandover, sealHandover, type HandoverFields } from '../src/handover';
@@ -272,19 +271,6 @@ describe('handover vectors', () => {
         expect(r).toEqual(c.expected);
     });
 
-    it.each<Case>(flat('authorize'))('$label', (c: Any) => {
-        const i = c.input;
-        const text = authorizeText({
-            didOc: i.did_oc,
-            address: i.address,
-            operation: i.operation,
-            ...(i.credential_id === undefined ? {} : { credentialId: i.credential_id }),
-            nonce: i.nonce,
-        });
-        expect(text).toBe(c.expected.text);
-        expect(verifySignature(i.address, text, c.expected.address_sig)).toBe(true);
-    });
-
     it.each<Case>(flat('takeover_request'))('$label', (c: Any) => {
         const i = c.input;
         const request = signTakeover({ binding: i.binding, keys: identityKeys(hex(i.identity_secret)), issuer: i.issuer, since: i.since });
@@ -306,7 +292,7 @@ describe('handover vectors', () => {
     it('holds every handover category, so none silently stops being read', () => {
         const count = (cat: string) => flat(cat).length;
         expect(
-            ['custody_seal', 'custody_seal_refused', 'handover', 'handover_refused', 'authorize', 'takeover_request'].map(count)
-        ).toEqual([1, 6, 1, 9, 2, 1]);
+            ['custody_seal', 'custody_seal_refused', 'handover', 'handover_refused', 'takeover_request'].map(count)
+        ).toEqual([1, 6, 1, 9, 1]);
     });
 });

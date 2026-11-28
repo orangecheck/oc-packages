@@ -10,7 +10,6 @@ import { gcm } from '@noble/ciphers/aes';
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 
-import { authorizeText } from '../src/authorize';
 import { concat, toB64url, toHex, utf8 } from '../src/bytes';
 import {
     deriveIdentity,
@@ -542,21 +541,6 @@ export async function buildVectors(): Promise<unknown> {
     });
     // kr03's envelope before the issuer signs it: what signTakeover gives, with fixed BIP-340 aux bytes.
     const { issuer_sig: _issuerSig, ...takeoverRequestA } = envTakeoverA;
-    const authorize = (operation: 'add_passkey' | 'phrase_copy', nonceHex: string, credentialId?: string) => {
-        const input = { didOc: DID_A, address: idA.address, operation, nonce: nonceHex, ...(credentialId ? { credentialId } : {}) };
-        const text = authorizeText(input);
-        return {
-            name: operation,
-            input: {
-                did_oc: DID_A,
-                address: idA.address,
-                operation,
-                ...(credentialId ? { credential_id: credentialId } : {}),
-                nonce: nonceHex,
-            },
-            expected: { text, address_sig: signMessage(idA.address, text, KEYS_A.addressKey) },
-        };
-    };
 
     const derivation = (id: string, I: Uint8Array, W: Uint8Array, description: string) => {
         const identity = deriveIdentity(I);
@@ -2376,16 +2360,6 @@ export async function buildVectors(): Promise<unknown> {
             },
             {
                 id: 'kx05',
-                category: 'authorize',
-                description:
-                    "the text A's identity address signs to change A's lock credentials after takeover, with that signature",
-                cases: [
-                    authorize('add_passkey', toHex(label('authorize nonce add_passkey')), toB64url(CRED_2)),
-                    authorize('phrase_copy', toHex(label('authorize nonce phrase_copy'))),
-                ],
-            },
-            {
-                id: 'kx06',
                 category: 'takeover_request',
                 description:
                     "what the frame sends once it holds A's identity secret: kr03's takeover and A's two signatures, before the issuer's. BIP-340 draws fresh aux bytes, so another nostr_sig that verifies is as good",

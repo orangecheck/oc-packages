@@ -6932,40 +6932,6 @@
     },
     {
       "id": "kx05",
-      "category": "authorize",
-      "description": "the text A's identity address signs to change A's lock credentials after takeover, with that signature",
-      "cases": [
-        {
-          "name": "add_passkey",
-          "input": {
-            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
-            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
-            "operation": "add_passkey",
-            "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
-            "nonce": "af3c62fb379610badcf5c370b4e84d23737eac72816d4719f765fdb549e4b171"
-          },
-          "expected": {
-            "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: add_passkey\ncredential_id: wwqc33JT8jl3Si4y_RUjjg\nnonce: af3c62fb379610badcf5c370b4e84d23737eac72816d4719f765fdb549e4b171\naudience: ochk.io\n",
-            "address_sig": "AkcwRAIgUHIRCRZGcNUy/IfipPqxpH/9bFD6prwNKluXhsB4rrECIAVW3fYPSMQT5wpXdJUBh0GebRVnzoaSLCTWurM3mBvzASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-          }
-        },
-        {
-          "name": "phrase_copy",
-          "input": {
-            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
-            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
-            "operation": "phrase_copy",
-            "nonce": "d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb"
-          },
-          "expected": {
-            "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: phrase_copy\ncredential_id: -\nnonce: d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb\naudience: ochk.io\n",
-            "address_sig": "AkgwRQIhAKSK3+mAACjUKDJ2zSnPFbDkuaE2xJ5KrkXngMlOYMFiAiAIqWn7WIGefLE5dI/ga01VZi/Bc3GXXZTnwPzhS/9LswEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-          }
-        }
-      ]
-    },
-    {
-      "id": "kx06",
       "category": "takeover_request",
       "description": "what the frame sends once it holds A's identity secret: kr03's takeover and A's two signatures, before the issuer's. BIP-340 draws fresh aux bytes, so another nostr_sig that verifies is as good",
       "input": {

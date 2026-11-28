@@ -16,7 +16,5 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - The handover (README §7): `openCustodySeal` for the opener, `sealHandover`,
   and `newFrameKey` and `openHandover` for the key frame, on HPKE base mode
   with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM.
-- `authorizeText` (README §8): the `oc-keys:authorize:v1` text an identity
-  address signs to change its lock credentials after takeover.
-- `test-vectors/keys-v1.json`: 98 vectors, the `kx` handover and
-  authorization vectors among them.
+- `test-vectors/keys-v1.json`: 97 vectors, the `kx` handover vectors
+  among them.
