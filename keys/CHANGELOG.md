@@ -44,7 +44,11 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - A record outside its issuer's term is noise, a custodial binding the
   address's own key signed included (README §4, KEY-HOLDER §5): a leaked old
   issuer key, or the current one with a since block below its term, cannot
-  refuse a plain address. The caller MUST pass the height of every anchor it
-  verified.
+  refuse a plain address.
+- A record copy's anchor has no default (README §4): `anchoredAt` is the
+  height its checked proof attests, or `null` for none. A copy with neither
+  refuses the read with `anchor_unchecked`, in every reader and both
+  single-record checks, so a caller that skipped the proofs gets no plain
+  Bitcoin.
 - `test-vectors/keys-v1.json`: 112 vectors, the `kx` handover and re-seal,
   `ko` opener text and `ka` lock authorization vectors among them.

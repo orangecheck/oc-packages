@@ -378,12 +378,17 @@ export async function buildVectors(): Promise<unknown> {
         new_sig: signMessage(STRANGER, rotation, STRANGER_KEY),
     };
 
-    // A read of the issuer tag.
-    const read = (records: { envelope: unknown; anchoredAt?: number }[], complete = true) => ({ complete, records });
+    // A read of a tag: each copy's anchor is a height the caller checked, or null where it has no proof that verifies.
+    const read = (records: { envelope: unknown; anchoredAt?: number }[], complete = true) => ({
+        complete,
+        records: records.map(({ envelope, anchoredAt }) => ({ envelope, anchoredAt: anchoredAt ?? null })),
+    });
     const found = (records: [unknown, number?][], complete = true) => ({
         complete,
-        records: records.map(([envelope, anchoredAt]) => (anchoredAt === undefined ? { envelope } : { envelope, anchoredAt })),
+        records: records.map(([envelope, anchoredAt]) => ({ envelope, anchoredAt: anchoredAt ?? null })),
     });
+    // A copy whose anchor the caller did not check: neither a height nor null.
+    const unchecked = (envelope: unknown) => ({ envelope });
     const A_SET = found([
         [envBindingA, ANCHOR.bindingA],
         [envTakeoverA, ANCHOR.takeoverA],
@@ -485,7 +490,7 @@ export async function buildVectors(): Promise<unknown> {
     const walletCase = (
         address: string,
         addressRecords: ReturnType<typeof found>,
-        walletRecords: ReturnType<typeof found>,
+        walletRecords: { complete: boolean; records: { envelope: unknown; anchoredAt?: number | null }[] },
         expected: unknown,
         extra: { name?: string; at?: number; wallet?: string } = {}
     ) => ({
@@ -914,7 +919,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr02',
                 category: 'record',
                 description: 'user binding (passkey first): issuer, identity address and Nostr key',
-                input: { envelope: envBindingB },
+                input: { envelope: envBindingB, anchoredAt: null },
                 expected: { ok: true, id: recordId(bindingB), type: 'binding', signed: { issuer: true, address: true } },
             },
             {
@@ -928,14 +933,14 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr04',
                 category: 'record',
                 description: "retire of C's custodial binding: the issuer's signature alone",
-                input: { envelope: envRetireC },
+                input: { envelope: envRetireC, anchoredAt: null },
                 expected: { ok: true, id: recordId(retireC), type: 'retire', signed: { issuer: true, address: false } },
             },
             {
                 id: 'kr05',
                 category: 'record',
                 description: "signature by the wrong address: the takeover's address_sig is B's",
-                input: { envelope: takeoverWrongAddressSig },
+                input: { envelope: takeoverWrongAddressSig, anchoredAt: null },
                 expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
             },
             {
@@ -945,22 +950,22 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'no address_sig',
-                        input: { envelope: bindingNoAddressSig },
+                        input: { envelope: bindingNoAddressSig, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } },
                     },
                     {
                         name: 'no nostr_sig',
-                        input: { envelope: bindingNoNostrSig },
+                        input: { envelope: bindingNoNostrSig, anchoredAt: null },
                         expected: { ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } },
                     },
                     {
                         name: "address_sig by B's address",
-                        input: { envelope: bindingOtherAddressSig },
+                        input: { envelope: bindingOtherAddressSig, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "nostr_sig by B's Nostr key",
-                        input: { envelope: bindingOtherNostrSig },
+                        input: { envelope: bindingOtherNostrSig, anchoredAt: null },
                         expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
                     },
                 ],
@@ -969,14 +974,14 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr07',
                 category: 'record',
                 description: 'issued and signed by an issuer the verifier does not trust',
-                input: { envelope: envStrangerBinding },
+                input: { envelope: envStrangerBinding, anchoredAt: null },
                 expected: { ok: false, reason: 'issuer_unknown', signed: { issuer: false, address: false } },
             },
             {
                 id: 'kr08',
                 category: 'record',
                 description: "names the trusted issuer, but the issuer signature is another key's",
-                input: { envelope: forgedIssuerSig },
+                input: { envelope: forgedIssuerSig, anchoredAt: null },
                 expected: { ok: false, reason: 'issuer_sig_invalid', signed: { issuer: false, address: true } },
             },
             {
@@ -1001,7 +1006,7 @@ export async function buildVectors(): Promise<unknown> {
                     ['a wallet link as an address record', linkA],
                 ].map(([name, record]) => ({
                     name,
-                    input: { envelope: { record, issuer_sig: issuerSignAs(record!, ISSUER_KEY) } },
+                    input: { envelope: { record, issuer_sig: issuerSignAs(record!, ISSUER_KEY) }, anchoredAt: null },
                     expected: { ok: false, reason: 'not_canonical', signed: { issuer: false, address: false } },
                 })),
             },
@@ -1012,12 +1017,12 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "977100's hash at height 977000",
-                        input: { envelope: signed(offChain, ISSUER_KEY, KEYS_A) },
+                        input: { envelope: signed(offChain, ISSUER_KEY, KEYS_A), anchoredAt: null },
                         expected: { ok: false, reason: 'since_not_on_chain', signed: { issuer: true, address: true } },
                     },
                     {
                         name: 'a height the verifier has no header for',
-                        input: { envelope: signed(unknownHeight, ISSUER_KEY, KEYS_A) },
+                        input: { envelope: signed(unknownHeight, ISSUER_KEY, KEYS_A), anchoredAt: null },
                         expected: { ok: false, reason: 'since_unverified', signed: { issuer: true, address: true } },
                     },
                 ],
@@ -1026,14 +1031,14 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr11',
                 category: 'record',
                 description: "the takeover's nostr_sig is by B's Nostr key",
-                input: { envelope: nostrWrongKey },
+                input: { envelope: nostrWrongKey, anchoredAt: null },
                 expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
             },
             {
                 id: 'kr12',
                 category: 'record',
                 description: 'a user binding with no identity signature',
-                input: { envelope: userMissingAddressSig },
+                input: { envelope: userMissingAddressSig, anchoredAt: null },
                 expected: { ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } },
             },
             {
@@ -1058,12 +1063,12 @@ export async function buildVectors(): Promise<unknown> {
                     },
                     {
                         name: 'old issuer, no anchor',
-                        input: { envelope: envBindingD },
+                        input: { envelope: envBindingD, anchoredAt: null },
                         expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
                     },
                     {
                         name: 'current issuer, a since block before its term',
-                        input: { envelope: signed(tooEarly, ISSUER_KEY, KEYS_A) },
+                        input: { envelope: signed(tooEarly, ISSUER_KEY, KEYS_A), anchoredAt: null },
                         expected: { ok: false, reason: 'issuer_not_yet', signed: { issuer: false, address: true } },
                     },
                 ],
@@ -1071,9 +1076,19 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'kr14',
                 category: 'record',
-                description: 'an anchor at or below the since block cannot be',
-                input: { envelope: envBindingA, anchoredAt: 977000 },
-                expected: { ok: false, reason: 'bad_anchor', signed: { issuer: true, address: true } },
+                description: 'the anchor: one at or below the since block cannot be, and the caller gives a height it checked or null, never nothing',
+                cases: [
+                    {
+                        name: 'anchored at its since block',
+                        input: { envelope: envBindingA, anchoredAt: 977000 },
+                        expected: { ok: false, reason: 'bad_anchor', signed: { issuer: true, address: true } },
+                    },
+                    {
+                        name: 'its anchor not checked',
+                        input: unchecked(envBindingA),
+                        expected: { ok: false, reason: 'anchor_unchecked', signed: { issuer: true, address: true } },
+                    },
+                ],
             },
             {
                 id: 'kr15',
@@ -1082,32 +1097,32 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "A's binding signatures on A's takeover",
-                        input: { envelope: { ...envTakeoverA, ...mint } },
+                        input: { envelope: { ...envTakeoverA, ...mint }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding nostr_sig on A's takeover",
-                        input: { envelope: { ...envTakeoverA, nostr_sig: mint.nostr_sig } },
+                        input: { envelope: { ...envTakeoverA, nostr_sig: mint.nostr_sig }, anchoredAt: null },
                         expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
                     },
                     {
                         name: "A's binding signatures on a binding of A's address to another did:oc",
-                        input: { envelope: { ...signed(bindA2), ...mint } },
+                        input: { envelope: { ...signed(bindA2), ...mint }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding signatures on a user binding of A's address",
-                        input: { envelope: { ...signed(flipA), ...mint } },
+                        input: { envelope: { ...signed(flipA), ...mint }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding signatures on a retire of A's binding",
-                        input: { envelope: { ...signed(retireA), ...mint } },
+                        input: { envelope: { ...signed(retireA), ...mint }, anchoredAt: null },
                         expected: { ok: false, reason: 'custodial_key_signed', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "a retire of C's binding signed by C's own key",
-                        input: { envelope: { ...envRetireC, ...identitySignAny(retireC, KEYS_C) } },
+                        input: { envelope: { ...envRetireC, ...identitySignAny(retireC, KEYS_C) }, anchoredAt: null },
                         expected: { ok: false, reason: 'custodial_key_signed', signed: { issuer: true, address: true } },
                     },
                 ],
@@ -1212,7 +1227,8 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ki08',
                 category: 'issuers',
-                description: 'a copy of the hand-over anchored at its since block, beside a good copy: refused, in any order',
+                description:
+                    'a copy of the hand-over anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order',
                 cases: [
                     {
                         name: 'the bad copy first',
@@ -1246,6 +1262,14 @@ export async function buildVectors(): Promise<unknown> {
                             ]),
                         },
                         expected: { ok: false, reason: 'bad_anchor' },
+                    },
+                    {
+                        name: 'a copy whose anchor was not checked',
+                        input: {
+                            named: ISSUER,
+                            lookup: { complete: true, records: [{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, unchecked(envRotation)] },
+                        },
+                        expected: { ok: false, reason: 'anchor_unchecked' },
                     },
                 ],
             },
@@ -1548,7 +1572,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh14',
                 category: 'key_holder',
                 description:
-                    "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not",
+                    "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not; a copy whose anchor the caller did not check refuses the read",
                 cases: [
                     {
                         name: 'anchored before',
@@ -1566,9 +1590,14 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'unbound' },
                     },
                     {
-                        name: 'no anchor: why a verifier MUST check anchors',
+                        name: 'no proof that verifies: noise, so the hand-over waits for every old record to be anchored',
                         input: { address: idD.address, lookup: found([[envBindingD]]) },
                         expected: { status: 'unbound' },
+                    },
+                    {
+                        name: 'its anchor not checked: refused, never plain Bitcoin',
+                        input: { address: idD.address, lookup: { complete: true, records: [unchecked(envBindingD)] } },
+                        expected: { status: 'refused', reason: 'anchor_unchecked' },
                     },
                 ],
             },
@@ -2300,7 +2329,7 @@ export async function buildVectors(): Promise<unknown> {
                     },
                     {
                         name: 'by the identity',
-                        input: { envelope: envUnlinkByIdentity },
+                        input: { envelope: envUnlinkByIdentity, anchoredAt: null },
                         expected: { ok: true, id: recordId(unlinkA), type: 'wallet-unlink', signed: { address: true, wallet: false } },
                     },
                 ],
@@ -2312,22 +2341,22 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'no identity signature',
-                        input: { envelope: { record: linkA, wallet_sig: envLinkA.wallet_sig } },
+                        input: { envelope: { record: linkA, wallet_sig: envLinkA.wallet_sig }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_missing', signed: { address: false, wallet: true } },
                     },
                     {
                         name: 'no wallet signature',
-                        input: { envelope: { record: linkA, address_sig: envLinkA.address_sig } },
+                        input: { envelope: { record: linkA, address_sig: envLinkA.address_sig }, anchoredAt: null },
                         expected: { ok: false, reason: 'wallet_sig_missing', signed: { address: true, wallet: false } },
                     },
                     {
                         name: "the wallet signature is B's wallet's",
-                        input: { envelope: { ...envLinkA, wallet_sig: signMessage(WALLET_B.address, linkA, WALLET_B.addressKey) } },
+                        input: { envelope: { ...envLinkA, wallet_sig: signMessage(WALLET_B.address, linkA, WALLET_B.addressKey) }, anchoredAt: null },
                         expected: { ok: false, reason: 'wallet_sig_invalid', signed: { address: true, wallet: false } },
                     },
                     {
                         name: 'an unlink with neither',
-                        input: { envelope: { record: unlinkA } },
+                        input: { envelope: { record: unlinkA }, anchoredAt: null },
                         expected: { ok: false, reason: 'unsigned', signed: { address: false, wallet: false } },
                     },
                 ],
@@ -2345,7 +2374,7 @@ export async function buildVectors(): Promise<unknown> {
                     ['an address record as a wallet record', bindingA],
                 ].map(([name, record]) => ({
                     name,
-                    input: { envelope: { record, address_sig: signMessage(idA.address, record!, KEYS_A.addressKey) } },
+                    input: { envelope: { record, address_sig: signMessage(idA.address, record!, KEYS_A.addressKey) }, anchoredAt: null },
                     expected: { ok: false, reason: 'not_canonical', signed: { address: false, wallet: false } },
                 })),
             },
@@ -2356,13 +2385,18 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "977100's hash at height 977200",
-                        input: { envelope: linked(linkOffChain, KEYS_A, WALLET_A) },
+                        input: { envelope: linked(linkOffChain, KEYS_A, WALLET_A), anchoredAt: null },
                         expected: { ok: false, reason: 'since_not_on_chain', signed: { address: true, wallet: true } },
                     },
                     {
                         name: 'anchored at its since block',
                         input: { envelope: envLinkA, anchoredAt: 977200 },
                         expected: { ok: false, reason: 'bad_anchor', signed: { address: true, wallet: true } },
+                    },
+                    {
+                        name: 'its anchor not checked',
+                        input: unchecked(envLinkA),
+                        expected: { ok: false, reason: 'anchor_unchecked', signed: { address: true, wallet: true } },
                     },
                 ],
             },
@@ -2373,12 +2407,12 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'on a link',
-                        input: { envelope: { ...envLinkA, address_sig: mint.address_sig } },
+                        input: { envelope: { ...envLinkA, address_sig: mint.address_sig }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { address: false, wallet: true } },
                     },
                     {
                         name: 'on an unlink',
-                        input: { envelope: { record: unlinkA, address_sig: mint.address_sig } },
+                        input: { envelope: { record: unlinkA, address_sig: mint.address_sig }, anchoredAt: null },
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { address: false, wallet: false } },
                     },
                 ],
@@ -2462,11 +2496,24 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'kb07',
                 category: 'wallet_link',
-                description: 'a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly',
-                ...walletCase(idA.address, A_SET, found([[envLinkA, LINK_ANCHOR.linkA]], false), {
-                    link: { status: 'refused', reason: 'unavailable' },
-                    verdict: refusedAs('unread'),
-                }),
+                description:
+                    'a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly; one holding a copy whose anchor was not checked: refused',
+                cases: [
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        found([[envLinkA, LINK_ANCHOR.linkA]], false),
+                        { link: { status: 'refused', reason: 'unavailable' }, verdict: refusedAs('unread') },
+                        { name: 'short of the floor' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        { complete: true, records: [...found([[envLinkA, LINK_ANCHOR.linkA]]).records, unchecked(envLinkA)] },
+                        { link: { status: 'refused', reason: 'anchor_unchecked' }, verdict: refusedAs('unresolved') },
+                        { name: 'a copy whose anchor was not checked' }
+                    ),
+                ],
             },
             {
                 id: 'kb08',
