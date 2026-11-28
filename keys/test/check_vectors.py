@@ -5,7 +5,8 @@ the publication tags, and the key-holder rule over records whose signatures
 it takes as given, and the handover: HPKE (RFC 9180) base mode for
 DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, checked first against
 the CFRG vector in test/hpke-cfrg-vector.json, then every custody seal and
-handover rebuilt byte for byte and opened. Written from the README's
+handover rebuilt byte for byte and opened; and the opener's job and call
+texts, with their Ed25519 signatures. Written from the README's
 description and the RFC against Python's standard library and `cryptography`,
 not from the TypeScript.
 
@@ -20,8 +21,9 @@ import os
 import sys
 import unicodedata
 
-from cryptography.exceptions import InvalidTag
+from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -126,6 +128,40 @@ def check_cfrg():
 
 def custody_seal_aad(did_oc, address, kid):
     return b"".join(len(f).to_bytes(4, "big") + f for f in (s.encode() for s in ("oc-custody-seal:v1", did_oc, address, kid)))
+
+
+def job_text(kid, j):
+    """The text a job's signature covers: LF lines, the binding by its SHA-256, one final LF."""
+    lines = [
+        "oc-keys:job:v1",
+        f"kid: {kid}",
+        f"handover_id: {j['handover_id']}",
+        f"takeover_id: {j['takeover_id']}",
+        f"did_oc: {j['did_oc']}",
+        f"address: {j['address']}",
+        f"binding_id: {j['binding_id']}",
+        f"binding_sha256: {hashlib.sha256(j['binding'].encode()).hexdigest()}",
+        f"seal_kid: {j['sealed']['kid']}",
+        f"enc: {j['sealed']['enc']}",
+        f"ct: {j['sealed']['ct']}",
+        f"frame_key: {j['frame_key']}",
+        f"not_after: {j['not_after']}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def request_text(i):
+    """The text an opener call's signature covers: kid, method, path, time, the body's SHA-256."""
+    body = hashlib.sha256(i["body"].encode()).hexdigest()
+    return "\n".join(["oc-key-opener:request:v1", i["kid"], i["method"], i["path"], i["ts"], body]) + "\n"
+
+
+def ed25519_verifies(public_key, sig, text):
+    try:
+        Ed25519PublicKey.from_public_bytes(b64u(public_key)).verify(b64u(sig), text.encode())
+        return True
+    except InvalidSignature:
+        return False
 
 
 def handover_aad(f):
@@ -366,6 +402,13 @@ def main(path):
         k = d["burn_keys"][name]
         assert derive_key_pair(bytes.fromhex(k["ikm"])) == (bytes.fromhex(k["private_key"]), b64u(k["public_key"])), name
         checked += 1
+    signers = {}
+    for name in ("handover_signer", "opener"):
+        k = d["burn_keys"][name]
+        signers[name] = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(k["seed"]))
+        assert signers[name].public_key().public_bytes(Encoding.Raw, PublicFormat.Raw) == b64u(k["public_key"]), name
+        checked += 1
+    handover_pub, opener_pub = d["burn_keys"]["handover_signer"]["public_key"], d["burn_keys"]["opener"]["public_key"]
     for v in d["vectors"]:
         cat = v["category"]
         if cat == "derivation":
@@ -587,6 +630,34 @@ def main(path):
             kr03.pop("issuer_sig")
             assert kr03 == v["expected"], v["id"]
             checked += 1
+        elif cat == "opener_job":
+            i, e = v["input"], v["expected"]
+            text = job_text(i["kid"], i["job"])
+            assert text == e["text"], v["id"]
+            assert hashlib.sha256(i["job"]["binding"].encode()).hexdigest() == e["binding_sha256"], v["id"]
+            # Ed25519 is deterministic: the handover key's own signature is the committed one.
+            assert signers["handover_signer"].sign(text.encode()) == b64u(e["sig"]), v["id"]
+            assert ed25519_verifies(handover_pub, e["sig"], text) and not ed25519_verifies(opener_pub, e["sig"], text), v["id"]
+            checked += 1
+        elif cat == "opener_job_refused":
+            for c in v["cases"]:
+                i = c["input"]
+                assert ed25519_verifies(handover_pub, i["sig"], job_text(i["kid"], i["job"])) == c["expected"]["verifies"], (v["id"], c["name"])
+                checked += 1
+        elif cat == "opener_request":
+            for c in v["cases"]:
+                i, e = c["input"], c["expected"]
+                text = request_text(i)
+                assert text == e["text"], (v["id"], c["name"])
+                assert hashlib.sha256(i["body"].encode()).hexdigest() == e["body_sha256"], (v["id"], c["name"])
+                assert signers["opener"].sign(text.encode()) == b64u(e["sig"]), (v["id"], c["name"])
+                assert ed25519_verifies(opener_pub, e["sig"], text) and not ed25519_verifies(handover_pub, e["sig"], text), (v["id"], c["name"])
+                checked += 1
+        elif cat == "opener_request_refused":
+            for c in v["cases"]:
+                i = c["input"]
+                assert ed25519_verifies(opener_pub, i["sig"], request_text(i)) == c["expected"]["verifies"], (v["id"], c["name"])
+                checked += 1
     print(f"keys-v1: {checked} checks passed in Python")
 
 

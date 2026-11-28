@@ -482,12 +482,47 @@ key that does not derive the fields' address. The X25519 is
 `@hpke/dhkem-x25519`'s, on noble's curve code, so neither end needs WebCrypto's
 X25519; HKDF and AES-GCM use WebCrypto, which every browser with WebAuthn has.
 
+The opener and ochk.io sign to each other with Ed25519 (RFC 8032) over the
+UTF-8 of a text, the signature in unpadded base64url, and each holds the
+other's public key pinned by its kid. ochk.io signs each job with its handover
+key; the opener checks it before it opens anything:
+
+```
+oc-keys:job:v1
+kid: <the handover key's kid>
+handover_id: <uuid, lowercase>
+takeover_id: <uuid, lowercase>
+did_oc: did:oc:<32 hex>
+address: <the identity address>
+binding_id: <the custodial binding's record id>
+binding_sha256: <hex SHA-256 of the stored binding envelope's UTF-8>
+seal_kid: <the custody seal's kid>
+enc: <the custody seal's enc>
+ct: <the custody seal's ct>
+frame_key: <the frame's X25519 public key, unpadded base64url>
+not_after: <the job's last moment, ISO 8601 UTC>
+```
+
+The opener signs each call it makes to ochk.io, the body by its exact bytes:
+
+```
+oc-key-opener:request:v1
+<the opener key's kid>
+<method>
+<path>
+<the time, Unix seconds>
+<hex SHA-256 of the body>
+```
+
+Each text ends with one final LF. `jobText` and `requestText` build them; the
+`ko` vectors pin both, with signatures by two burn keys.
+
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 97 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 101 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
-`kw`, wallet link `kb` and its copies `kc`, publication `kn`, and the
-handover `kx`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
+`kw`, wallet link `kb` and its copies `kc`, publication `kn`, the
+handover `kx`, and the opener's texts `ko`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
 - Every secret and private key in it is a **disclosed burn key**, derived from
@@ -518,9 +553,12 @@ Two cross-checks outside the TypeScript:
   `wallet_link` vector; and the handover, with its own HPKE written from
   RFC 9180 and checked first against the CFRG vector in
   `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
-  custody seal and handover rebuilt byte for byte and opened, every refusal. Its only curve math is X25519, so it takes
-  signatures as given, and `wallet_link_copies` (copies with bad signatures)
-  is for a checker that can verify BIP-322.
+  custody seal and handover rebuilt byte for byte and opened, every refusal;
+  and the opener's job and call texts, each signature made again and checked
+  under its pin and not the other's. Its only curve math is X25519 and
+  Ed25519, so it takes the records' signatures as given, and
+  `wallet_link_copies` (copies with bad signatures) is for a checker that can
+  verify BIP-322.
 - `test/fedimint-xcheck/`: Fedimint's own HKDF crate and rust-bip39 print
   the root and client secrets `test/derive.test.ts` pins.
 
