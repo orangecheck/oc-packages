@@ -112,6 +112,34 @@ on the key frame's own host (keys.ochk.app), not ochk.io. A passkey's PRF
 output is bound to the RP ID it was made under, so a passkey made for another
 host gives another output and opens nothing.
 
+**Changing the lock** (KEY-HOLDER §3.2). Once the person holds the key,
+adding or removing a passkey and storing the phrase copy each need a BIP-322
+signature by the identity address over this text, made in the key frame,
+beside the session (`authorizeText`, `authorizeSign`):
+
+```
+oc-keys:authorize:v1
+did_oc: did:oc:<32 hex>
+address: <the identity address>
+operation: add_passkey | remove_passkey | phrase_copy
+credential_id: <unpadded base64url> | -
+nonce: <ochk.io's challenge, 64 hex>
+audience: ochk.io
+```
+
+`credential_id` names the passkey added or removed, and is `-` for the phrase
+copy. ochk.io checks it with `checkAuthorize`, from its own values and the
+signature alone, in order, stopping at the first failure:
+1. every field as the text carries it, and a signature (`malformed`);
+2. the address's key holder: a read that resolves nothing
+   (`holder_unresolved`), or anything but `holder: user` under this did:oc
+   (`not_user_held`);
+3. a signature by the address over exactly that text (`sig_invalid`).
+
+It then accepts each nonce once and never removes the last passkey. The
+header is no record's, verb's or sign-in's, so the signature passes for
+nothing else.
+
 ## §4 Records
 
 Public statements of who holds an address's identity key. The normative text
@@ -519,10 +547,11 @@ Each text ends with one final LF. `jobText` and `requestText` build them; the
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 101 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 104 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
-`kw`, wallet link `kb` and its copies `kc`, publication `kn`, the
-handover `kx`, and the opener's texts `ko`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
+`kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
+`kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
+negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
 - Every secret and private key in it is a **disclosed burn key**, derived from
@@ -549,9 +578,11 @@ Two cross-checks outside the TypeScript:
   terms, resolves nothing;
   the key-holder and signature rules over the records the vectors call good,
   and over each `unbound` case whose records are noise by their shape alone;
-  and the wallet-link rule over every
-  `wallet_link` vector; and the handover, with its own HPKE written from
-  RFC 9180 and checked first against the CFRG vector in
+  the wallet-link rule over every
+  `wallet_link` vector; every lock authorization's text, which fields it
+  refuses to carry, and the check's order, with each signature read as made
+  by `signed_by` over `signed_text`; and the handover, with its own HPKE
+  written from RFC 9180 and checked first against the CFRG vector in
   `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
   custody seal and handover rebuilt byte for byte and opened, every refusal;
   and the opener's job and call texts, each signature made again and checked
