@@ -1,4 +1,4 @@
-import { addressFromPrivateKey } from '@orangecheck/bip322';
+import { addressFromPrivateKey, signMessage } from '@orangecheck/bip322';
 import { describe, expect, it } from 'vitest';
 
 import { deriveWallet, identityKeys, walletKey } from '../src/derive';
@@ -69,6 +69,15 @@ const retire = retireRecord({
 const envB = { record: binding, issuer_sig: issuerSign(binding, ISSUER_KEY), ...possessionSign(binding, KEYS) };
 const envT = { record: takeover, issuer_sig: issuerSign(takeover, ISSUER_KEY), ...identitySign(takeover, KEYS) };
 const envR = { record: retire, issuer_sig: issuerSign(retire, ISSUER_KEY) };
+const binding2 = bindingRecord({
+    didOc: DID,
+    address: KEYS.address,
+    nostr: KEYS.nostr,
+    keyHolder: 'user',
+    issuer: ISSUER,
+    since: { height: 200, block: H },
+});
+const envB2 = { record: binding2, issuer_sig: issuerSign(binding2, ISSUER_KEY), ...identitySign(binding2, KEYS) };
 const all = (...envelopes: unknown[]) => ({ complete: true, records: envelopes.map((envelope) => ({ envelope })) });
 
 describe('record text', () => {
@@ -283,14 +292,34 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(badIssuerSig), ctx)).toEqual({ status: 'unbound' });
         const stranger = { ...ctx, issuers: [{ address: NEXT, from: 0 }] };
         expect(resolveKeyHolder(KEYS.address, all(envB), stranger)).toEqual({ status: 'unbound' });
-        // With no issuer terms a record could be a binding by an issuer the verifier missed; no record is plain Bitcoin.
-        expect(resolveKeyHolder(KEYS.address, all(envB), { ...ctx, issuers: [] })).toEqual({ status: 'refused', reason: 'unavailable' });
-        expect(resolveKeyHolder(KEYS.address, all('noise'), { ...ctx, issuers: [] })).toEqual({ status: 'refused', reason: 'unavailable' });
-        expect(resolveKeyHolder(KEYS.address, all(), { ...ctx, issuers: [] })).toEqual({ status: 'unbound' });
+        // With no issuer terms only a binding or takeover the address's own key signed could count.
+        const none = { ...ctx, issuers: [] };
+        expect(resolveKeyHolder(KEYS.address, all(envB), none)).toEqual({ status: 'refused', reason: 'unavailable' });
+        expect(resolveKeyHolder(KEYS.address, all(envT), none)).toEqual({ status: 'refused', reason: 'unavailable' });
+        expect(resolveKeyHolder(KEYS.address, all('noise', envR), none)).toEqual({ status: 'unbound' });
+        const retireByAddress = { ...envR, address_sig: signMessage(KEYS.address, retire, KEYS.addressKey) };
+        expect(resolveKeyHolder(KEYS.address, all(retireByAddress), none)).toEqual({ status: 'unbound' });
+        // Anyone can publish under any tag: another address's own binding blocks nothing here.
+        expect(resolveKeyHolder(NEXT, all(envB), none)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all({ ...envB, address_sig: envT.address_sig }), none)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all(), none)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all(), { ...none, namedBinding: recordId(binding) })).toEqual({
+            status: 'refused',
+            reason: 'unavailable',
+        });
         // A user binding or a retire under an issuer the verifier does not hold stays noise.
         const user = binding.replace('key_holder: orangecheck', 'key_holder: user').replace(/trust: .*\n/, '');
         const envU = { record: user, issuer_sig: issuerSign(user, ISSUER_KEY), ...identitySign(user, KEYS) };
         expect(resolveKeyHolder(KEYS.address, all(envU, envR), stranger)).toEqual({ status: 'unbound' });
+    });
+
+    it("resolves only the user's key from a read short of the floor", () => {
+        const short = (...envelopes: unknown[]) => ({ ...all(...envelopes), complete: false });
+        expect(resolveKeyHolder(KEYS.address, short(envB, envT), ctx)).toMatchObject({ status: 'bound', holder: 'user', read: 'partial' });
+        for (const records of [short(envB), short(envB, envR), short(), short(envB, envT, envB2)]) {
+            expect(resolveKeyHolder(KEYS.address, records, ctx)).toEqual({ status: 'refused', reason: 'unavailable' });
+        }
+        expect(resolveKeyHolder(KEYS.address, all(envB, envT), ctx)).not.toHaveProperty('read');
     });
 
     it('refuses where an issuer-signed copy is broken and none other verifies', () => {
@@ -392,6 +421,32 @@ describe('judgeSignature', () => {
     it('never accepts a takeover with no anchor as proof a signature came after', () => {
         const unanchored = resolveKeyHolder(KEYS.address, all(envB, envT), ctx);
         expect(judgeSignature(unanchored, { madeAfter: 999 })).toEqual({ accept: true, reason: 'ambiguous_window' });
+    });
+
+    it('reads a short read as unread and a conflict as unresolved', () => {
+        const short = { complete: false, records: [] };
+        expect(judgeSignature(resolveKeyHolder(KEYS.address, short, ctx), { live: true })).toEqual({ accept: false, reason: 'unread' });
+        expect(judgeSignature(resolveKeyHolder(KEYS.address, all(envB, envB2), ctx))).toEqual({ accept: false, reason: 'unresolved' });
+    });
+
+    it('lets a partial read only accept', () => {
+        const records = [{ envelope: envB }, { envelope: envT, anchoredAt: 205 }];
+        const partial = resolveKeyHolder(KEYS.address, { complete: false, records }, ctx);
+        expect(judgeSignature(partial, { madeAfter: 205 })).toEqual({ accept: true, reason: 'after_takeover', read: 'partial' });
+        expect(judgeSignature(partial, { anchoredAt: 200 })).toEqual({ accept: false, reason: 'unread' });
+        expect(judgeSignature(partial, { anchoredAt: -1 })).toEqual({ accept: false, reason: 'bad_evidence' });
+    });
+
+    it('accepts a signature anchored below the custodial binding, held, retired or taken over', () => {
+        const anchored = (...rest: { envelope: unknown; anchoredAt?: number }[]) =>
+            resolveKeyHolder(KEYS.address, { complete: true, records: [{ envelope: envB, anchoredAt: 150 }, ...rest] }, ctx);
+        for (const s of [anchored(), anchored({ envelope: envR }), anchored({ envelope: envT, anchoredAt: 205 })]) {
+            expect(judgeSignature(s, { anchoredAt: 149 })).toEqual({ accept: true, reason: 'before_binding' });
+            expect(judgeSignature(s, { anchoredAt: 150 }).reason).not.toBe('before_binding');
+            expect(judgeSignature(s, { madeAfter: 149 }).reason).not.toBe('before_binding');
+        }
+        const userBorn = resolveKeyHolder(KEYS.address, { complete: true, records: [{ envelope: envB2, anchoredAt: 250 }] }, ctx);
+        expect(judgeSignature(userBorn, { anchoredAt: 201 })).toEqual({ accept: true, reason: 'user_born' });
     });
 });
 
@@ -537,9 +592,54 @@ describe('wallet links', () => {
             accept: false,
             reason: 'wallet_key_refused',
         });
+        // A link names the binding, so one anchored below the binding's own anchor is still the held key's.
+        const heldLate = resolveKeyHolder(KEYS.address, { complete: true, records: [at(envB, 220)] }, ctx);
+        expect(judgeWalletLink({ address: KEYS.address, identity: heldLate, link: state, wallet: unbound })).toEqual({
+            accept: false,
+            reason: 'orangecheck_held',
+        });
         expect(judgeWalletLink({ address: OTHER.address, identity: taken, link: state, wallet: unbound })).toEqual({
             accept: false,
             reason: 'linked_elsewhere',
+        });
+    });
+
+    it('is unread while any of the three reads is short, and unresolved where one conflicts', () => {
+        const state = resolveWalletLink(WALLET.address, read(at(envL, 210)), { blockHash });
+        const unbound = { status: 'unbound' } as const;
+        const short = resolveKeyHolder(KEYS.address, { complete: false, records: [] }, ctx);
+        const shortLink = resolveWalletLink(WALLET.address, { ...read(at(envL, 210)), complete: false }, { blockHash });
+        const conflict = resolveKeyHolder(KEYS.address, all(envB, envB2), ctx);
+        expect(judgeWalletLink({ address: KEYS.address, identity: short, link: state, wallet: unbound })).toEqual({
+            accept: false,
+            reason: 'unread',
+        });
+        expect(judgeWalletLink({ address: KEYS.address, identity: taken, link: shortLink, wallet: unbound })).toEqual({
+            accept: false,
+            reason: 'unread',
+        });
+        expect(judgeWalletLink({ address: KEYS.address, identity: taken, link: state, wallet: short })).toEqual({
+            accept: false,
+            reason: 'unread',
+        });
+        expect(judgeWalletLink({ address: KEYS.address, identity: conflict, link: shortLink, wallet: unbound })).toEqual({
+            accept: false,
+            reason: 'unresolved',
+        });
+        // A wallet that is itself a taken-over address, read in part: a refusal of its signature is unread.
+        const walletRead = { complete: false, records: [at(envB, 110), at(envT, 210)] };
+        const walletPartial = resolveKeyHolder(KEYS.address, walletRead, ctx) as BoundState;
+        const laterTakeover = { ...walletPartial, takeover: { ...walletPartial.takeover!, since: { height: 250, block: H } } };
+        expect(judgeWalletLink({ address: KEYS.address, identity: taken, link: state, wallet: laterTakeover })).toEqual({
+            accept: false,
+            reason: 'unread',
+        });
+        const records = [{ envelope: envB }, { envelope: envT, anchoredAt: 205 }];
+        const partial = resolveKeyHolder(KEYS.address, { complete: false, records }, ctx);
+        expect(judgeWalletLink({ address: KEYS.address, identity: partial, link: state, wallet: unbound })).toEqual({
+            accept: true,
+            reason: 'linked',
+            read: 'partial',
         });
     });
 });

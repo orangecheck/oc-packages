@@ -161,6 +161,7 @@ const summary = (s: KeyHolderState) =>
                     }
                   : {}),
               ...(s.retire ? { retire: s.retire.id, retire_reason: s.retire.reason } : {}),
+              ...(s.read ? { read: s.read } : {}),
           };
 
 const resolve = (input: Any) => {

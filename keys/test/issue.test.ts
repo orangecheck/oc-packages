@@ -261,6 +261,15 @@ describe('readBack', () => {
         });
         expect(r).toMatchObject({ ok: false, reason: 'unavailable' });
     });
+    it("says a short read decides nothing, though the records in hand give the user's key", () => {
+        const r = readBack({
+            address: KEYS.address,
+            expect: { binding: bound.id, holder: 'user' },
+            lookup: { ...complete(bound.envelope, taken), complete: false },
+            ctx,
+        });
+        expect(r).toMatchObject({ ok: false, reason: 'unavailable', state: { holder: 'user', read: 'partial' } });
+    });
     it('says another binding holds the address', () => {
         const second = issueCustodialBinding({ didOc: DID, keys: KEYS, issuer: ISSUER, since: at(300), ctx });
         const r = readBack({ address: KEYS.address, expect: { binding: second.id, holder: 'orangecheck' }, lookup: complete(bound.envelope), ctx });

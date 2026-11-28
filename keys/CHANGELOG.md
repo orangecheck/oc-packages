@@ -27,5 +27,14 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   `oc-keys:authorize:v1` text that adding or removing a passkey and storing
   the phrase copy each need, signed by the identity address. The check reads
   the key holder before the signature.
-- `test-vectors/keys-v1.json`: 104 vectors, the `kx` handover, `ko` opener
+- The unread verdict (README §4, §5, KEY-HOLDER §7, §8). A read short of the
+  floor, or one with no issuer terms to check it under, gives `unread`, which
+  is never final and never plain Bitcoin; `unresolved` is left for records
+  that conflict or fail to verify. A partial read gives the user's key from
+  the records in hand (`read: 'partial'`) and nothing else. With no issuer
+  terms only a binding or takeover the address's own key signed blocks. A
+  signature anchored below the custodial binding's own anchor is accepted as
+  `before_binding`. `judgeWalletLink` reads unread the same way, and
+  `readBack` decides nothing from a partial read.
+- `test-vectors/keys-v1.json`: 108 vectors, the `kx` handover, `ko` opener
   text and `ka` lock authorization vectors among them.

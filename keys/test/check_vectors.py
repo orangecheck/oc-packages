@@ -237,11 +237,19 @@ def earliest(a, b):
 RETIRE = "oc-attest-key:retire:v1"
 
 
-def holder(address, lookup, named_binding=None):
+UNREAD = {"status": "refused", "reason": "unavailable"}
+
+
+def refused(reason):
+    return {"status": "refused", "reason": reason}
+
+
+def holder(address, lookup, named_binding=None, no_terms=False):
     """The key-holder state from records whose signatures are taken as given (README section 4)."""
-    # A record the read missed could refuse what the rest allow.
     if not lookup["complete"]:
-        return {"status": "refused"}
+        # Short of the floor only the user's key resolves, from the records in hand.
+        s = holder(address, dict(lookup, complete=True), named_binding, no_terms)
+        return dict(s, read="partial") if s["status"] == "bound" and s["holder"] == "user" else UNREAD
     recs = {}
     for r in lookup["records"]:
         env = r["envelope"]
@@ -254,25 +262,38 @@ def holder(address, lookup, named_binding=None):
         i = rid(env["record"])
         prev = recs.get(i)
         recs[i] = (head, f, earliest(prev[2] if prev else None, r.get("anchoredAt")))
+    if no_terms:
+        # Without terms only a binding or takeover the address's own key signed could count.
+        own = [r for r in lookup["records"] if "address_sig" in r["envelope"] and fields(r["envelope"]["record"])[0] != RETIRE]
+        return UNREAD if named_binding or any(fields(r["envelope"]["record"])[1].get("address") == address for r in own) else {"status": "unbound"}
     bindings = [(i, f, a) for i, (h, f, a) in recs.items() if h == "oc-attest-key:binding:v1"]
     takeovers = [(i, f, a) for i, (h, f, a) in recs.items() if h == "oc-attest-key:takeover:v1"]
     retires = [(i, f, a) for i, (h, f, a) in recs.items() if h == RETIRE]
     if not bindings:
-        if named_binding or takeovers:
-            return {"status": "refused"}
-        return {"status": "unbound"}
-    assert len(bindings) == 1 and len(takeovers) <= 1
-    bid, b, _ = bindings[0]
+        if takeovers:
+            return refused("takeover_without_binding")
+        return refused("named_binding_missing") if named_binding else {"status": "unbound"}
+    if len(bindings) > 1:
+        return refused("conflicting_bindings")
+    bid, b, b_anchor = bindings[0]
+    if named_binding and named_binding != bid:
+        return refused("named_binding_missing")
     state = {"status": "bound", "born": b["key_holder"], "holder": b["key_holder"], "binding": bid}
+    if b_anchor is not None:
+        state["_binding_anchored_at"] = b_anchor
+    if len(takeovers) > 1:
+        return refused("conflicting_takeovers")
     t = takeovers[0] if takeovers else None
-    assert t is None or t[1]["binding"] == bid
+    if t and t[1]["binding"] != bid:
+        return refused("takeover_without_binding")
     # A retire counts only against the custodial binding it names; after a takeover, only if anchored before it could be made.
     rs = [x for x in retires if x[1]["binding"] == bid and b["key_holder"] == "orangecheck"]
     if t:
         if any(a is not None and a <= int(t[1]["since_height"]) for _, _, a in rs):
-            return {"status": "refused"}
+            return refused("takeover_after_retire")
         rs = []
-    assert len(rs) <= 1
+    if len(rs) > 1:
+        return refused("conflicting_retires")
     r = rs[0] if rs else None
     if t:
         state.update(holder="user", takeover=t[0], takeover_since=int(t[1]["since_height"]))
@@ -281,6 +302,11 @@ def holder(address, lookup, named_binding=None):
     elif r:
         state.update(holder="retired", retire=r[0], retire_reason=r[1]["reason"])
     return state
+
+
+def public(state):
+    """A state as the vectors write it: without this checker's own working fields."""
+    return {k: v for k, v in state.items() if not k.startswith("_")}
 
 
 def looks_good(env, headers):
@@ -303,12 +329,23 @@ def noise_by_shape(env):
 def judge(state, ev):
     """The signature rule (README section 5), from the state alone."""
     if state["status"] == "refused":
-        return {"accept": False, "reason": "unresolved"}
+        return {"accept": False, "reason": "unread" if state["reason"] == "unavailable" else "unresolved"}
     if state["status"] == "unbound":
         return {"accept": True, "reason": "unbound"}
     a, m, live = ev.get("anchoredAt"), ev.get("madeAfter"), ev.get("live")
     if any(h is not None and (not isinstance(h, int) or h < 0) for h in (a, m)) or (a is not None and m is not None and m >= a):
         return {"accept": False, "reason": "bad_evidence"}
+    j = judge_bound(state, a, m, live)
+    if state.get("read") != "partial":
+        return j
+    # From a partial read only an acceptance stands.
+    return dict(j, read="partial") if j["accept"] else {"accept": False, "reason": "unread"}
+
+
+def judge_bound(state, a, m, live):
+    # No key ochk.io holds signed before its binding was anchored.
+    if state["born"] == "orangecheck" and a is not None and a < state.get("_binding_anchored_at", -1):
+        return {"accept": True, "reason": "before_binding"}
     if state["holder"] == "retired":
         return {"accept": False, "reason": "retired"}
     if state["holder"] == "orangecheck":
@@ -439,8 +476,9 @@ def wallet_link(wallet, lookup, at=None):
 def judge_link(address, identity, identity_lookup, link, wallet):
     """Whether the wallet's coins count for the address (README section 6), from the three states."""
     no = lambda reason: {"accept": False, "reason": reason}
-    if "refused" in (link["status"], identity["status"], wallet["status"]):
-        return no("unresolved")
+    states = (link, identity, wallet)
+    if any(x["status"] == "refused" for x in states):
+        return no("unread" if all(x["reason"] == "unavailable" for x in states if x["status"] == "refused") else "unresolved")
     if link["status"] == "none":
         return no("not_linked")
     f = link["_f"]
@@ -453,13 +491,15 @@ def judge_link(address, identity, identity_lookup, link, wallet):
         return no("link_mismatch")
     if "takeover_since" in identity and int(f["since_height"]) < identity["takeover_since"]:
         return no("before_takeover")
-    ev = {"anchoredAt": link["anchored_at"], "madeAfter": int(f["since_height"])}
+    # The link names the binding, so it was made after it.
+    ev = {"anchoredAt": max(link["anchored_at"], identity.get("_binding_anchored_at", 0)), "madeAfter": int(f["since_height"])}
     j = judge(identity, ev)
     if not j["accept"]:
         return no(j["reason"])
-    if not judge(wallet, ev)["accept"]:
-        return no("wallet_key_refused")
-    return {"accept": True, "reason": "linked"}
+    w = judge(wallet, ev)
+    if not w["accept"]:
+        return no("unread" if w["reason"] == "unread" else "wallet_key_refused")
+    return dict({"accept": True, "reason": "linked"}, **({"read": "partial"} if "read" in j or "read" in w else {}))
 
 
 def main(path):
@@ -600,32 +640,35 @@ def main(path):
         elif cat == "key_holder":
             headers = d["chain"]["headers"]
             for c in v.get("cases", [v]):
-                exp = c["expected"]
-                records = c["input"]["lookup"]["records"]
-                no_terms = c["input"].get("issuers") == []
-                if not c["input"]["lookup"]["complete"] or (no_terms and records):
-                    # Short of the floor nothing resolves; nor, with no issuer terms, does a read holding any record.
-                    assert exp == {"status": "refused", "reason": "unavailable"}, (v["id"], c.get("name"))
-                    checked += 1
-                elif no_terms:
-                    # A complete read holding nothing: no issuer bound the address, known or missed.
-                    assert exp == {"status": "unbound"}, (v["id"], c.get("name"))
-                    checked += 1
-                elif "issuers" in c["input"]:
+                exp, i = c["expected"], c["input"]
+                lookup, records = i["lookup"], i["lookup"]["records"]
+                if "issuers" in i and i["issuers"] != []:
                     raise AssertionError((v["id"], c.get("name"), "a vector's own issuer terms are only ever empty"))
+                if "issuers" in i:
+                    # No terms: only the address's own signature counts, and this checker cannot verify one the vector calls bad.
+                    own = [r for r in records if "address_sig" in r["envelope"] and fields(r["envelope"]["record"])[1].get("address") == i["address"]]
+                    if exp == {"status": "unbound"} and own:
+                        continue
+                    assert holder(i["address"], lookup, i.get("namedBinding"), no_terms=True) == exp, (v["id"], c.get("name"))
+                    checked += 1
                 elif exp["status"] == "bound":
                     # The records the vectors call good, and every retire that looks good here: a retire it ignores must change nothing.
                     ids = {exp["binding"], exp.get("takeover"), exp.get("retire")}
-                    good = {"complete": True, "records": [r for r in records if rid(r["envelope"]["record"]) in ids or looks_good(r["envelope"], headers)]}
-                    assert holder(c["input"]["address"], good) == exp, (v["id"], c.get("name"))
+                    good = dict(lookup, records=[r for r in records if rid(r["envelope"]["record"]) in ids or looks_good(r["envelope"], headers)])
+                    assert public(holder(i["address"], good)) == exp, (v["id"], c.get("name"))
+                    checked += 1
+                elif not lookup["complete"]:
+                    # Short of the floor anything but the user's key is unavailable, a conflict among the records in hand included.
+                    assert exp == UNREAD and holder(i["address"], lookup) == UNREAD, (v["id"], c.get("name"))
                     checked += 1
                 elif exp["status"] == "unbound" and all(noise_by_shape(r["envelope"]) or looks_good(r["envelope"], headers) for r in records):
-                    assert holder(c["input"]["address"], c["input"]["lookup"]) == exp, (v["id"], c.get("name"))
+                    assert holder(i["address"], lookup) == exp, (v["id"], c.get("name"))
                     checked += 1
         elif cat == "signature":
-            state = holder(v["input"]["address"], v["input"]["lookup"])
             for c in v["cases"]:
-                assert judge(state, c["evidence"]) == c["expected"], (v["id"], c["evidence"])
+                i = c.get("input", v.get("input"))
+                state = holder(i["address"], i["lookup"], i.get("namedBinding"), no_terms=i.get("issuers") == [])
+                assert judge(state, c["evidence"]) == c["expected"], (v["id"], c.get("name"), c["evidence"])
                 checked += 1
         elif cat == "authorize":
             for c in v["cases"]:
