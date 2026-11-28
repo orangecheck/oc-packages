@@ -467,11 +467,15 @@ opener's private key and a backup still inside its window.
   (`newFrameKey`), keeps the private key in memory, and opens the handover
   with it. The plaintext must be 32 bytes and derive the bound address; the
   frame then checks I's Nostr key against the binding before it locks
-  anything.
+  anything. Once the handover is open, the frame ends the key
+  (`forgetFrameKey`), which zeroes its bytes; a key ended this way opens
+  nothing.
 
 `openCustodySeal` takes the seal's private key as its 32 bytes, and
 `openHandover` takes the frame's as its 32 bytes or as `newFrameKey` made it;
-any other key object is `malformed`. Both answer `{ ok: true, identitySecret }`
+any other key object is `malformed`. A key `newFrameKey` made is known only to
+the copy of this package that made it: a page that loads two copies, or both
+the CommonJS and the ES module build, gets `malformed` from the other. Both answer `{ ok: true, identitySecret }`
 or `{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
 ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
 key that does not derive the fields' address. The X25519 is

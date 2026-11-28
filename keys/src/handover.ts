@@ -201,3 +201,10 @@ export async function newFrameKey(): Promise<{ privateKey: FramePrivateKey; publ
     FRAME_KEYS.add(pair.privateKey);
     return { privateKey: pair.privateKey as unknown as FramePrivateKey, publicKey };
 }
+
+/** In the frame: ends a key newFrameKey made, zeroing its bytes. It opens nothing after; any other object is left as it is. */
+export function forgetFrameKey(key: FramePrivateKey): void {
+    if (!FRAME_KEYS.delete(key as unknown as object)) return;
+    const raw = (key as unknown as { key?: unknown }).key;
+    if (raw instanceof Uint8Array) raw.fill(0);
+}

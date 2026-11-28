@@ -18,5 +18,7 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. Its X25519
   does not need WebCrypto's. A private key is its 32 bytes, or the frame's as
   `newFrameKey` made it; any other key object is `malformed`.
+- `forgetFrameKey` (README §7): the frame ends its key once the handover is
+  open; its bytes are zeroed and it opens nothing after.
 - `test-vectors/keys-v1.json`: 97 vectors, the `kx` handover vectors
   among them.
