@@ -438,8 +438,10 @@ that account's I. That is no more than such an attacker can already do: they
 hold the issuer and session keys and can sign in as any custodial account, and
 a custodial key signs nothing a verifier accepts before its takeover (§5). The
 opener's budget, its alert and its relay check limit this and make it visible;
-they do not stop it. Once an account has taken over, its row holds no seal, and
-getting I needs the opener's private key and a backup still inside its window.
+they do not stop it. An I taken this way keeps signing after the account's own
+takeover, which §5 accepts: the residual of a copy orangecheck kept. Once an
+account has taken over, its row holds no seal, and getting I needs the
+opener's private key and a backup still inside its window.
 
 - **The custody seal.** ochk.io seals each custodial I with HPKE base mode
   (RFC 9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, `info`
@@ -467,8 +469,10 @@ getting I needs the opener's private key and a backup still inside its window.
   frame then checks I's Nostr key against the binding before it locks
   anything.
 
-`openCustodySeal` and `openHandover` answer `{ ok: true, identitySecret }` or
-`{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
+`openCustodySeal` takes the seal's private key as its 32 bytes, and
+`openHandover` takes the frame's as its 32 bytes or as `newFrameKey` made it;
+any other key object is `malformed`. Both answer `{ ok: true, identitySecret }`
+or `{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
 ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
 key that does not derive the fields' address. The X25519 is
 `@hpke/dhkem-x25519`'s, on noble's curve code, so neither end needs WebCrypto's

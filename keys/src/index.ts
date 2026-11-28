@@ -27,7 +27,14 @@ export {
     openHandover,
     sealHandover,
 } from './handover';
-export type { CustodySeal, Handover, HandoverFailure, HandoverFields, HandoverOpened } from './handover';
+export type {
+    CustodySeal,
+    FramePrivateKey,
+    Handover,
+    HandoverFailure,
+    HandoverFields,
+    HandoverOpened,
+} from './handover';
 export { countersignTakeover, issueCustodialBinding, issueRetire, readBack, signTakeover } from './issue';
 export type { Issued, NostrTemplate, ReadBackFailure, TakeoverRefusal, TakeoverRequest } from './issue';
 export {
