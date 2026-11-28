@@ -9382,6 +9382,32 @@
           "expected": {
             "verifies": false
           }
+        },
+        {
+          "name": "ko05's re-seal job signature",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "handover_id": "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc",
+              "not_after": "2026-11-28T12:15:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
         }
       ]
     },

@@ -1,0 +1,109 @@
+import type { CustodySealKey, ResealJobFields } from '../src/index';
+
+import { describe, expect, it } from 'vitest';
+
+import * as root from '../src/index';
+
+// Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
+const ROOT = [
+    'AUTHORIZE_AUDIENCE',
+    'AUTHORIZE_HEADER',
+    'AUTHORIZE_OPERATIONS',
+    'CUSTODIAL_TRUST',
+    'CUSTODY_SEAL_INFO',
+    'D_TAG_PREFIX',
+    'HANDOVER_INFO',
+    'IDENTITY_PATH',
+    'JOB_TEXT_V1',
+    'NOSTR_PATH',
+    'OPENER_REQUEST_V1',
+    'PRF_SALT',
+    'RESEAL_TEXT_V1',
+    'RETIRE_REASONS',
+    'SINCE_DEPTH',
+    'TAKEOVER_TRUST',
+    'WALLET_ACCOUNT_PATH',
+    'WALLET_LINK_ACK',
+    'authorizeSign',
+    'authorizeText',
+    'bindingRecord',
+    'checkAuthorize',
+    'countersignTakeover',
+    'custodySealAad',
+    'deriveIdentity',
+    'deriveWallet',
+    'fedimintClientSecret',
+    'fedimintRootSecret',
+    'forgetFrameKey',
+    'fromB64url',
+    'fromHex',
+    'handoverAad',
+    'identityKeys',
+    'identitySign',
+    'identitySigns',
+    'isDidOc',
+    'isMainnetP2wpkh',
+    'issueCustodialBinding',
+    'issueRetire',
+    'issuerRecord',
+    'issuerSign',
+    'jobText',
+    'judgeSignature',
+    'judgeWalletLink',
+    'lockAad',
+    'lockWithPasskey',
+    'lockWithPhrase',
+    'mnemonicToSecret',
+    'newFrameKey',
+    'openCustodySeal',
+    'openHandover',
+    'openWithPasskey',
+    'openWithPhrase',
+    'p2wpkhAddress',
+    'parseRecord',
+    'passkeyKek',
+    'phraseKek',
+    'possessionSign',
+    'publicationTags',
+    'randomSecret',
+    'readBack',
+    'recordId',
+    'recordText',
+    'requestText',
+    'resealJobText',
+    'resolveIssuers',
+    'resolveKeyHolder',
+    'resolveWalletLink',
+    'retireRecord',
+    'rotationSign',
+    'sealCustody',
+    'sealHandover',
+    'secretToMnemonic',
+    'signTakeover',
+    'takeoverRecord',
+    'toB64url',
+    'toHex',
+    'verifyRecord',
+    'verifyWalletRecord',
+    'walletKey',
+    'walletLinkRecord',
+    'walletLinkSign',
+    'walletUnlinkRecord',
+    'walletUnlinkSign',
+];
+
+describe('the package root', () => {
+    it('exports exactly this list, and no seal that takes a fixed ephemeral key', () => {
+        expect(Object.keys(root).sort()).toEqual(ROOT);
+        expect(root).not.toHaveProperty('sealCustodyWith');
+        expect(root).not.toHaveProperty('sealHandoverWith');
+        expect([root.sealCustody.length, root.sealHandover.length]).toEqual([3, 2]);
+        expect(root.RESEAL_TEXT_V1).toBe('oc-keys:reseal:v1');
+    });
+
+    it('exports the re-seal types', () => {
+        const key: CustodySealKey = { kid: 'kx-2', publicKey: new Uint8Array(32) };
+        const job: Pick<ResealJobFields, 'to_kid'> = { to_kid: key.kid };
+        expect(job.to_kid).toBe('kx-2');
+    });
+});

@@ -549,7 +549,10 @@ the CommonJS and the ES module build, gets `malformed` from the other. Both answ
 or `{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
 ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
 key that does not derive the fields' address, and `sealCustody` one that does
-not derive the bound address. The X25519 is
+not derive the bound address. Neither takes an ephemeral key from its caller:
+each seal draws a fresh one, since two seals to one key under one ephemeral
+would share AES-GCM's key and nonce. Only the vector tests fix it, through
+functions the package root does not export. The X25519 is
 `@hpke/dhkem-x25519`'s, on noble's curve code, so neither end needs WebCrypto's
 X25519; HKDF and AES-GCM use WebCrypto, which every browser with WebAuthn has.
 
