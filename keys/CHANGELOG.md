@@ -36,5 +36,8 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   signature anchored below the custodial binding's own anchor is accepted as
   `before_binding`. `judgeWalletLink` reads unread the same way, and
   `readBack` decides nothing from a partial read.
-- `test-vectors/keys-v1.json`: 108 vectors, the `kx` handover, `ko` opener
-  text and `ka` lock authorization vectors among them.
+- The re-seal (README §7): `sealCustody`, ochk.io's custody seal, which the
+  opener also uses to seal an open seal's I to the next epoch's kid, and
+  `resealJobText`, the text ochk.io's handover key signs for each re-seal job.
+- `test-vectors/keys-v1.json`: 111 vectors, the `kx` handover and re-seal,
+  `ko` opener text and `ka` lock authorization vectors among them.

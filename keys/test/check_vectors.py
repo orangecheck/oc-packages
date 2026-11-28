@@ -150,6 +150,25 @@ def job_text(kid, j):
     return "\n".join(lines) + "\n"
 
 
+def reseal_job_text(kid, j):
+    """The text a re-seal job's signature covers: as a job's, with to_kid in place of the frame key."""
+    lines = [
+        "oc-keys:reseal:v1",
+        f"kid: {kid}",
+        f"reseal_id: {j['reseal_id']}",
+        f"did_oc: {j['did_oc']}",
+        f"address: {j['address']}",
+        f"binding_id: {j['binding_id']}",
+        f"binding_sha256: {hashlib.sha256(j['binding'].encode()).hexdigest()}",
+        f"seal_kid: {j['sealed']['kid']}",
+        f"enc: {j['sealed']['enc']}",
+        f"ct: {j['sealed']['ct']}",
+        f"to_kid: {j['to_kid']}",
+        f"not_after: {j['not_after']}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def request_text(i):
     """The text an opener call's signature covers: kid, method, path, time, the body's SHA-256."""
     body = hashlib.sha256(i["body"].encode()).hexdigest()
@@ -509,7 +528,7 @@ def main(path):
     assert d["constants"]["prf_salt"] == hashlib.sha256(b"oc-keys/v1 prf").hexdigest()
     by_id = {v["id"]: v for v in d["vectors"]}
     checked += check_cfrg()
-    for name in ("custody_seal", "frame", "other_frame"):
+    for name in ("custody_seal", "next_custody_seal", "frame", "other_frame"):
         k = d["burn_keys"][name]
         assert derive_key_pair(bytes.fromhex(k["ikm"])) == (bytes.fromhex(k["private_key"]), b64u(k["public_key"])), name
         checked += 1
@@ -727,6 +746,21 @@ def main(path):
                 else:
                     assert plain is None, (v["id"], c["name"])
                 checked += 1
+        elif cat == "custody_reseal":
+            i, e = v["input"], v["expected"]
+            b, sealed, to = i["bound"], i["sealed"], i["to"]
+            nxt = d["burn_keys"]["next_custody_seal"]
+            assert to == {"kid": nxt["kid"], "public_key": nxt["public_key"]}, v["id"]
+            plain = hpke_open(bytes.fromhex(i["seal_private_key"]), b64u(sealed["enc"]), b"oc-custody:v1", custody_seal_aad(b["did_oc"], b["address"], sealed["kid"]), b64u(sealed["ct"]))
+            assert plain is not None and plain.hex() == e["identity_secret"], v["id"]
+            aad_bytes = custody_seal_aad(b["did_oc"], b["address"], to["kid"])
+            assert aad_bytes.hex() == e["aad"], v["id"]
+            again = hpke_seal(b64u(to["public_key"]), b"oc-custody:v1", aad_bytes, plain, bytes.fromhex(i["ephemeral_ikm"]))
+            assert again == (b64u(e["resealed"]["enc"]), b64u(e["resealed"]["ct"])) and e["resealed"]["kid"] == to["kid"], v["id"]
+            assert hpke_open(bytes.fromhex(e["opens_with"]), again[0], b"oc-custody:v1", aad_bytes, again[1]) == plain, v["id"]
+            assert hpke_open(bytes.fromhex(i["seal_private_key"]), again[0], b"oc-custody:v1", aad_bytes, again[1]) is None, v["id"]
+            assert e["old_key_opens"] is False, v["id"]
+            checked += 1
         elif cat == "handover":
             i, e = v["input"], v["expected"]
             aad_bytes = handover_aad(i["fields"])
@@ -770,6 +804,19 @@ def main(path):
             for c in v["cases"]:
                 i = c["input"]
                 assert ed25519_verifies(handover_pub, i["sig"], job_text(i["kid"], i["job"])) == c["expected"]["verifies"], (v["id"], c["name"])
+                checked += 1
+        elif cat == "opener_reseal_job":
+            i, e = v["input"], v["expected"]
+            text = reseal_job_text(i["kid"], i["job"])
+            assert text == e["text"], v["id"]
+            assert hashlib.sha256(i["job"]["binding"].encode()).hexdigest() == e["binding_sha256"], v["id"]
+            assert signers["handover_signer"].sign(text.encode()) == b64u(e["sig"]), v["id"]
+            assert ed25519_verifies(handover_pub, e["sig"], text) and not ed25519_verifies(opener_pub, e["sig"], text), v["id"]
+            checked += 1
+        elif cat == "opener_reseal_job_refused":
+            for c in v["cases"]:
+                i = c["input"]
+                assert ed25519_verifies(handover_pub, i["sig"], reseal_job_text(i["kid"], i["job"])) == c["expected"]["verifies"], (v["id"], c["name"])
                 checked += 1
         elif cat == "opener_request":
             for c in v["cases"]:

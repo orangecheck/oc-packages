@@ -531,6 +531,16 @@ opener's private key and a backup still inside its window.
   (`forgetFrameKey`), which zeroes its bytes; a key ended this way opens
   nothing.
 
+- **The re-seal.** A seal key lives for one epoch. When a new one is pinned,
+  the opener opens each live row's seal with the old key and at once seals I
+  again to the new one (`sealCustody`): the custody seal's suite, `info` and
+  additional data, under the new kid. It seals only to a kid it pins, so a
+  re-seal hands I to nobody. Once every backup that holds the old kid has
+  rolled off, the old private key is destroyed, and a seal kept from before
+  opens with nothing. That limit holds only if a takeover's seal never crosses
+  an epoch, so the opener re-seals no binding whose takeover it has seen on
+  the relays or whose I it has handed over.
+
 `openCustodySeal` takes the seal's private key as its 32 bytes, and
 `openHandover` takes the frame's as its 32 bytes or as `newFrameKey` made it;
 any other key object is `malformed`. A key `newFrameKey` made is known only to
@@ -538,7 +548,8 @@ the copy of this package that made it: a page that loads two copies, or both
 the CommonJS and the ES module build, gets `malformed` from the other. Both answer `{ ok: true, identitySecret }`
 or `{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
 ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
-key that does not derive the fields' address. The X25519 is
+key that does not derive the fields' address, and `sealCustody` one that does
+not derive the bound address. The X25519 is
 `@hpke/dhkem-x25519`'s, on noble's curve code, so neither end needs WebCrypto's
 X25519; HKDF and AES-GCM use WebCrypto, which every browser with WebAuthn has.
 
@@ -563,6 +574,24 @@ frame_key: <the frame's X25519 public key, unpadded base64url>
 not_after: <the job's last moment, ISO 8601 UTC>
 ```
 
+A re-seal job is signed by the same key, over its own first line, so no
+handover job's signature is a re-seal's:
+
+```
+oc-keys:reseal:v1
+kid: <the handover key's kid>
+reseal_id: <uuid, lowercase>
+did_oc: did:oc:<32 hex>
+address: <the identity address>
+binding_id: <the custodial binding's record id>
+binding_sha256: <hex SHA-256 of the stored binding envelope's UTF-8>
+seal_kid: <the custody seal's kid>
+enc: <the custody seal's enc>
+ct: <the custody seal's ct>
+to_kid: <the kid of the seal key to seal I to>
+not_after: <the job's last moment, ISO 8601 UTC>
+```
+
 The opener signs each call it makes to ochk.io, the body by its exact bytes:
 
 ```
@@ -574,12 +603,13 @@ oc-key-opener:request:v1
 <hex SHA-256 of the body>
 ```
 
-Each text ends with one final LF. `jobText` and `requestText` build them; the
-`ko` vectors pin both, with signatures by two burn keys.
+Each text ends with one final LF. `jobText`, `resealJobText` and
+`requestText` build them; the `ko` vectors pin all three, with signatures by
+two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 108 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 111 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
 `kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
@@ -617,8 +647,8 @@ Two cross-checks outside the TypeScript:
   by `signed_by` over `signed_text`; and the handover, with its own HPKE
   written from RFC 9180 and checked first against the CFRG vector in
   `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
-  custody seal and handover rebuilt byte for byte and opened, every refusal;
-  and the opener's job and call texts, each signature made again and checked
+  custody seal, re-seal and handover rebuilt byte for byte and opened, every
+  refusal; and the opener's job, re-seal job and call texts, each signature made again and checked
   under its pin and not the other's. Its only curve math is X25519 and
   Ed25519, so it takes the records' signatures as given, and
   `wallet_link_copies` (copies with bad signatures) is for a checker that can

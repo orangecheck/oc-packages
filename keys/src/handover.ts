@@ -144,6 +144,43 @@ async function open(
     return { ok: true, identitySecret: plain };
 }
 
+/** A custody seal key: its kid, and its raw 32-byte X25519 public key. */
+export interface CustodySealKey {
+    kid: string;
+    publicKey: Uint8Array;
+}
+
+/**
+ * Seals I to a custody seal key, bound to the account and address: ochk.io's custody seal, and the
+ * opener's re-seal of an open seal to a new kid. I must derive the bound address.
+ */
+export async function sealCustody(
+    identitySecret: Uint8Array,
+    key: CustodySealKey,
+    bound: { didOc: string; address: string },
+    /** Only for reproducible vectors; leave it out. */
+    ephemeralIkm?: Uint8Array
+): Promise<CustodySeal> {
+    if (typeof key?.kid !== 'string' || !KID.test(key.kid)) throw new TypeError('not a seal kid');
+    if (!(key.publicKey instanceof Uint8Array) || key.publicKey.length !== 32) {
+        throw new TypeError('a seal public key is 32 bytes');
+    }
+    if (!isDidOc(bound?.didOc) || !isMainnetP2wpkh(bound?.address)) {
+        throw new TypeError('a seal is bound to a did:oc and a mainnet P2WPKH address');
+    }
+    // addressOfSecret refuses a secret that is not 32 bytes.
+    if (addressOfSecret(identitySecret) !== bound.address) {
+        throw new Error('the identity secret does not derive this address');
+    }
+    const recipientPublicKey = await SUITE.kem.deserializePublicKey(key.publicKey);
+    const { enc, ct } = await SUITE.seal(
+        { recipientPublicKey, info: utf8(CUSTODY_SEAL_INFO), ...(ephemeralIkm ? { ekm: ephemeralIkm } : {}) },
+        identitySecret,
+        custodySealAad({ didOc: bound.didOc, address: bound.address, kid: key.kid })
+    );
+    return { v: 1, kid: key.kid, enc: toB64url(new Uint8Array(enc)), ct: toB64url(new Uint8Array(ct)) };
+}
+
 /** In the opener: opens the custody seal of the account and address with the private key its kid names. */
 export async function openCustodySeal(
     sealed: CustodySeal,

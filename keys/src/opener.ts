@@ -45,6 +45,43 @@ export function jobText(kid: string, j: OpenerJobFields): string {
     ].join('\n');
 }
 
+/** The first line of a re-seal job's text. */
+export const RESEAL_TEXT_V1 = 'oc-keys:reseal:v1';
+
+/** A re-seal job's fields, as ochk.io serves them beside `v`, `kid` and `sig`. */
+export interface ResealJobFields {
+    reseal_id: string;
+    did_oc: string;
+    address: string;
+    /** The signed binding envelope, exactly as stored. */
+    binding: string;
+    binding_id: string;
+    /** The custody seal to open, as the key row holds it. */
+    sealed: { kid: string; enc: string; ct: string };
+    /** The kid of the seal key to seal I to again. The opener seals only to a kid it pins. */
+    to_kid: string;
+    not_after: string;
+}
+
+/** The text a re-seal job's signature covers: as a job's, with to_kid in place of the frame key. */
+export function resealJobText(kid: string, j: ResealJobFields): string {
+    return [
+        RESEAL_TEXT_V1,
+        `kid: ${kid}`,
+        `reseal_id: ${j.reseal_id}`,
+        `did_oc: ${j.did_oc}`,
+        `address: ${j.address}`,
+        `binding_id: ${j.binding_id}`,
+        `binding_sha256: ${toHex(sha256(utf8(j.binding)))}`,
+        `seal_kid: ${j.sealed.kid}`,
+        `enc: ${j.sealed.enc}`,
+        `ct: ${j.sealed.ct}`,
+        `to_kid: ${j.to_kid}`,
+        `not_after: ${j.not_after}`,
+        '',
+    ].join('\n');
+}
+
 /** The text an opener call's signature covers: its kid, method, path, time and the body's exact bytes by their SHA-256. */
 export function requestText(kid: string, method: string, path: string, ts: string, body: Uint8Array): string {
     return [OPENER_REQUEST_V1, kid, method, path, ts, toHex(sha256(body)), ''].join('\n');

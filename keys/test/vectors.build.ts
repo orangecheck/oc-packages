@@ -25,7 +25,7 @@ import {
 import { authorizeSign, authorizeText, type AuthorizeFields } from '../src/authorize';
 import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandover } from '../src/handover';
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
-import { jobText, requestText, type OpenerJobFields } from '../src/opener';
+import { jobText, requestText, resealJobText, type OpenerJobFields, type ResealJobFields } from '../src/opener';
 import {
     bindingRecord,
     CUSTODIAL_TRUST,
@@ -129,6 +129,8 @@ function flipBit(b64url: string): string {
 // The handover's keys: X25519 pairs from HPKE's own DeriveKeyPair over a label.
 const HPKE = new CipherSuite({ kem: new DhkemX25519HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
 const SEAL_KID = 'kx-1';
+/** The next seal key's kid, which kx06 re-seals to. */
+const NEXT_SEAL_KID = 'kx-2';
 const TAKEOVER_ID = '6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
 const OTHER_TAKEOVER_ID = '0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
 
@@ -558,6 +560,12 @@ export async function buildVectors(): Promise<unknown> {
     // B's identity secret, sealed correctly beside A's account and address.
     const sealB = await hpkeSeal(sealKey.publicKey, CUSTODY_SEAL_INFO, label('custody seal mismatch ephemeral'), I_B, sealAadA);
     const custodySealMismatch = { v: 1, kid: SEAL_KID, enc: sealB.enc, ct: sealB.ct };
+    // The re-seal: A's I, opened from kx01's seal, sealed again to the next seal key.
+    const nextSealKey = await x25519Pair('next custody seal key');
+    const RESEAL_EKM = label('custody reseal ephemeral');
+    const resealAadA = custodySealAad({ didOc: DID_A, address: idA.address, kid: NEXT_SEAL_KID });
+    const resealA = await hpkeSeal(nextSealKey.publicKey, CUSTODY_SEAL_INFO, RESEAL_EKM, I_A, resealAadA);
+    const custodyResealA = { v: 1, kid: NEXT_SEAL_KID, enc: resealA.enc, ct: resealA.ct };
     const handoverFields = {
         didOc: DID_A,
         address: idA.address,
@@ -606,6 +614,24 @@ export async function buildVectors(): Promise<unknown> {
     };
     const jobTextA = jobText(HANDOVER_SIGNER.kid, jobA);
     const jobSigA = edSign(jobTextA, HANDOVER_SIGNER);
+    // The re-seal job ochk.io signs for kx06, by the same handover key.
+    const resealJobA: ResealJobFields = {
+        reseal_id: '7c6b5a49-3827-4165-9483-a2b1c0d9e8f7',
+        did_oc: DID_A,
+        address: idA.address,
+        binding: JSON.stringify(envBindingA),
+        binding_id: recordId(bindingA),
+        sealed: custodySealA,
+        to_kid: NEXT_SEAL_KID,
+        not_after: '2026-11-28T13:00:00.000Z',
+    };
+    const resealTextA = resealJobText(HANDOVER_SIGNER.kid, resealJobA);
+    const resealSigA = edSign(resealTextA, HANDOVER_SIGNER);
+    const resealCase = (name: string, kid: string, job: ResealJobFields, sig = resealSigA) => ({
+        name,
+        input: { kid, job, sig },
+        expected: { verifies: false },
+    });
     const jobCase = (name: string, kid: string, job: OpenerJobFields, sig = jobSigA) => ({
         name,
         input: { kid, job, sig },
@@ -722,6 +748,12 @@ export async function buildVectors(): Promise<unknown> {
                 ikm: toHex(otherFrameKey.ikm),
                 private_key: toHex(otherFrameKey.privateKey),
                 public_key: toB64url(otherFrameKey.publicKey),
+            },
+            next_custody_seal: {
+                kid: NEXT_SEAL_KID,
+                ikm: toHex(nextSealKey.ikm),
+                private_key: toHex(nextSealKey.privateKey),
+                public_key: toB64url(nextSealKey.publicKey),
             },
             handover_signer: { kid: HANDOVER_SIGNER.kid, seed: toHex(HANDOVER_SIGNER.seed), public_key: edPublic(HANDOVER_SIGNER) },
             opener: { kid: OPENER_SIGNER.kid, seed: toHex(OPENER_SIGNER.seed), public_key: edPublic(OPENER_SIGNER) },
@@ -2821,6 +2853,26 @@ export async function buildVectors(): Promise<unknown> {
                 },
                 expected: takeoverRequestA,
             },
+            {
+                id: 'kx06',
+                category: 'custody_reseal',
+                description:
+                    "the opener re-seals A's identity secret from kx01's seal to the next seal key: bound to the new kid, it opens only with that key",
+                input: {
+                    sealed: custodySealA,
+                    bound: sealBound,
+                    seal_private_key: toHex(sealKey.privateKey),
+                    to: { kid: NEXT_SEAL_KID, public_key: toB64url(nextSealKey.publicKey) },
+                    ephemeral_ikm: toHex(RESEAL_EKM),
+                },
+                expected: {
+                    aad: toHex(resealAadA),
+                    resealed: custodyResealA,
+                    opens_with: toHex(nextSealKey.privateKey),
+                    identity_secret: toHex(I_A),
+                    old_key_opens: false,
+                },
+            },
 
             {
                 id: 'ko01',
@@ -2868,6 +2920,35 @@ export async function buildVectors(): Promise<unknown> {
                     requestRefused('a later time', { ts: '1795867205' }),
                     requestRefused('the body with one more space', { body: `${answer.input.body} ` }),
                     requestRefused("signed by the handover key", {}, edSign(answer.expected.text, HANDOVER_SIGNER)),
+                ],
+            },
+            {
+                id: 'ko05',
+                category: 'opener_reseal_job',
+                description:
+                    "the re-seal job ochk.io signs with its handover key for kx06: its text, the stored binding by its SHA-256, and the signature the opener checks against its pin",
+                input: { kid: HANDOVER_SIGNER.kid, job: resealJobA },
+                expected: { binding_sha256: toHex(sha256(utf8(resealJobA.binding))), text: resealTextA, sig: resealSigA },
+            },
+            {
+                id: 'ko06',
+                category: 'opener_reseal_job_refused',
+                description:
+                    "ko05's signature verifies over no other re-seal job, and a handover job's over none: every line is bound, and only the handover key signs one",
+                cases: [
+                    resealCase('another kid', 'ko-handover-2', resealJobA),
+                    resealCase('another reseal_id', HANDOVER_SIGNER.kid, { ...resealJobA, reseal_id: '7c6b5a49-3827-4165-9483-a2b1c0d9e8f8' }),
+                    resealCase('another did_oc', HANDOVER_SIGNER.kid, { ...resealJobA, did_oc: DID_B }),
+                    resealCase('another address', HANDOVER_SIGNER.kid, { ...resealJobA, address: idB.address }),
+                    resealCase('the binding with one more space', HANDOVER_SIGNER.kid, { ...resealJobA, binding: `${resealJobA.binding} ` }),
+                    resealCase('another binding_id', HANDOVER_SIGNER.kid, { ...resealJobA, binding_id: recordId(bindingB) }),
+                    resealCase('another seal kid', HANDOVER_SIGNER.kid, { ...resealJobA, sealed: { ...custodySealA, kid: NEXT_SEAL_KID } }),
+                    resealCase('another enc', HANDOVER_SIGNER.kid, { ...resealJobA, sealed: { ...custodySealA, enc: custodySealMismatch.enc } }),
+                    resealCase('another ct', HANDOVER_SIGNER.kid, { ...resealJobA, sealed: { ...custodySealA, ct: flipBit(custodySealA.ct) } }),
+                    resealCase('another to_kid', HANDOVER_SIGNER.kid, { ...resealJobA, to_kid: 'kx-3' }),
+                    resealCase('a later not_after', HANDOVER_SIGNER.kid, { ...resealJobA, not_after: '2026-11-28T13:00:01.000Z' }),
+                    resealCase("signed by the opener's key", HANDOVER_SIGNER.kid, resealJobA, edSign(resealTextA, OPENER_SIGNER)),
+                    resealCase("ko01's handover job signature", HANDOVER_SIGNER.kid, resealJobA, jobSigA),
                 ],
             },
         ],
