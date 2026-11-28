@@ -23,7 +23,7 @@ import {
     walletKey,
 } from '../src/derive';
 import { authorizeSign, authorizeText, type AuthorizeFields } from '../src/authorize';
-import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandover } from '../src/handover';
+import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandoverWith } from '../src/handover';
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
 import { jobText, requestText, resealJobText, type OpenerJobFields, type ResealJobFields } from '../src/opener';
 import {
@@ -580,7 +580,7 @@ export async function buildVectors(): Promise<unknown> {
         takeover_id: f.takeoverId,
         frame_key: f.frameKey,
     });
-    const handoverA = await sealHandover(I_A, handoverFields, HANDOVER_EKM);
+    const handoverA = await sealHandoverWith(I_A, handoverFields, HANDOVER_EKM);
     // B's identity secret, sealed correctly to the frame under A's fields.
     const handoverB = await hpkeSeal(
         frameKey.publicKey,
@@ -2900,6 +2900,7 @@ export async function buildVectors(): Promise<unknown> {
                     jobCase('another frame_key', HANDOVER_SIGNER.kid, { ...jobA, frame_key: toB64url(otherFrameKey.publicKey) }),
                     jobCase('a later not_after', HANDOVER_SIGNER.kid, { ...jobA, not_after: '2026-11-28T12:15:01.000Z' }),
                     jobCase("signed by the opener's key", HANDOVER_SIGNER.kid, jobA, edSign(jobTextA, OPENER_SIGNER)),
+                    jobCase("ko05's re-seal job signature", HANDOVER_SIGNER.kid, jobA, resealSigA),
                 ],
             },
             {

@@ -154,11 +154,22 @@ export interface CustodySealKey {
  * Seals I to a custody seal key, bound to the account and address: ochk.io's custody seal, and the
  * opener's re-seal of an open seal to a new kid. I must derive the bound address.
  */
-export async function sealCustody(
+export function sealCustody(
+    identitySecret: Uint8Array,
+    key: CustodySealKey,
+    bound: { didOc: string; address: string }
+): Promise<CustodySeal> {
+    return sealCustodyWith(identitySecret, key, bound);
+}
+
+/**
+ * sealCustody with the ephemeral key fixed, for the vectors only and never a root export: two seals
+ * to one key under one ephemeral share AES-GCM's key and nonce.
+ */
+export async function sealCustodyWith(
     identitySecret: Uint8Array,
     key: CustodySealKey,
     bound: { didOc: string; address: string },
-    /** Only for reproducible vectors; leave it out. */
     ephemeralIkm?: Uint8Array
 ): Promise<CustodySeal> {
     if (typeof key?.kid !== 'string' || !KID.test(key.kid)) throw new TypeError('not a seal kid');
@@ -196,10 +207,14 @@ export async function openCustodySeal(
 }
 
 /** In the opener: seals I to the frame's key, bound to the attempt. I must derive the fields' address. */
-export async function sealHandover(
+export function sealHandover(identitySecret: Uint8Array, fields: HandoverFields): Promise<Handover> {
+    return sealHandoverWith(identitySecret, fields);
+}
+
+/** sealHandover with the ephemeral key fixed, for the vectors only, as sealCustodyWith. */
+export async function sealHandoverWith(
     identitySecret: Uint8Array,
     fields: HandoverFields,
-    /** Only for reproducible vectors; leave it out. */
     ephemeralIkm?: Uint8Array
 ): Promise<Handover> {
     if (!fieldsOk(fields)) throw new TypeError('the handover fields are not well formed');

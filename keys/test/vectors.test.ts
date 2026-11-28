@@ -19,8 +19,8 @@ import {
     handoverAad,
     openCustodySeal,
     openHandover,
-    sealCustody,
-    sealHandover,
+    sealCustodyWith,
+    sealHandoverWith,
     type HandoverFields,
 } from '../src/handover';
 import { signTakeover } from '../src/issue';
@@ -297,7 +297,9 @@ describe('handover vectors', () => {
         expect(r.ok && toHex(r.identitySecret)).toBe(c.expected.identity_secret);
         // ochk.io's seal, rebuilt with the vector's fixed ephemeral key, is the committed one.
         const key = { kid: sealed.kid, publicKey: fromB64url(file.burn_keys.custody_seal.public_key)! };
-        expect(await sealCustody(hex(c.expected.identity_secret), key, boundOf(bound), hex(c.input.ephemeral_ikm))).toEqual(sealed);
+        expect(await sealCustodyWith(hex(c.expected.identity_secret), key, boundOf(bound), hex(c.input.ephemeral_ikm))).toEqual(
+            sealed
+        );
     });
 
     it.each<Case>(flat('custody_reseal'))('$label', async (c: Any) => {
@@ -305,7 +307,7 @@ describe('handover vectors', () => {
         const opened = await openCustodySeal(sealed, hex(c.input.seal_private_key), boundOf(bound));
         if (!opened.ok) throw new Error(opened.reason);
         expect(to).toEqual({ kid: file.burn_keys.next_custody_seal.kid, public_key: file.burn_keys.next_custody_seal.public_key });
-        const resealed = await sealCustody(
+        const resealed = await sealCustodyWith(
             opened.identitySecret,
             { kid: to.kid, publicKey: fromB64url(to.public_key)! },
             boundOf(bound),
@@ -327,7 +329,7 @@ describe('handover vectors', () => {
         const f = fieldsOf(c.input.fields);
         expect(new TextDecoder().decode(handoverAad(f))).toBe(c.expected.aad);
         // The opener's seal, rebuilt with the vector's fixed ephemeral key, is the committed blob.
-        expect(await sealHandover(hex(c.input.identity_secret), f, hex(c.input.ephemeral_ikm))).toEqual(c.expected.handover);
+        expect(await sealHandoverWith(hex(c.input.identity_secret), f, hex(c.input.ephemeral_ikm))).toEqual(c.expected.handover);
         const r = await openHandover(c.input.handover, hex(c.input.frame_private_key), f);
         expect(r.ok && toHex(r.identitySecret)).toBe(c.expected.identity_secret);
         expect(c.input.fields.frame_key).toBe(file.burn_keys.frame.public_key);
@@ -434,6 +436,6 @@ describe('opener text vectors', () => {
                 'opener_request',
                 'opener_request_refused',
             ].map(count)
-        ).toEqual([1, 13, 1, 13, 3, 6]);
+        ).toEqual([1, 14, 1, 13, 3, 6]);
     });
 });

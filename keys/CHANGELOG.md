@@ -39,5 +39,7 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - The re-seal (README §7): `sealCustody`, ochk.io's custody seal, which the
   opener also uses to seal an open seal's I to the next epoch's kid, and
   `resealJobText`, the text ochk.io's handover key signs for each re-seal job.
+  Neither `sealCustody` nor `sealHandover` takes an ephemeral key from its
+  caller: each seal draws a fresh one.
 - `test-vectors/keys-v1.json`: 111 vectors, the `kx` handover and re-seal,
   `ko` opener text and `ka` lock authorization vectors among them.

@@ -14,7 +14,9 @@ import {
     openCustodySeal,
     openHandover,
     sealCustody,
+    sealCustodyWith,
     sealHandover,
+    sealHandoverWith,
     type CustodySeal,
     type HandoverFields,
 } from '../src/handover';
@@ -170,6 +172,8 @@ describe('sealing to a custody seal key: ochk.io, and the re-seal to a new kid',
             { ...k, kid: '' },
             { ...k, publicKey: k.publicKey.slice(0, 31) },
             { kid: 'kx-1', publicKey: toB64url(k.publicKey) },
+            { kid: 'kx-1', publicKey: 'A'.repeat(32) },
+            { kid: 'kx-1', publicKey: Array.from(k.publicKey) },
         ]) {
             await expect(sealCustody(I, key as never, bound)).rejects.toThrow(TypeError);
         }
@@ -178,12 +182,14 @@ describe('sealing to a custody seal key: ochk.io, and the re-seal to a new kid',
         }
     });
 
-    it('draws a fresh encapsulation every time unless a vector fixes it', async () => {
+    it('draws a fresh encapsulation every time; only the vectors fix one, never through sealCustody', async () => {
         const k = await sealKey(7, 'kx-1');
-        const [a, b] = [await sealCustody(I, k, bound), await sealCustody(I, k, bound)];
-        expect(a.enc).not.toBe(b.enc);
         const ikm = new Uint8Array(32).fill(4);
-        expect(await sealCustody(I, k, bound, ikm)).toEqual(await sealCustody(I, k, bound, ikm));
+        const loose = sealCustody as (...args: unknown[]) => Promise<CustodySeal>;
+        const [a, b] = [await loose(I, k, bound, ikm), await loose(I, k, bound, ikm)];
+        expect(a.enc).not.toBe(b.enc);
+        expect(sealCustody).toHaveLength(3);
+        expect(await sealCustodyWith(I, k, bound, ikm)).toEqual(await sealCustodyWith(I, k, bound, ikm));
     });
 });
 
@@ -283,12 +289,14 @@ describe('the handover', () => {
         await expect(sealHandover(I.slice(0, 31), await fields())).rejects.toThrow(TypeError);
     });
 
-    it('draws a fresh encapsulation every time unless a vector fixes it', async () => {
+    it('draws a fresh encapsulation every time; only the vectors fix one, never through sealHandover', async () => {
         const f = await fields();
-        const [a, b] = [await sealHandover(I, f), await sealHandover(I, f)];
-        expect(a.enc).not.toBe(b.enc);
         const ikm = new Uint8Array(32).fill(11);
-        const [c, d] = [await sealHandover(I, f, ikm), await sealHandover(I, f, ikm)];
+        const loose = sealHandover as (...args: unknown[]) => Promise<unknown>;
+        const [a, b] = [(await loose(I, f, ikm)) as { enc: string }, (await loose(I, f, ikm)) as { enc: string }];
+        expect(a.enc).not.toBe(b.enc);
+        expect(sealHandover).toHaveLength(2);
+        const [c, d] = [await sealHandoverWith(I, f, ikm), await sealHandoverWith(I, f, ikm)];
         expect(c).toEqual(d);
     });
 
