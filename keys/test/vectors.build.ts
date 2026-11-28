@@ -332,6 +332,9 @@ export async function buildVectors(): Promise<unknown> {
     // Bindings the address's own key signed, under an issuer the verifier does not hold.
     // E's owner signs a custodial binding for E's plain address, with an issuer part no trusted issuer made.
     const ownerBindingE = (issuer: string) => bind(idE, DID_E, 'orangecheck', at(977100), issuer);
+    const lateBindingE = (since: number, issuer: string) => bind(idE, DID_E, 'orangecheck', at(since), issuer);
+    const lateOldE = lateBindingE(977000, OLD_ISSUER);
+    const lateInTermE = lateBindingE(977000, ISSUER);
     // A takeover of A by the old issuer, after its hand-over: outside its term.
     const oldIssuerTakeoverA = takeoverRecord({
         didOc: DID_A,
@@ -1545,7 +1548,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh14',
                 category: 'key_holder',
                 description:
-                    "the old issuer's binding: counted when anchored before the hand-over; refused when not, never plain Bitcoin, since its own key signed it",
+                    "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not",
                 cases: [
                     {
                         name: 'anchored before',
@@ -1553,14 +1556,19 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
                     },
                     {
-                        name: 'anchored after',
-                        input: { address: idD.address, lookup: found([[envBindingD, 977010]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        name: "anchored at the hand-over's own anchor",
+                        input: { address: idD.address, lookup: found([[envBindingD, ROTATION_ANCHOR]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
                     },
                     {
-                        name: 'no anchor: a verifier without OpenTimestamps',
+                        name: 'anchored after',
+                        input: { address: idD.address, lookup: found([[envBindingD, 977010]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: 'no anchor: why a verifier MUST check anchors',
                         input: { address: idD.address, lookup: found([[envBindingD]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: { status: 'unbound' },
                     },
                 ],
             },
@@ -1703,12 +1711,12 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh18',
                 category: 'key_holder',
                 description:
-                    "a custodial binding the address's own key signed: held where a trusted issuer signed it and only the term check fails, so the address is refused; noise where no trusted issuer did, since the owner of any plain address can make one",
+                    "a custodial binding the address's own key signed counts only where a trusted issuer signed it inside that issuer's term; anything else is noise, since the owner of any plain address can make one",
                 cases: [
                     {
-                        name: "naming a block before its issuer's term: refused",
+                        name: "naming a block before its issuer's term: noise",
                         input: { address: idA.address, lookup: found([[signed(tooEarly, ISSUER_KEY, KEYS_A)]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: { status: 'unbound' },
                     },
                     {
                         name: "E's owner, with an issuer signature by E's own key naming the issuer: plain Bitcoin",
@@ -1910,6 +1918,34 @@ export async function buildVectors(): Promise<unknown> {
                         name: "noise alone under E's tag: not plain Bitcoin",
                         input: { address: idE.address, lookup: found([[signed(ownerBindingE(JUNK_X), JUNK_X_KEY, KEYS_E)]], false) },
                         expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                ],
+            },
+            {
+                id: 'kh22',
+                category: 'key_holder',
+                description:
+                    "a late custodial binding of a plain address, its owner holding an issuer key: noise outside that issuer's term, so it refuses nothing; held inside it, where the signature rule narrows it",
+                cases: [
+                    {
+                        name: "the current issuer's key, its since block below the current term: noise",
+                        input: { address: idE.address, lookup: found([[signed(lateBindingE(976900, ISSUER), ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: 'the same, unanchored: noise',
+                        input: { address: idE.address, lookup: found([[signed(lateBindingE(976900, ISSUER), ISSUER_KEY, KEYS_E)]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "the old issuer's key, anchored after the hand-over: noise",
+                        input: { address: idE.address, lookup: found([[signed(lateOldE, OLD_ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "the current issuer's key, its since block in the term: held",
+                        input: { address: idE.address, lookup: found([[signed(lateInTermE, ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(lateInTermE) },
                     },
                 ],
             },

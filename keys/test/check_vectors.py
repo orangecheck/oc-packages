@@ -263,6 +263,46 @@ def refused(reason):
     return {"status": "refused", "reason": reason}
 
 
+# The issuer terms every record and key-holder vector is read under (the file's `issuer`, ki01), set by main.
+TERMS = []
+TERM_CASES = {
+    ("kh18", "naming a block before its issuer's term: noise"),
+    ("kh18", "a user binding under an issuer the verifier does not hold: ignored"),
+}
+
+
+def context_terms(issuer):
+    """The terms the named issuer and its complete read resolve to, walked back and forward (README section 4)."""
+    recs = [(fields(r["envelope"]["record"])[1], r.get("anchoredAt")) for r in issuer["lookup"]["records"]]
+    terms = [{"address": issuer["named"], "from": 0}]
+    while True:
+        into = [x for x in recs if x[0]["new"] == terms[0]["address"]]
+        if not into:
+            break
+        f, a = into[0]
+        terms[0]["from"] = int(f["since_height"])
+        terms.insert(0, {"address": f["old"], "from": 0, "until": (int(f["since_height"]), a)})
+    while True:
+        out = [x for x in recs if x[0]["old"] == terms[-1]["address"]]
+        if not out:
+            break
+        f, a = out[0]
+        terms[-1]["until"] = (int(f["since_height"]), a)
+        terms.append({"address": f["new"], "from": int(f["since_height"])})
+    return terms
+
+
+def in_term(f, anchor):
+    """Whether a record's issuer signed it inside that issuer's term: its since block in the term, its anchor by the end."""
+    term = next((t for t in TERMS if t["address"] == f.get("issuer")), None)
+    if term is None or int(f["since_height"]) < term["from"]:
+        return False
+    if "until" in term:
+        since, anchored = term["until"]
+        return anchor is not None and anchor <= (since if anchored is None else anchored)
+    return True
+
+
 def holder(address, lookup, named_binding=None, no_terms=False):
     """The key-holder state from records whose signatures are taken as given (README section 4)."""
     if not lookup["complete"]:
@@ -274,6 +314,9 @@ def holder(address, lookup, named_binding=None, no_terms=False):
         env = r["envelope"]
         head, f = fields(env["record"])
         if f.get("address") != address:
+            continue
+        # A record outside its issuer's term is noise, whoever signed it.
+        if not no_terms and not in_term(f, r.get("anchoredAt")):
             continue
         # A binding or takeover counts only with the address's own two signatures beside the issuer's.
         if head != RETIRE and not {"address_sig", "nostr_sig"} <= set(env):
@@ -527,6 +570,7 @@ def main(path):
     words = wordlist()
     assert d["constants"]["prf_salt"] == hashlib.sha256(b"oc-keys/v1 prf").hexdigest()
     by_id = {v["id"]: v for v in d["vectors"]}
+    TERMS[:] = context_terms(d["issuer"])
     checked += check_cfrg()
     for name in ("custody_seal", "next_custody_seal", "frame", "other_frame"):
         k = d["burn_keys"][name]
@@ -659,6 +703,7 @@ def main(path):
         elif cat == "key_holder":
             headers = d["chain"]["headers"]
             for c in v.get("cases", [v]):
+                before = checked
                 exp, i = c["expected"], c["input"]
                 lookup, records = i["lookup"], i["lookup"]["records"]
                 if "issuers" in i and i["issuers"] != []:
@@ -680,9 +725,17 @@ def main(path):
                     # Short of the floor anything but the user's key is unavailable, a conflict among the records in hand included.
                     assert exp == UNREAD and holder(i["address"], lookup) == UNREAD, (v["id"], c.get("name"))
                     checked += 1
-                elif exp["status"] == "unbound" and all(noise_by_shape(r["envelope"]) or looks_good(r["envelope"], headers) for r in records):
+                elif exp["status"] == "unbound" and all(
+                    noise_by_shape(r["envelope"])
+                    or looks_good(r["envelope"], headers)
+                    or not in_term(fields(r["envelope"]["record"])[1], r.get("anchoredAt"))
+                    for r in records
+                ):
                     assert holder(i["address"], lookup) == exp, (v["id"], c.get("name"))
                     checked += 1
+                # The term vectors are checked case by case: a term rule that skips one fails here, not by a lower count.
+                if v["id"] in ("kh14", "kh22") or (v["id"], c.get("name")) in TERM_CASES:
+                    assert checked > before, (v["id"], c.get("name"), "not checked")
         elif cat == "signature":
             for c in v["cases"]:
                 i = c.get("input", v.get("input"))

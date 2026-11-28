@@ -231,10 +231,13 @@ a takeover, never a custodial binding.
 **Anchors order everything.** Who held a key when is read from Bitcoin
 anchors, never from a date anyone signed. Every record is stamped with
 OpenTimestamps; the verifier checks the proof against its own header chain
-and passes the height it attests (`anchoredAt`). An anchor at or below the
-record's own since block cannot be (`bad_anchor`). Copies of one record may
-carry different proofs: the earliest anchor among the copies that verify is
-the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`).
+and passes the height it attests (`anchoredAt`). The caller MUST check the
+proof of every copy that carries one and pass that height: a caller that
+passes none reads every address bound in an issuer term that has ended as
+plain Bitcoin (below). An anchor at or below the record's own since block
+cannot be (`bad_anchor`). Copies of one record may carry different proofs:
+the earliest anchor among the copies that verify is the record's, in any
+order (`kh15`, `ki01`, `kb11`, `kb15`).
 
 **Issuer terms.** The verifier starts from the issuer address the spec names
 and follows every issuer record signed by both sides, back and forward
@@ -251,11 +254,15 @@ the address's own key signed could count, and that signature can be checked
 without terms. A read holding one, or an address whose account names a
 binding, is `unavailable`; a complete read without one is plain Bitcoin,
 since no binding could count there (`kh20`). An issuer read cut short
-therefore leaves every bound address unread until a complete one. An issuer's term starts at its
-record's since block; a term that ended counts only for records anchored at
-or below the anchor of the record that ended it (the since block where that
-record has no anchor). orangecheck hands over only once every record the old
-issuer made is anchored.
+therefore leaves every bound address unread until a complete one. An
+issuer's term starts at its record's since block; a term that ended counts
+only for records anchored at or below the anchor of the record that ended it
+(the since block where that record has no anchor). A record outside its
+issuer's term is noise, whoever signed it, so a leaked old issuer key adds
+nothing after its term. That makes the hand-over carry safety: orangecheck
+publishes one only once every record the old issuer made has a published
+copy anchored at or below the hand-over's since block (KEY-HOLDER §5). A
+binding it missed would read as plain Bitcoin.
 
 **What a verifier checks** for one record, offline, stopping at the first
 failure (`verifyRecord`):
@@ -291,14 +298,11 @@ verifier read for the address:
 - a binding or takeover counts only where a trusted issuer and the address's
   own key both signed it, and a retire where the issuer did. Anything else is
   ignored: anyone can publish under the address's tag, and the issuer alone
-  cannot bind an address (`kh16`). A custodial binding the address's own key
-  and a trusted issuer both signed is the exception: only the key's holder
-  and an issuer make one, so it counts though its since block is outside that
-  issuer's term (step 5), and the address is refused rather than read as plain
-  Bitcoin (`kh14`, `kh18`). One whose issuer part fails at step 3 is noise
-  like the rest, since the owner of any plain address can sign one (`kh18`). A verifier
-  without OpenTimestamps therefore refuses every address bound in an issuer
-  term that has ended;
+  cannot bind an address (`kh16`). So is any record outside its issuer's term
+  (step 5), a custodial binding the address's own key signed included: the
+  owner of a plain address holding an old issuer key, or the current one with
+  a since block below its term, could otherwise refuse the address for good
+  (`kh14`, `kh18`, `kh22`). This is why anchors are a MUST (above);
 - a record that counts is held once any copy of it verifies. If none does,
   the address is refused (`record_unverified`, or `bad_anchor`), never read
   as unbound;
@@ -386,13 +390,15 @@ anchor. A signature anchored below it is judged as from before any record
 (`ks10`), whoever holds the key now. That narrows a late binding made inside
 an issuer's term (its since block in the term, and an anchor no later than
 the term's end), which needs that issuer's key and the address's own:
-signatures anchored below it stay plain Bitcoin. It does not narrow a leaked
-old issuer key. A late binding by one is out of its term, so the records hold
-it and refuse the address before this table is read, anchored or not (`kh14`,
-`kh18`). With the address's owner, that key voids every signature the address
-ever made, anchored ones included (KEY-HOLDER §10). The residual of the rule
-itself is a signature orangecheck made before its own binding was anchored,
-which is misconduct in the first hours of a key no one else yet knows.
+signatures anchored below it stay plain Bitcoin. A leaked old issuer key
+needs no narrowing: a late binding by one is outside its term and is noise
+(§4, `kh14`, `kh22`). So is one by the current key whose since block is below
+its term. When an issuer key is compromised, the hand-over still waits for
+the old records' anchors, a matter of hours; in that window the owner and the
+leaked key can make in-term late bindings, and this rule narrows them. The
+residual of the rule itself is a signature orangecheck made before its own
+binding was anchored, which is misconduct in the first hours of a key no one
+else yet knows.
 
 A signature anchored above the takeover's since block but at or below the
 takeover's own anchor is in an ambiguous window and is accepted, which adds
@@ -612,7 +618,7 @@ two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 111 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 112 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
 `kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
@@ -643,7 +649,8 @@ Two cross-checks outside the TypeScript:
   user's key, and that with no issuer terms only a binding or takeover
   carrying the address's signature blocks;
   the key-holder and signature rules over the records the vectors call good,
-  and over each `unbound` case whose records are noise by their shape alone;
+  under the file's issuer terms, and over each `unbound` case whose records
+  are noise by their shape or fall outside their issuer's term;
   the wallet-link rule over every
   `wallet_link` vector; every lock authorization's text, which fields it
   refuses to carry, and the check's order, with each signature read as made

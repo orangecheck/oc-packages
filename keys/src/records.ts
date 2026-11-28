@@ -683,16 +683,15 @@ export type KeyHolderState =
  * Who holds an address's identity key, from every record copy the verifier
  * read for it. A binding or takeover counts only where the issuer and the
  * address's own key both signed it, so an issuer alone can neither bind an
- * address nor refuse one; a custodial binding its own key and a term's issuer
- * signed counts even outside that issuer's term, since only those two make
- * one. Short of the read floor only the user's key resolves, from the
- * records in hand (`read: 'partial'`): what the read missed could only be a
- * conflict the issuer made. With no issuer terms, a binding or takeover the
- * address's own key signed leaves it unresolved, and a read without one is
- * plain Bitcoin. A retire, which only the issuer signs, counts only
- * against the custodial binding it names, before any takeover. A record that
- * counts is held once any copy of it verifies; if none does, the address is
- * refused, not read as unbound. Holding no takeover is not proof there is
+ * address nor refuse one. A record outside its issuer's term is noise,
+ * whoever signed it (README §4). Short of the read floor only the user's key
+ * resolves, from the records in hand (`read: 'partial'`): what the read
+ * missed could only be a conflict the issuer made. With no issuer terms, a
+ * binding or takeover the address's own key signed leaves it unresolved, and
+ * a read without one is plain Bitcoin. A retire, which only the issuer signs,
+ * counts only against the custodial binding it names, before any takeover. A
+ * record that counts is held once any copy of it verifies; if none does, the
+ * address is refused, not read as unbound. Holding no takeover is not proof there is
  * none, so `holder: 'orangecheck'` means "as far as these records show",
  * which only ever refuses more.
  */
@@ -716,13 +715,10 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     const broken = new Map<string, Held>();
     for (const { envelope, anchoredAt } of lookup.records) {
         const v = verifyRecord(envelope, ctx, anchoredAt);
-        const signer = v.signed.issuer || v.signed.address;
-        const r = v.ok ? v.record : signer ? (parseRecord((envelope as SignedRecord).record) as AddressRecord) : null;
+        // Noise unless a trusted issuer signed it inside that issuer's term.
+        if (!v.ok && !v.signed.issuer) continue;
+        const r = v.ok ? v.record : (parseRecord((envelope as SignedRecord).record) as AddressRecord | null);
         if (!r || r.address !== address) continue;
-        // Only the key's holder and a term's issuer sign a custodial binding: held where only the term check fails.
-        const outOfTerm = !v.ok && (v.reason === 'issuer_not_yet' || v.reason === 'issuer_retired');
-        const custodial = r.type === 'binding' && r.keyHolder === 'orangecheck' && outOfTerm;
-        if (!v.ok && !v.signed.issuer && !custodial) continue;
         // Noise unless its own signers signed it: the issuer, and for a binding or takeover the address's key.
         if (r.type !== 'retire' && !v.signed.address) continue;
         const id = recordId((envelope as SignedRecord).record);

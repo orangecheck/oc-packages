@@ -281,11 +281,18 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(...noise), ctx)).toEqual({ status: 'unbound' });
     });
 
-    it('holds a custodial binding its own key and a trusted issuer signed, outside that issuer\'s term', () => {
+    it('ignores a custodial binding outside its issuer\'s term, its own key\'s signature or not', () => {
         const notYet = { ...ctx, issuers: [{ address: ISSUER, from: 150 }] };
         const ended = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 50 } }] };
-        expect(resolveKeyHolder(KEYS.address, all(envB), notYet)).toEqual({ status: 'refused', reason: 'record_unverified' });
-        expect(resolveKeyHolder(KEYS.address, all(envB), ended)).toEqual({ status: 'refused', reason: 'record_unverified' });
+        expect(resolveKeyHolder(KEYS.address, all(envB), notYet)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all(envB), ended)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all(envB, envT), ended)).toEqual({ status: 'unbound' });
+        // Inside the term the same binding is held; anchored inside a term that ended, too.
+        expect(resolveKeyHolder(KEYS.address, all(envB), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
+        const endedLater = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 200, anchoredAt: 205 } }] };
+        const anchored = (anchoredAt: number) => ({ complete: true, records: [{ envelope: envB, anchoredAt }] });
+        expect(resolveKeyHolder(KEYS.address, anchored(150), endedLater)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
+        expect(resolveKeyHolder(KEYS.address, anchored(206), endedLater)).toEqual({ status: 'unbound' });
         // No trusted issuer's signature: noise, since the owner of any plain address can make one.
         const badIssuerSig = { ...envB, issuer_sig: envT.address_sig };
         expect(resolveKeyHolder(KEYS.address, all(badIssuerSig, envB), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
