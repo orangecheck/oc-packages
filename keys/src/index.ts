@@ -21,6 +21,7 @@ export {
     CUSTODY_SEAL_INFO,
     HANDOVER_INFO,
     custodySealAad,
+    forgetFrameKey,
     handoverAad,
     newFrameKey,
     openCustodySeal,

@@ -7,6 +7,7 @@ import { deriveIdentity } from '../src/derive';
 import {
     CUSTODY_SEAL_INFO,
     custodySealAad,
+    forgetFrameKey,
     HANDOVER_INFO,
     handoverAad,
     newFrameKey,
@@ -263,6 +264,35 @@ describe('the handover', () => {
         const r = await openHandover(await sealHandover(I, f), k.privateKey, f);
         expect(r.ok && toHex(r.identitySecret)).toBe(toHex(I));
         expect((await newFrameKey()).publicKey).not.toBe(k.publicKey);
+    });
+
+    it('opens nothing with a frame key once it is forgotten, and zeroes its bytes', async () => {
+        const k = await newFrameKey();
+        const kept = await newFrameKey();
+        const f = { ...(await fields()), frameKey: k.publicKey };
+        const g = { ...(await fields()), frameKey: kept.publicKey };
+        const h = await sealHandover(I, f);
+        const opened = await openHandover(h, k.privateKey, f);
+        expect(opened.ok && toHex(opened.identitySecret)).toBe(toHex(I));
+        // The pure KEM keeps the key's bytes in its `key` field: this fails if a release moves them.
+        const raw = (k.privateKey as unknown as { key: Uint8Array }).key;
+        expect(raw).toBeInstanceOf(Uint8Array);
+        expect(raw.length).toBe(32);
+        expect(raw.some((b) => b !== 0)).toBe(true);
+        forgetFrameKey(k.privateKey);
+        expect(raw.every((b) => b === 0)).toBe(true);
+        expect(await openHandover(h, k.privateKey, f)).toEqual({ ok: false, reason: 'malformed' });
+        forgetFrameKey(k.privateKey);
+        expect(await openHandover(h, k.privateKey, f)).toEqual({ ok: false, reason: 'malformed' });
+        const other = await openHandover(await sealHandover(I, g), kept.privateKey, g);
+        expect(other.ok && toHex(other.identitySecret)).toBe(toHex(I));
+    });
+
+    it('leaves an object it did not make as it is', async () => {
+        const stranger = { key: new Uint8Array(32).fill(7) };
+        forgetFrameKey(stranger as never);
+        expect(stranger.key.every((b) => b === 7)).toBe(true);
+        forgetFrameKey(new Uint8Array(32).fill(7) as never);
     });
 });
 
