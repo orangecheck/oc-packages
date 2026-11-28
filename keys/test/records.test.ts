@@ -268,6 +268,91 @@ describe('resolveIssuers', () => {
         expect(verifyRecord(envB, v, 306)).toEqual({ ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } });
         expect(verifyRecord(envB, v, null)).toEqual({ ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } });
     });
+
+    const THIRD_KEY = new Uint8Array(32).fill(11);
+    const THIRD = addressFromPrivateKey(THIRD_KEY, 'p2wpkh');
+    const handOver = (old: [string, Uint8Array], next: [string, Uint8Array], height: number) => {
+        const record = issuerRecord({ old: old[0], new: next[0], since: { height, block: H } });
+        return { record, ...rotationSign(record, old[1], next[1]) };
+    };
+    const second = handOver([ISSUER, ISSUER_KEY], [THIRD, THIRD_KEY], 300);
+    const rotated = (anchoredAt: number) => [
+        { address: ISSUER, from: 0, until: { since: 300, anchoredAt } },
+        { address: NEXT, from: 300 },
+    ];
+    const resolve = (...records: Anchored[]) => resolveIssuers(ISSUER, { complete: true, records }, blockHash);
+
+    it('walks forward only: a hand-over into the first issuer gives it no issuer before it', () => {
+        const into = handOver([THIRD, THIRD_KEY], [ISSUER, ISSUER_KEY], 200);
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: into, anchoredAt: 205 })).toEqual({
+            ok: true,
+            terms: rotated(305),
+        });
+        expect(resolve({ envelope: into, anchoredAt: 205 })).toEqual({ ok: true, terms: namedIssuer(ISSUER) });
+    });
+
+    it('resolves nothing while the hand-over out of the last issuer has no anchor', () => {
+        expect(resolve({ envelope: env, anchoredAt: null })).toEqual({ ok: false, reason: 'handover_unanchored' });
+        const onward = handOver([NEXT, NEXT_KEY], [THIRD, THIRD_KEY], 300);
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: onward, anchoredAt: null })).toEqual({
+            ok: false,
+            reason: 'handover_unanchored',
+        });
+    });
+
+    it('ends a term at its earliest anchored hand-over, and reads a later or unanchored one as noise', () => {
+        for (const later of [306, null]) {
+            const terms = resolve({ envelope: second, anchoredAt: later }, { envelope: env, anchoredAt: 305 });
+            expect(terms).toEqual({ ok: true, terms: rotated(305) });
+        }
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: second, anchoredAt: 304 })).toEqual({
+            ok: true,
+            terms: [
+                { address: ISSUER, from: 0, until: { since: 300, anchoredAt: 304 } },
+                { address: THIRD, from: 300 },
+            ],
+        });
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: second, anchoredAt: 305 })).toEqual({
+            ok: false,
+            reason: 'conflicting_issuer_records',
+        });
+    });
+
+    it('refuses a copy at or below its since block on any hand-over out, an off-chain one only where it ends the term', () => {
+        // The bad copy is on a later hand-over, not the one that ends the term.
+        const earlier = { envelope: handOver([ISSUER, ISSUER_KEY], [NEXT, NEXT_KEY], 200), anchoredAt: 205 };
+        expect(resolve(earlier)).toMatchObject({ ok: true });
+        expect(resolve(earlier, { envelope: second, anchoredAt: 300 })).toEqual({ ok: false, reason: 'bad_anchor' });
+        const offChain = handOver([ISSUER, ISSUER_KEY], [THIRD, THIRD_KEY], 250);
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: offChain, anchoredAt: 400 })).toEqual({
+            ok: true,
+            terms: rotated(305),
+        });
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: offChain, anchoredAt: 260 })).toEqual({
+            ok: false,
+            reason: 'issuer_record_unverified',
+        });
+        // Off the chain a since block can name any height, so an anchor below it still orders the record.
+        expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: offChain, anchoredAt: 240 })).toEqual({
+            ok: false,
+            reason: 'issuer_record_unverified',
+        });
+    });
+
+    it('refuses an anchor that is not a height, from an untyped caller, on a hand-over out of an issuer reached', () => {
+        for (const garbage of ['305', 305.5, -1]) {
+            const copy = { envelope: env, anchoredAt: garbage } as unknown as Anchored;
+            expect(resolve(copy)).toEqual({ ok: false, reason: 'bad_anchor' });
+            expect(resolve({ envelope: env, anchoredAt: 305 }, copy)).toEqual({ ok: false, reason: 'bad_anchor' });
+        }
+    });
+
+    it('reads a hand-over naming a block below its issuer\'s term as outside it', () => {
+        const early = handOver([NEXT, NEXT_KEY], [THIRD, THIRD_KEY], 200);
+        for (const anchoredAt of [306, null]) {
+            expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: early, anchoredAt })).toEqual({ ok: true, terms: rotated(305) });
+        }
+    });
 });
 
 describe('resolveKeyHolder', () => {
@@ -296,7 +381,7 @@ describe('resolveKeyHolder', () => {
 
     it('ignores a custodial binding outside its issuer\'s term, its own key\'s signature or not', () => {
         const notYet = { ...ctx, issuers: [{ address: ISSUER, from: 150 }] };
-        const ended = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 50 } }] };
+        const ended = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 50, anchoredAt: 55 } }] };
         expect(resolveKeyHolder(KEYS.address, all(envB), notYet)).toEqual({ status: 'unbound' });
         expect(resolveKeyHolder(KEYS.address, all(envB), ended)).toEqual({ status: 'unbound' });
         expect(resolveKeyHolder(KEYS.address, all(envB, envT), ended)).toEqual({ status: 'unbound' });

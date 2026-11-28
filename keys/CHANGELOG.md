@@ -50,5 +50,12 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   refuses the read with `anchor_unchecked`, in every reader and both
   single-record checks, so a caller that skipped the proofs gets no plain
   Bitcoin.
-- `test-vectors/keys-v1.json`: 112 vectors, the `kx` handover and re-seal,
+- The issuer walk goes forward only, from the first issuer the spec names
+  (README §4, KEY-HOLDER §5); a hand-over into an issuer is never followed.
+  A hand-over is held to its issuer's term: one naming a block below it is
+  noise, and the earliest anchored of the rest ends the term, so
+  `IssuerTerm.until.anchoredAt` is always set. One anchored later, or not at
+  all, is noise too, and one out of the last issuer with no anchor yet
+  resolves nothing (`handover_unanchored`).
+- `test-vectors/keys-v1.json`: 114 vectors, the `kx` handover and re-seal,
   `ko` opener text and `ka` lock authorization vectors among them.

@@ -100,9 +100,8 @@ describe('issued records verify', () => {
         expect(() => issueCustodialBinding({ ...f, issuer: OTHER })).toThrow('issuer_unknown');
         // A since below its issuer's own term: the new issuer's record at a shallower depth than its hand-over.
         expect(() => issueCustodialBinding({ ...f, ctx: terms({ address: ISSUER.address, from: 150 }) })).toThrow('issuer_not_yet');
-        expect(() => issueCustodialBinding({ ...f, ctx: terms({ address: ISSUER.address, from: 0, until: { since: 50 } }) })).toThrow(
-            'issuer_retired'
-        );
+        const ended = terms({ address: ISSUER.address, from: 0, until: { since: 50, anchoredAt: 55 } });
+        expect(() => issueCustodialBinding({ ...f, ctx: ended })).toThrow('issuer_retired');
     });
     it('refuses a retire whose finished envelope does not verify', () => {
         const f = {

@@ -242,13 +242,24 @@ the record's own since block cannot be (`bad_anchor`). Copies of one record
 may carry different proofs: the earliest anchor among the copies that verify
 is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`).
 
-**Issuer terms.** The verifier starts from the issuer address the spec names
-and follows every issuer record signed by both sides, back and forward
-(`resolveIssuers`). Anything else under the issuer tag is ignored, whatever is
-wrong with it, since anyone with two keys can sign one (`ki07`). Two records
-out of one address or into one, a loop, or a record the walk follows whose
-since block is not on the verifier's chain, or one copy of it anchored at or
-below that block, refuse the whole set (`ki06`, `ki08`). The read of the issuer tag
+**Issuer terms.** The verifier starts from the first issuer, the address the
+spec names, and follows hand-overs signed by both sides forward only: out of
+each issuer it reaches, never into one (`resolveIssuers`). So nothing gives an
+issuer one before it, and two keys cannot move a term's start (`ki02`,
+`ki04`). Anything else under the issuer tag is ignored, whatever is wrong with
+it, since anyone with two keys can sign one (`ki07`). A hand-over is a record
+by the old issuer, held to its term like any other: one naming a block below
+the term's start is noise, and of the rest the earliest anchored ends the
+term; one anchored later, or not at all, was made outside the term and is
+noise too (`ki11`). Two at that earliest anchor, a hand-over back to an
+issuer reached, or a hand-over that ends a term with a since block not on the
+verifier's chain refuse the whole set (`ki05`, `ki06`, `ki11`). So does a copy
+of any hand-over out of an issuer reached anchored at or below a since block
+on the chain, since no proof that verifies can put it there (`ki08`); off the
+chain a since block can name any height (`ki06`). A hand-over out
+of the last issuer with no anchor yet resolves nothing
+(`handover_unanchored`): until it has one, no one can say where the term ends
+(`ki10`). The read of the issuer tag
 must be complete, as an address read must (below), else `unavailable`: a
 hand-over it missed would leave every binding of the issuer handed to
 unknown, and those addresses would read as plain Bitcoin (`ki09`). Without
@@ -258,14 +269,20 @@ without terms. A read holding one, or an address whose account names a
 binding, is `unavailable`; a complete read without one is plain Bitcoin,
 since no binding could count there (`kh20`). An issuer read cut short
 therefore leaves every bound address unread until a complete one. An
-issuer's term starts at its record's since block; a term that ended counts
-only for records anchored at or below the anchor of the record that ended it
-(the since block where that record has no anchor). A record outside its
-issuer's term is noise, whoever signed it, so a leaked old issuer key adds
-nothing after its term. That makes the hand-over carry safety: orangecheck
-publishes one only once every record the old issuer made has a published
-copy anchored at or below the hand-over's since block (KEY-HOLDER §5). A
-binding it missed would read as plain Bitcoin.
+issuer's term starts at the since block of the hand-over into it (0 for the
+first), and a term that ended counts only for records anchored at or below
+the anchor of the hand-over that ended it. A record outside its issuer's term
+is noise, whoever signed it, so a leaked old issuer key adds nothing after its
+term. That makes the hand-over carry safety: orangecheck publishes one only
+once every record the old issuer made has a published copy anchored at or
+below the hand-over's since block, and only with its own proof complete
+(KEY-HOLDER §5). A binding it missed would read as plain Bitcoin. A leaked
+current key can still hand its role to a key of its own, if that hand-over is
+anchored first: the term then ends at its anchor, and the key it names is an
+issuer from its since block on. It can also hold every bound address unread,
+with two hand-overs anchored in one block or one back to an issuer reached.
+That is never plain Bitcoin, and it ends only when a spec names a new first
+issuer.
 
 **What a verifier checks** for one record, offline, stopping at the first
 failure (`verifyRecord`):
@@ -349,8 +366,8 @@ every issue call verifies the finished envelope and throws if it fails. A
 hand-over (`issuerRecord`, `rotationSign`) and a wallet link or unlink
 (`walletLinkRecord`, `walletUnlinkRecord` and their signers) have no issue
 call; their makers check the same way before publishing: the hand-over with
-`resolveIssuers` over a complete read of the issuer tag plus the new record,
-which must give the new term, and a wallet record with `verifyWalletRecord`.
+`resolveIssuers` over a complete read of the issuer tag plus the new record
+with its proof complete, which must give the new term, and a wallet record with `verifyWalletRecord`.
 
 ## §5 Signatures by a bound address
 
@@ -399,6 +416,8 @@ needs no narrowing: a late binding by one is outside its term and is noise
 its term. When an issuer key is compromised, the hand-over still waits for
 the old records' anchors, a matter of hours; in that window the owner and the
 leaked key can make in-term late bindings, and this rule narrows them. The
+leaked key can also hand the role to a key of its own first, which is then an
+issuer until a spec names a new first issuer (§4). The
 residual of the rule itself is a signature orangecheck made before its own
 binding was anchored, which is misconduct in the first hours of a key no one
 else yet knows.
@@ -621,7 +640,7 @@ two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 112 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 114 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
 `kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
@@ -647,22 +666,22 @@ Two cross-checks outside the TypeScript:
   BIP-39 encoding of I and W (against `test/bip39-english.txt`, pinned to the
   hash of the BIP's own list); both KEKs, every additional data, ciphertext
   and open; the record texts and ids, and which signatures each carries; the
-  issuer terms, and that a refused set has a record on the walk that refuses
-  it; that every record copy gives its anchor, a height or null, but those
-  that show leaving it out, which refuse; the publication tags; that a read short of the floor resolves only the
-  user's key, and that with no issuer terms only a binding or takeover
-  carrying the address's signature blocks;
-  the key-holder and signature rules over the records the vectors call good,
-  under the file's issuer terms, and over each `unbound` case whose records
-  are noise by their shape or fall outside their issuer's term;
-  the wallet-link rule over every
-  `wallet_link` vector; every lock authorization's text, which fields it
-  refuses to carry, and the check's order, with each signature read as made
-  by `signed_by` over `signed_text`; and the handover, with its own HPKE
-  written from RFC 9180 and checked first against the CFRG vector in
-  `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
-  custody seal, re-seal and handover rebuilt byte for byte and opened, every
-  refusal; and the opener's job, re-seal job and call texts, each signature made again and checked
+  issuer walk, made again from the records for every `ki` vector but the one
+  whose signature is bad; that every record copy gives its anchor, a height
+  or null, but those that show leaving it out, which refuse; the publication
+  tags; that a read short of the floor resolves only the user's key, and that
+  with no issuer terms only a binding or takeover carrying the address's
+  signature blocks; the key-holder and signature rules over the records the
+  vectors call good, under the file's issuer terms, and over each `unbound`
+  case whose records are noise by their shape or fall outside their issuer's
+  term; the wallet-link rule over every `wallet_link` vector; every lock
+  authorization's text, which fields it refuses to carry, and the check's
+  order, with each signature read as made by `signed_by` over `signed_text`;
+  and the handover, with its own HPKE written from RFC 9180 and checked first
+  against the CFRG vector in `test/hpke-cfrg-vector.json`: every `kx` key
+  pair from its seed, every custody seal, re-seal and handover rebuilt byte
+  for byte and opened, every refusal; and the opener's job, re-seal job and
+  call texts, each signature made again and checked
   under its pin and not the other's. Its only curve math is X25519 and
   Ed25519, so it takes the records' signatures as given, and
   `wallet_link_copies` (copies with bad signatures) is for a checker that can

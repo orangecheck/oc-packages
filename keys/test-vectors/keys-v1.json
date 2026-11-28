@@ -25,8 +25,8 @@
     }
   },
   "issuer": {
-    "note": "A placeholder for the issuer address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).",
-    "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+    "note": "A placeholder for the first issuer, the address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).",
+    "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
     "lookup": {
       "complete": true,
       "records": [
@@ -1355,9 +1355,9 @@
     {
       "id": "ki01",
       "category": "issuers",
-      "description": "the named issuer and three copies of its hand-over record with different proofs: the old issuer before it, until the earliest anchor",
+      "description": "the first issuer and three copies of its hand-over with different proofs: the first term ends at the earliest anchor",
       "input": {
-        "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+        "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
         "lookup": {
           "complete": true,
           "records": [
@@ -1409,7 +1409,116 @@
     {
       "id": "ki02",
       "category": "issuers",
-      "description": "a verifier that still names the old issuer follows the hand-over to the current one",
+      "description": "a hand-over into the first issuer is never followed, whoever signed it: nothing gives the first issuer one before it",
+      "cases": [
+        {
+          "name": "into the first issuer, signed by its key and a third",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nnew: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkcwRAIgURnBCidjv0p1DCmmM8KZLanapl1YBeIrEpY6mPoxvWcCICumF7n5BuV5bkmBjvK+1qMywc0hD/gSrOvFQ/FUZGovASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0=",
+                    "new_sig": "AkgwRQIhAM/F+wNrQs6ahqXDbYFRR+PEeP3emwyx722Av5mrOVJRAiAOSkZvSIF57zlgb/AHQaPnhZEl7lHZH1iE2gWlOt5p8wEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx"
+                  },
+                  "anchoredAt": 977102
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "a verifier that names the current issuer as the first: the hand-over into it is not followed",
+          "input": {
+            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ki03",
+      "category": "issuers",
+      "description": "a hand-over the new issuer did not sign is ignored",
+      "input": {
+        "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+        "lookup": {
+          "complete": true,
+          "records": [
+            {
+              "envelope": {
+                "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                "new_sig": "AkgwRQIhAOZcyDR9cvNuqSB5m0YYpNiQK6Spa2Nwi4ZPMgDQu2IgAiAmvGQp6VpZMBo0kBZ2tgXAz65sxDc5OYBXlQFI+kJ8UQEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d"
+              },
+              "anchoredAt": 977002
+            }
+          ]
+        }
+      },
+      "expected": {
+        "ok": true,
+        "terms": [
+          {
+            "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "from": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ki04",
+      "category": "issuers",
+      "description": "a second hand-over into an issuer, out of an address off the walk, is ignored",
       "input": {
         "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
         "lookup": {
@@ -1422,6 +1531,14 @@
                 "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
               },
               "anchoredAt": 977002
+            },
+            {
+              "envelope": {
+                "record": "oc-attest-key:issuer:v1\nold: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                "old_sig": "AkgwRQIhAIR0GrWQCq6WcO/JfOQabsx08C8vBY0RyAmSk0suQUUBAiAbv4crG/58pO56WXlzkNr4bxPlU6gMmoIPWh3uJIEKagEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
+                "new_sig": "AkcwRAIgfsf15HAGLEs1dTHmTwKvIvinqQ4YnNKLiQcwihxeg8QCICaMRFREkL7oFAjNhiKmirQZtCivBnHOTSHWL1C17NcVASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
+              },
+              "anchoredAt": 977001
             }
           ]
         }
@@ -1445,74 +1562,11 @@
       }
     },
     {
-      "id": "ki03",
-      "category": "issuers",
-      "description": "a record the new issuer did not sign is ignored",
-      "input": {
-        "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
-        "lookup": {
-          "complete": true,
-          "records": [
-            {
-              "envelope": {
-                "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
-                "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
-                "new_sig": "AkgwRQIhAOZcyDR9cvNuqSB5m0YYpNiQK6Spa2Nwi4ZPMgDQu2IgAiAmvGQp6VpZMBo0kBZ2tgXAz65sxDc5OYBXlQFI+kJ8UQEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d"
-              },
-              "anchoredAt": 977002
-            }
-          ]
-        }
-      },
-      "expected": {
-        "ok": true,
-        "terms": [
-          {
-            "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
-            "from": 0
-          }
-        ]
-      }
-    },
-    {
-      "id": "ki04",
-      "category": "issuers",
-      "description": "two hand-overs to the same issuer: refused",
-      "input": {
-        "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
-        "lookup": {
-          "complete": true,
-          "records": [
-            {
-              "envelope": {
-                "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
-                "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
-                "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-              },
-              "anchoredAt": 977002
-            },
-            {
-              "envelope": {
-                "record": "oc-attest-key:issuer:v1\nold: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
-                "old_sig": "AkgwRQIhAIR0GrWQCq6WcO/JfOQabsx08C8vBY0RyAmSk0suQUUBAiAbv4crG/58pO56WXlzkNr4bxPlU6gMmoIPWh3uJIEKagEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
-                "new_sig": "AkcwRAIgfsf15HAGLEs1dTHmTwKvIvinqQ4YnNKLiQcwihxeg8QCICaMRFREkL7oFAjNhiKmirQZtCivBnHOTSHWL1C17NcVASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-              },
-              "anchoredAt": null
-            }
-          ]
-        }
-      },
-      "expected": {
-        "ok": false,
-        "reason": "conflicting_issuer_records"
-      }
-    },
-    {
       "id": "ki05",
       "category": "issuers",
       "description": "a hand-over and one back: refused",
       "input": {
-        "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+        "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
         "lookup": {
           "complete": true,
           "records": [
@@ -1522,7 +1576,7 @@
                 "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
                 "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
               },
-              "anchoredAt": null
+              "anchoredAt": 977002
             },
             {
               "envelope": {
@@ -1530,7 +1584,7 @@
                 "old_sig": "AkcwRAIgNoUqHBed7oofTnUVsPoDFaM83xlmfvzj5VB5i94E5joCIGGPtzGsTP86yJOZzmM2cLCpTskpbtcNe5gChjRNa24jASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                 "new_sig": "AkcwRAIgBhM6LwepKo/ztq13IKSdwHYMWSKvBNbEkzgaSUmfb9ECIGhy16Sn+6VcOeNcX7r2SGTEMv2td4VhpN2TuSNSfu8oASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE="
               },
-              "anchoredAt": null
+              "anchoredAt": 977102
             }
           ]
         }
@@ -1543,33 +1597,10 @@
     {
       "id": "ki06",
       "category": "issuers",
-      "description": "a hand-over signed by both whose since block is not on the chain: refused, not ignored",
+      "description": "a hand-over signed by both whose since block is not on the chain: refused where it ends a term, noise where it was made after",
       "cases": [
         {
-          "name": "a verifier that names the new issuer",
-          "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
-            "lookup": {
-              "complete": true,
-              "records": [
-                {
-                  "envelope": {
-                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
-                    "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
-                    "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-                  },
-                  "anchoredAt": null
-                }
-              ]
-            }
-          },
-          "expected": {
-            "ok": false,
-            "reason": "issuer_record_unverified"
-          }
-        },
-        {
-          "name": "a verifier that names the old issuer",
+          "name": "it ends the first term",
           "input": {
             "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
@@ -1581,7 +1612,82 @@
                     "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
                     "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
                   },
-                  "anchoredAt": null
+                  "anchoredAt": 977002
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "issuer_record_unverified"
+          }
+        },
+        {
+          "name": "anchored after the hand-over that ended the term",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
+                  },
+                  "anchoredAt": 977150
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "anchored first, at a height below the one it names: off the chain, any height can be, and it ends the term",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
+                  },
+                  "anchoredAt": 977000
                 }
               ]
             }
@@ -1596,12 +1702,12 @@
     {
       "id": "ki07",
       "category": "issuers",
-      "description": "a hand-over between two keys off the walk from the named issuer is ignored, whatever is wrong with it: anyone with two keys can sign one",
+      "description": "a hand-over between two keys off the walk from the first issuer is ignored, whatever is wrong with it: anyone with two keys can sign one",
       "cases": [
         {
           "name": "its since block is not on the chain",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
               "records": [
@@ -1645,7 +1751,7 @@
         {
           "name": "its since height is past the tip",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
               "records": [
@@ -1689,7 +1795,7 @@
         {
           "name": "anchored at its own since block",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
               "records": [
@@ -1735,12 +1841,12 @@
     {
       "id": "ki08",
       "category": "issuers",
-      "description": "a copy of the hand-over anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order",
+      "description": "a copy of a hand-over out of an issuer on the walk anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order",
       "cases": [
         {
           "name": "the bad copy first",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
               "records": [
@@ -1771,37 +1877,6 @@
         {
           "name": "the bad copy last",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
-            "lookup": {
-              "complete": true,
-              "records": [
-                {
-                  "envelope": {
-                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
-                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
-                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  },
-                  "anchoredAt": 977002
-                },
-                {
-                  "envelope": {
-                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
-                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
-                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  },
-                  "anchoredAt": 977000
-                }
-              ]
-            }
-          },
-          "expected": {
-            "ok": false,
-            "reason": "bad_anchor"
-          }
-        },
-        {
-          "name": "a verifier that names the old issuer",
-          "input": {
             "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
@@ -1831,9 +1906,40 @@
           }
         },
         {
+          "name": "on a later hand-over out of the first issuer, not the one that ends its term: no proof that verifies can put it there",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkgwRQIhAOmHucTlvjgPkRb5Q/66XEuAwlDWm8l50pMY15VCuUCyAiAZTXe7+rarUNLemuGdBP7VW0ltGivwJhoxMbI3+65ukgEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "new_sig": "AkcwRAIgSNm0LIZpzARxUPa2xfDlJRB5MUsgcbfMBBGw6IiUkr4CIB0xY7ckCMqhueKEPlAn1P3okKYkeNmzFmzfbCtLk9R1ASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": 977100
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bad_anchor"
+          }
+        },
+        {
           "name": "a copy whose anchor was not checked",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": true,
               "records": [
@@ -1870,7 +1976,7 @@
         {
           "name": "nothing found",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": false,
               "records": []
@@ -1884,7 +1990,7 @@
         {
           "name": "the hand-over found",
           "input": {
-            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": false,
               "records": [
@@ -1905,17 +2011,353 @@
           }
         },
         {
-          "name": "a verifier that names the old issuer, nothing found",
+          "name": "the hand-over found, not yet anchored",
           "input": {
             "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
               "complete": false,
-              "records": []
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": null
+                }
+              ]
             }
           },
           "expected": {
             "ok": false,
             "reason": "unavailable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ki10",
+      "category": "issuers",
+      "description": "a hand-over out of the last issuer with no anchor yet resolves nothing: where the term ends is unknown until it has one",
+      "cases": [
+        {
+          "name": "out of the first issuer",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "handover_unanchored"
+          }
+        },
+        {
+          "name": "out of the current issuer",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkgwRQIhAL6D9dvN+6i/rqaUumAuCzd/wfdG5KXLox33PITMDG0vAiA3SlO8aQ+reff7c2P/Q0dBg86piFz9bkw4MeJRmBn8sQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "new_sig": "AkgwRQIhAJYW9g5egblpLyvaoH/7+P45BybILEPZvb9sRRBqlwINAiA4d55fpOp9INzVc7991M+ZG/QHKLlB/PtzOpNAz9jgfAEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d"
+                  },
+                  "anchoredAt": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "handover_unanchored"
+          }
+        },
+        {
+          "name": "out of the current issuer, anchored: its term ends there, and the key it names is an issuer from its since block",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkgwRQIhAL6D9dvN+6i/rqaUumAuCzd/wfdG5KXLox33PITMDG0vAiA3SlO8aQ+reff7c2P/Q0dBg86piFz9bkw4MeJRmBn8sQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "new_sig": "AkgwRQIhAJYW9g5egblpLyvaoH/7+P45BybILEPZvb9sRRBqlwINAiA4d55fpOp9INzVc7991M+ZG/QHKLlB/PtzOpNAz9jgfAEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d"
+                  },
+                  "anchoredAt": 977102
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000,
+                "until": {
+                  "since": 977100,
+                  "anchoredAt": 977102
+                }
+              },
+              {
+                "address": "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep",
+                "from": 977100
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ki11",
+      "category": "issuers",
+      "description": "two hand-overs out of one issuer: the earliest anchored ends the term, and one anchored later or not at all was made outside it and is noise",
+      "cases": [
+        {
+          "name": "the second anchored later",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgVbA4sumNlOZ93Z9mc0Azw++cj3j58VntvpHIXNfDhJICIA7qWyRzYkeCh/f8YZutPHrm7XUG7wdnO2Qf5NdYqHb2ASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgZBr67e/Lq1OgadNXyWFi2xilOzNBl4s0HdBZS30FxZoCICZwr//hy0CH+6XuFBXvj4nW6lC1fGuYPDo9+m7uySDNASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": 977050
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "the second not anchored",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgVbA4sumNlOZ93Z9mc0Azw++cj3j58VntvpHIXNfDhJICIA7qWyRzYkeCh/f8YZutPHrm7XUG7wdnO2Qf5NdYqHb2ASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgZBr67e/Lq1OgadNXyWFi2xilOzNBl4s0HdBZS30FxZoCICZwr//hy0CH+6XuFBXvj4nW6lC1fGuYPDo9+m7uySDNASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": null
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "the second anchored first: it is the hand-over",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgVbA4sumNlOZ93Z9mc0Azw++cj3j58VntvpHIXNfDhJICIA7qWyRzYkeCh/f8YZutPHrm7XUG7wdnO2Qf5NdYqHb2ASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgZBr67e/Lq1OgadNXyWFi2xilOzNBl4s0HdBZS30FxZoCICZwr//hy0CH+6XuFBXvj4nW6lC1fGuYPDo9+m7uySDNASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": 977001
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977001
+                }
+              },
+              {
+                "address": "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "out of the current issuer, naming a block below its term: outside the term, so noise",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 976900\nsince_block: 00000000000000000000c00783f0f06030c8d46616a43715335b7b30e5b7d8b1\n",
+                    "old_sig": "AkcwRAIgPDw2W7i6P5bV4LqpII5Ru8/RMT88V+AWaoU7A1F2BgYCICxSwxlxB2D4qijIBOgz1dNilkkLqLBxT4fmdS/pMBjZASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "new_sig": "AkcwRAIgVVOV2PWUJZ2K9MWpDgHra4x4hEyyiEZWG9UFropf0+wCIEkwKf8xKeyDN0IJhRhyMgaFowPxraem10/t/V8YSSIwASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": 977101
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ]
+          }
+        },
+        {
+          "name": "both anchored in one block: refused",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgVbA4sumNlOZ93Z9mc0Azw++cj3j58VntvpHIXNfDhJICIA7qWyRzYkeCh/f8YZutPHrm7XUG7wdnO2Qf5NdYqHb2ASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgZBr67e/Lq1OgadNXyWFi2xilOzNBl4s0HdBZS30FxZoCICZwr//hy0CH+6XuFBXvj4nW6lC1fGuYPDo9+m7uySDNASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchoredAt": 977002
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "conflicting_issuer_records"
           }
         }
       ]
@@ -3508,7 +3950,7 @@
           }
         },
         {
-          "name": "a takeover outside its issuer's term, beside A's binding: ignored, only a custodial binding is held",
+          "name": "a takeover outside its issuer's term, beside A's binding: noise, so orangecheck holds A's key",
           "input": {
             "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
             "lookup": {
