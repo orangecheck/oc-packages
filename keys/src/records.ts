@@ -431,8 +431,8 @@ export interface IssuerTerm {
     address: string;
     /** Its records name a since block at or above this height. */
     from: number;
-    /** The issuer record that ended its term, when one did. */
-    until?: { since: number; anchoredAt?: number };
+    /** The hand-over that ended its term, when one did: its since block, and the anchor its term ends at. */
+    until?: { since: number; anchoredAt: number };
 }
 
 /**
@@ -450,8 +450,9 @@ const anchorsChecked = (lookup: RecordLookup): boolean => lookup.records.every((
 
 export type IssuerFailure =
     | 'issuer_record_unverified' // signed by both, but the chain lacks its since block or names another
-    | 'conflicting_issuer_records' // two records move one issuer to two, or two to one
+    | 'conflicting_issuer_records' // two hand-overs out of one issuer anchored at the same height
     | 'issuer_loop'
+    | 'handover_unanchored' // a hand-over out of the last issuer, and none of it anchored yet
     | 'bad_anchor'
     | 'anchor_unchecked' // a copy came without an anchor or null: the caller did not check its proof
     | 'unavailable'; // the read under the issuer tag was not complete
@@ -459,15 +460,18 @@ export type IssuerFailure =
 const ROTATION_KEYS = new Set(['record', 'old_sig', 'new_sig', 'ots']);
 
 /**
- * The issuer terms, from the address the spec names and every issuer record
- * the verifier read under the issuer tag, which must reach the read floor.
- * Records signed by both sides are followed back to the issuers before it and
- * on to any after it; any other record is ignored, since anyone can publish
- * one. A record's since block off the chain, or an anchor at or below it,
- * refuses the set only when the walk reaches that record.
+ * The issuer terms, from the first issuer, the address the spec names, and
+ * every issuer record the verifier read under the issuer tag, which must reach
+ * the read floor. Hand-overs signed by both sides are followed forward only,
+ * out of each issuer reached; a record into an issuer is never followed, and
+ * any other record is ignored, since anyone can publish one. A term ends at
+ * the earliest anchor of a hand-over out of it, and a later one is noise like
+ * any record outside its issuer's term. A since block off the chain refuses
+ * the set only on the hand-over that ends a term; an anchor at or below a
+ * since block on the chain refuses it on any hand-over out of an issuer reached.
  */
 export function resolveIssuers(
-    named: string,
+    first: string,
     lookup: RecordLookup,
     blockHash: (height: number) => string | undefined
 ): { ok: true; terms: IssuerTerm[] } | { ok: false; reason: IssuerFailure } {
@@ -484,53 +488,42 @@ export function resolveIssuers(
         const r = parseRecord(e.record);
         if (!r || r.type !== 'issuer') continue;
         if (!verifySignature(r.old, e.record, e.old_sig) || !verifySignature(r.new, e.record, e.new_sig)) continue;
-        const badAnchor = anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= r.since.height);
+        const onChain = chainHas(blockHash, r.since) === 'yes';
+        const garbage = anchoredAt !== undefined && !isHeight(anchoredAt);
+        // No proof that verifies puts a record at or below a since block on the chain; one off it may name any height.
+        const badAnchor = garbage || (onChain && anchoredAt !== undefined && anchoredAt <= r.since.height);
         const id = recordId(e.record);
         const seen = valid.get(id);
         const bad: IssuerFailure | undefined =
-            chainHas(blockHash, r.since) !== 'yes'
-                ? 'issuer_record_unverified'
-                : badAnchor || seen?.bad
-                  ? 'bad_anchor'
-                  : undefined;
-        valid.set(id, { r, anchoredAt: earliest(seen?.anchoredAt, anchoredAt), bad });
+            badAnchor || seen?.bad === 'bad_anchor' ? 'bad_anchor' : onChain ? undefined : 'issuer_record_unverified';
+        valid.set(id, { r, anchoredAt: earliest(seen?.anchoredAt, garbage ? undefined : anchoredAt), bad });
     }
     const all = [...valid.values()];
-    const terms: IssuerTerm[] = [{ address: named, from: 0 }];
-    const seen = new Set([named]);
-    // Back to the issuers before the named one.
-    for (let first = terms[0]!; ; first = terms[0]!) {
-        const into = all.filter((x) => x.r.new === first.address);
-        if (into.length === 0) break;
-        if (into.length > 1) return { ok: false, reason: 'conflicting_issuer_records' };
-        const { r, anchoredAt, bad } = into[0]!;
-        if (bad) return { ok: false, reason: bad };
-        if (seen.has(r.old)) return { ok: false, reason: 'issuer_loop' };
-        seen.add(r.old);
-        first.from = r.since.height;
-        terms.unshift({ address: r.old, from: 0, until: { since: r.since.height, anchoredAt } });
-    }
-    // On to any issuer after it.
-    for (let last = terms[terms.length - 1]!; ; last = terms[terms.length - 1]!) {
-        const out = all.filter((x) => x.r.old === last.address);
+    const terms: IssuerTerm[] = [{ address: first, from: 0 }];
+    const seen = new Set([first]);
+    for (let last = terms[0]!; ; last = terms[terms.length - 1]!) {
+        // A hand-over naming a block below its issuer's term is outside it, like any record (issuer_not_yet).
+        const out = all.filter((x) => x.r.old === last.address && x.r.since.height >= last.from);
         if (out.length === 0) break;
-        if (out.length > 1) return { ok: false, reason: 'conflicting_issuer_records' };
-        const { r, anchoredAt, bad } = out[0]!;
+        if (out.some((x) => x.bad === 'bad_anchor')) return { ok: false, reason: 'bad_anchor' };
+        const anchors = out.flatMap((x) => (x.anchoredAt === undefined ? [] : [x.anchoredAt]));
+        if (anchors.length === 0) return { ok: false, reason: 'handover_unanchored' };
+        // The earliest anchored hand-over ends the term; one anchored later, or not at all, was made outside it.
+        const end = Math.min(...anchors);
+        const ends = out.filter((x) => x.anchoredAt === end);
+        if (ends.length > 1) return { ok: false, reason: 'conflicting_issuer_records' };
+        const { r, bad } = ends[0]!;
         if (bad) return { ok: false, reason: bad };
         if (seen.has(r.new)) return { ok: false, reason: 'issuer_loop' };
         seen.add(r.new);
-        last.until = { since: r.since.height, anchoredAt };
+        last.until = { since: r.since.height, anchoredAt: end };
         terms.push({ address: r.new, from: r.since.height });
-    }
-    // An issuer starts at or after the issuer before it.
-    for (let i = 1; i < terms.length; i++) {
-        if (terms[i]!.from < terms[i - 1]!.from) return { ok: false, reason: 'conflicting_issuer_records' };
     }
     return { ok: true, terms };
 }
 
 /**
- * The terms of the named issuer when a complete read holds no issuer record.
+ * The terms of the first issuer when a complete read holds no issuer record.
  * Only that read can show the issuer was never rotated, so this is for tests.
  */
 export function namedIssuer(address: string): IssuerTerm[] {
@@ -608,9 +601,8 @@ export function verifyRecord(env: unknown, ctx: VerifyContext, given: number | n
     }
     if (record.since.height < term.from) return fail('issuer_not_yet');
     if (term.until) {
-        // Accepted only where an anchor puts it no later than the issuer record that ended the term.
-        const end = term.until.anchoredAt ?? term.until.since;
-        if (anchoredAt === undefined || anchoredAt > end) return fail('issuer_retired');
+        // Accepted only where an anchor puts it no later than the hand-over that ended the term.
+        if (anchoredAt === undefined || anchoredAt > term.until.anchoredAt) return fail('issuer_retired');
     }
     if (identitySigns(record)) {
         if (typeof e.address_sig !== 'string') return fail('address_sig_missing', true);

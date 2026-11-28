@@ -271,25 +271,62 @@ TERM_CASES = {
 }
 
 
-def context_terms(issuer):
-    """The terms the named issuer and its complete read resolve to, walked back and forward (README section 4)."""
-    recs = [(fields(r["envelope"]["record"])[1], r.get("anchoredAt")) for r in issuer["lookup"]["records"]]
-    terms = [{"address": issuer["named"], "from": 0}]
+ISSUER_KEYS = {"record", "old_sig", "new_sig", "ots"}
+# Hand-overs whose signature the vector calls bad; this checker takes signatures as given, so it skips them.
+SIG_CASES = {("ki03", None)}
+
+
+def resolve_issuers(named, lookup, headers):
+    """The issuer terms (README section 4): forward from the first issuer, a term ending at its earliest anchored hand-over."""
+    if unchecked(lookup):
+        return {"ok": False, "reason": "anchor_unchecked"}
+    if not lookup["complete"]:
+        return {"ok": False, "reason": "unavailable"}
+    valid = {}
+    for r in lookup["records"]:
+        e, a = r["envelope"], r.get("anchoredAt")
+        if not isinstance(e, dict) or set(e) - ISSUER_KEYS or not all(isinstance(e.get(k), str) for k in ("record", "old_sig", "new_sig")):
+            continue
+        head, f = fields(e["record"])
+        if head != "oc-attest-key:issuer:v1":
+            continue
+        on_chain = headers.get(f["since_height"]) == f["since_block"]
+        garbage = a is not None and not isinstance(a, int)
+        # Off the chain a since block can name any height, so only an on-chain one bounds the anchor.
+        bad_anchor = garbage or (on_chain and a is not None and a <= int(f["since_height"]))
+        prev = valid.get(rid(e["record"]), {"anchor": None, "bad": None})
+        bad = "bad_anchor" if bad_anchor or prev["bad"] == "bad_anchor" else None if on_chain else "issuer_record_unverified"
+        valid[rid(e["record"])] = {"f": f, "anchor": earliest(prev["anchor"], None if garbage else a), "bad": bad}
+    terms, seen = [{"address": named, "from": 0}], {named}
     while True:
-        into = [x for x in recs if x[0]["new"] == terms[0]["address"]]
-        if not into:
-            break
-        f, a = into[0]
-        terms[0]["from"] = int(f["since_height"])
-        terms.insert(0, {"address": f["old"], "from": 0, "until": (int(f["since_height"]), a)})
-    while True:
-        out = [x for x in recs if x[0]["old"] == terms[-1]["address"]]
+        last = terms[-1]
+        out = [x for x in valid.values() if x["f"]["old"] == last["address"] and int(x["f"]["since_height"]) >= last["from"]]
         if not out:
             break
-        f, a = out[0]
-        terms[-1]["until"] = (int(f["since_height"]), a)
-        terms.append({"address": f["new"], "from": int(f["since_height"])})
-    return terms
+        if any(x["bad"] == "bad_anchor" for x in out):
+            return {"ok": False, "reason": "bad_anchor"}
+        anchors = [x["anchor"] for x in out if x["anchor"] is not None]
+        if not anchors:
+            return {"ok": False, "reason": "handover_unanchored"}
+        ends = [x for x in out if x["anchor"] == min(anchors)]
+        if len(ends) > 1:
+            return {"ok": False, "reason": "conflicting_issuer_records"}
+        x = ends[0]
+        if x["bad"]:
+            return {"ok": False, "reason": x["bad"]}
+        if x["f"]["new"] in seen:
+            return {"ok": False, "reason": "issuer_loop"}
+        seen.add(x["f"]["new"])
+        last["until"] = {"since": int(x["f"]["since_height"]), "anchoredAt": min(anchors)}
+        terms.append({"address": x["f"]["new"], "from": int(x["f"]["since_height"])})
+    return {"ok": True, "terms": terms}
+
+
+def context_terms(issuer, headers):
+    """The terms the first issuer and the file's complete read resolve to."""
+    r = resolve_issuers(issuer["named"], issuer["lookup"], headers)
+    assert r["ok"], r
+    return r["terms"]
 
 
 def in_term(f, anchor):
@@ -298,8 +335,7 @@ def in_term(f, anchor):
     if term is None or int(f["since_height"]) < term["from"]:
         return False
     if "until" in term:
-        since, anchored = term["until"]
-        return anchor is not None and anchor <= (since if anchored is None else anchored)
+        return anchor is not None and anchor <= term["until"]["anchoredAt"]
     return True
 
 
@@ -579,7 +615,7 @@ def main(path):
     words = wordlist()
     assert d["constants"]["prf_salt"] == hashlib.sha256(b"oc-keys/v1 prf").hexdigest()
     by_id = {v["id"]: v for v in d["vectors"]}
-    TERMS[:] = context_terms(d["issuer"])
+    TERMS[:] = context_terms(d["issuer"], d["chain"]["headers"])
     checked += check_cfrg()
     for name in ("custody_seal", "next_custody_seal", "frame", "other_frame"):
         k = d["burn_keys"][name]
@@ -685,37 +721,11 @@ def main(path):
                 checked += 1
         elif cat == "issuers":
             for c in v.get("cases", [v]):
-                exp, recs = c["expected"], c["input"]["lookup"]["records"]
-                if unchecked(c["input"]["lookup"]):
-                    # A copy with neither a height nor null: nothing resolves, however good the others are.
-                    assert exp == {"ok": False, "reason": "anchor_unchecked"}, (v["id"], c.get("name"))
-                    checked += 1
-                elif not c["input"]["lookup"]["complete"]:
-                    # Short of the floor nothing resolves, whatever the read found.
-                    assert exp == {"ok": False, "reason": "unavailable"}, (v["id"], c.get("name"))
-                    checked += 1
-                elif exp.get("ok") and len(exp["terms"]) > 1:
-                    old, new = exp["terms"]
-                    # Only records into or out of a term's address are on the walk; any other is ignored, whatever is wrong with it.
-                    on = [r for r in recs if {fields(r["envelope"]["record"])[1][k] for k in ("old", "new")} & {old["address"], new["address"]}]
-                    assert len({rid(r["envelope"]["record"]) for r in on}) == 1, (v["id"], c.get("name"))
-                    head, f = fields(on[0]["envelope"]["record"])
-                    assert head == "oc-attest-key:issuer:v1" and (f["old"], f["new"]) == (old["address"], new["address"])
-                    # Copies of one record: the earliest anchor counts.
-                    first = min(r["anchoredAt"] for r in on if r["anchoredAt"] is not None)
-                    assert old["until"] == {"since": int(f["since_height"]), "anchoredAt": first}
-                    assert new["from"] == int(f["since_height"]), v["id"]
-                    checked += 1
-                elif exp == {"ok": False, "reason": "issuer_record_unverified"}:
-                    # A record into or out of the named issuer whose since block is not this chain's.
-                    named, headers = c["input"]["named"], d["chain"]["headers"]
-                    heads = [fields(r["envelope"]["record"])[1] for r in recs]
-                    assert any(named in (f["old"], f["new"]) and headers.get(f["since_height"]) != f["since_block"] for f in heads), v["id"]
-                    checked += 1
-                elif exp == {"ok": False, "reason": "bad_anchor"}:
-                    # One copy on the walk anchored at or below its since block refuses, whatever the other copies carry.
-                    assert any(r["anchoredAt"] is not None and r["anchoredAt"] <= int(fields(r["envelope"]["record"])[1]["since_height"]) for r in recs), (v["id"], c.get("name"))
-                    checked += 1
+                if (v["id"], c.get("name")) in SIG_CASES:
+                    continue
+                got = resolve_issuers(c["input"]["named"], c["input"]["lookup"], d["chain"]["headers"])
+                assert got == c["expected"], (v["id"], c.get("name"), got)
+                checked += 1
         elif cat == "key_holder":
             headers = d["chain"]["headers"]
             for c in v.get("cases", [v]):

@@ -190,6 +190,11 @@ export async function buildVectors(): Promise<unknown> {
     const rotation = issuerRecord({ old: OLD_ISSUER, new: ISSUER, since: at(977000) });
     const envRotation: SignedIssuerRecord = { record: rotation, ...rotationSign(rotation, OLD_ISSUER_KEY, ISSUER_KEY) };
     const ROTATION_ANCHOR = 977002;
+    // The terms the file's issuer read resolves to: the first issuer until the hand-over's anchor, then the current one.
+    const ROTATED = [
+        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
+        { address: ISSUER, from: 977000 },
+    ];
 
     // The anchors the vectors' verifier checked (OpenTimestamps, against its own headers).
     const ANCHOR = { bindingA: 977003, takeoverA: 977105, bindingB: 977004, bindingC: 977003, retireC: 977104 };
@@ -364,6 +369,20 @@ export async function buildVectors(): Promise<unknown> {
         record: backRotation,
         ...rotationSign(backRotation, ISSUER_KEY, OLD_ISSUER_KEY),
     };
+    // Hand-overs out of the first issuer to a third key, out of the current one onward, and into the first from a third key.
+    const strangerHandover = issuerRecord({ old: OLD_ISSUER, new: STRANGER, since: at(977000) });
+    const envStrangerHandover: SignedIssuerRecord = {
+        record: strangerHandover,
+        ...rotationSign(strangerHandover, OLD_ISSUER_KEY, STRANGER_KEY),
+    };
+    const onwardHandover = issuerRecord({ old: ISSUER, new: STRANGER, since: at(977100) });
+    const envOnwardHandover: SignedIssuerRecord = { record: onwardHandover, ...rotationSign(onwardHandover, ISSUER_KEY, STRANGER_KEY) };
+    const lateHandover = issuerRecord({ old: OLD_ISSUER, new: STRANGER, since: at(977100) });
+    const envLateHandover: SignedIssuerRecord = { record: lateHandover, ...rotationSign(lateHandover, OLD_ISSUER_KEY, STRANGER_KEY) };
+    const earlyOnward = issuerRecord({ old: ISSUER, new: STRANGER, since: at(976900) });
+    const envEarlyOnward: SignedIssuerRecord = { record: earlyOnward, ...rotationSign(earlyOnward, ISSUER_KEY, STRANGER_KEY) };
+    const intoFirst = issuerRecord({ old: STRANGER, new: OLD_ISSUER, since: at(977100) });
+    const envIntoFirst: SignedIssuerRecord = { record: intoFirst, ...rotationSign(intoFirst, STRANGER_KEY, OLD_ISSUER_KEY) };
     const junk = (since: Since) => {
         const record = issuerRecord({ old: JUNK_X, new: JUNK_Y, since });
         return { record, ...rotationSign(record, JUNK_X_KEY, JUNK_Y_KEY) };
@@ -736,8 +755,8 @@ export async function buildVectors(): Promise<unknown> {
         },
         chain: { headers: HEADERS },
         issuer: {
-            note: 'A placeholder for the issuer address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).',
-            named: ISSUER,
+            note: 'A placeholder for the first issuer, the address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).',
+            named: OLD_ISSUER,
             lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]),
         },
         burn_keys: {
@@ -1131,73 +1150,103 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ki01',
                 category: 'issuers',
-                description: 'the named issuer and three copies of its hand-over record with different proofs: the old issuer before it, until the earliest anchor',
+                description: "the first issuer and three copies of its hand-over with different proofs: the first term ends at the earliest anchor",
                 input: {
-                    named: ISSUER,
+                    named: OLD_ISSUER,
                     lookup: read([
                         { envelope: envRotation, anchoredAt: ROTATION_ANCHOR + 2 },
                         { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
                         { envelope: envRotation, anchoredAt: ROTATION_ANCHOR + 3 },
                     ]),
                 },
-                expected: {
-                    ok: true,
-                    terms: [
-                        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                        { address: ISSUER, from: 977000 },
-                    ],
-                },
+                expected: { ok: true, terms: ROTATED },
             },
             {
                 id: 'ki02',
                 category: 'issuers',
-                description: 'a verifier that still names the old issuer follows the hand-over to the current one',
-                input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]) },
-                expected: {
-                    ok: true,
-                    terms: [
-                        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                        { address: ISSUER, from: 977000 },
-                    ],
-                },
+                description: 'a hand-over into the first issuer is never followed, whoever signed it: nothing gives the first issuer one before it',
+                cases: [
+                    {
+                        name: 'into the first issuer, signed by its key and a third',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envIntoFirst, anchoredAt: 977102 },
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED },
+                    },
+                    {
+                        name: 'a verifier that names the current issuer as the first: the hand-over into it is not followed',
+                        input: { named: ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]) },
+                        expected: { ok: true, terms: [{ address: ISSUER, from: 0 }] },
+                    },
+                ],
             },
             {
                 id: 'ki03',
                 category: 'issuers',
-                description: 'a record the new issuer did not sign is ignored',
-                input: { named: ISSUER, lookup: read([{ envelope: envForgedRotation, anchoredAt: ROTATION_ANCHOR }]) },
-                expected: { ok: true, terms: [{ address: ISSUER, from: 0 }] },
+                description: 'a hand-over the new issuer did not sign is ignored',
+                input: { named: OLD_ISSUER, lookup: read([{ envelope: envForgedRotation, anchoredAt: ROTATION_ANCHOR }]) },
+                expected: { ok: true, terms: [{ address: OLD_ISSUER, from: 0 }] },
             },
             {
                 id: 'ki04',
                 category: 'issuers',
-                description: 'two hand-overs to the same issuer: refused',
+                description: 'a second hand-over into an issuer, out of an address off the walk, is ignored',
                 input: {
-                    named: ISSUER,
-                    lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, { envelope: envStrangerRotation }]),
+                    named: OLD_ISSUER,
+                    lookup: read([
+                        { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                        { envelope: envStrangerRotation, anchoredAt: 977001 },
+                    ]),
                 },
-                expected: { ok: false, reason: 'conflicting_issuer_records' },
+                expected: { ok: true, terms: ROTATED },
             },
             {
                 id: 'ki05',
                 category: 'issuers',
                 description: 'a hand-over and one back: refused',
-                input: { named: ISSUER, lookup: read([{ envelope: envRotation }, { envelope: envBackRotation }]) },
+                input: {
+                    named: OLD_ISSUER,
+                    lookup: read([
+                        { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                        { envelope: envBackRotation, anchoredAt: 977102 },
+                    ]),
+                },
                 expected: { ok: false, reason: 'issuer_loop' },
             },
             {
                 id: 'ki06',
                 category: 'issuers',
-                description: 'a hand-over signed by both whose since block is not on the chain: refused, not ignored',
+                description: 'a hand-over signed by both whose since block is not on the chain: refused where it ends a term, noise where it was made after',
                 cases: [
                     {
-                        name: 'a verifier that names the new issuer',
-                        input: { named: ISSUER, lookup: read([{ envelope: envOffChainRotation }]) },
+                        name: 'it ends the first term',
+                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envOffChainRotation, anchoredAt: ROTATION_ANCHOR }]) },
                         expected: { ok: false, reason: 'issuer_record_unverified' },
                     },
                     {
-                        name: 'a verifier that names the old issuer',
-                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envOffChainRotation }]) },
+                        name: 'anchored after the hand-over that ended the term',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envOffChainRotation, anchoredAt: 977150 },
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED },
+                    },
+                    {
+                        name: 'anchored first, at a height below the one it names: off the chain, any height can be, and it ends the term',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envOffChainRotation, anchoredAt: 977000 },
+                            ]),
+                        },
                         expected: { ok: false, reason: 'issuer_record_unverified' },
                     },
                 ],
@@ -1205,7 +1254,7 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ki07',
                 category: 'issuers',
-                description: 'a hand-over between two keys off the walk from the named issuer is ignored, whatever is wrong with it: anyone with two keys can sign one',
+                description: 'a hand-over between two keys off the walk from the first issuer is ignored, whatever is wrong with it: anyone with two keys can sign one',
                 cases: (
                     [
                         ['its since block is not on the chain', { envelope: junk({ height: 977000, block: HEADERS['977100']! }) }],
@@ -1214,26 +1263,20 @@ export async function buildVectors(): Promise<unknown> {
                     ] as const
                 ).map(([name, record]) => ({
                     name,
-                    input: { named: ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, record]) },
-                    expected: {
-                        ok: true,
-                        terms: [
-                            { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                            { address: ISSUER, from: 977000 },
-                        ],
-                    },
+                    input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, record]) },
+                    expected: { ok: true, terms: ROTATED },
                 })),
             },
             {
                 id: 'ki08',
                 category: 'issuers',
                 description:
-                    'a copy of the hand-over anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order',
+                    'a copy of a hand-over out of an issuer on the walk anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order',
                 cases: [
                     {
                         name: 'the bad copy first',
                         input: {
-                            named: ISSUER,
+                            named: OLD_ISSUER,
                             lookup: read([
                                 { envelope: envRotation, anchoredAt: 977000 },
                                 { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
@@ -1244,17 +1287,6 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: 'the bad copy last',
                         input: {
-                            named: ISSUER,
-                            lookup: read([
-                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
-                                { envelope: envRotation, anchoredAt: 977000 },
-                            ]),
-                        },
-                        expected: { ok: false, reason: 'bad_anchor' },
-                    },
-                    {
-                        name: 'a verifier that names the old issuer',
-                        input: {
                             named: OLD_ISSUER,
                             lookup: read([
                                 { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
@@ -1264,9 +1296,20 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { ok: false, reason: 'bad_anchor' },
                     },
                     {
+                        name: 'on a later hand-over out of the first issuer, not the one that ends its term: no proof that verifies can put it there',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envLateHandover, anchoredAt: 977100 },
+                            ]),
+                        },
+                        expected: { ok: false, reason: 'bad_anchor' },
+                    },
+                    {
                         name: 'a copy whose anchor was not checked',
                         input: {
-                            named: ISSUER,
+                            named: OLD_ISSUER,
                             lookup: { complete: true, records: [{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, unchecked(envRotation)] },
                         },
                         expected: { ok: false, reason: 'anchor_unchecked' },
@@ -1281,18 +1324,123 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'nothing found',
-                        input: { named: ISSUER, lookup: read([], false) },
+                        input: { named: OLD_ISSUER, lookup: read([], false) },
                         expected: { ok: false, reason: 'unavailable' },
                     },
                     {
                         name: 'the hand-over found',
-                        input: { named: ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }], false) },
+                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }], false) },
                         expected: { ok: false, reason: 'unavailable' },
                     },
                     {
-                        name: 'a verifier that names the old issuer, nothing found',
-                        input: { named: OLD_ISSUER, lookup: read([], false) },
+                        name: 'the hand-over found, not yet anchored',
+                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation }], false) },
                         expected: { ok: false, reason: 'unavailable' },
+                    },
+                ],
+            },
+            {
+                id: 'ki10',
+                category: 'issuers',
+                description:
+                    'a hand-over out of the last issuer with no anchor yet resolves nothing: where the term ends is unknown until it has one',
+                cases: [
+                    {
+                        name: 'out of the first issuer',
+                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation }]) },
+                        expected: { ok: false, reason: 'handover_unanchored' },
+                    },
+                    {
+                        name: 'out of the current issuer',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, { envelope: envOnwardHandover }]),
+                        },
+                        expected: { ok: false, reason: 'handover_unanchored' },
+                    },
+                    {
+                        name: 'out of the current issuer, anchored: its term ends there, and the key it names is an issuer from its since block',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envOnwardHandover, anchoredAt: 977102 },
+                            ]),
+                        },
+                        expected: {
+                            ok: true,
+                            terms: [
+                                ROTATED[0],
+                                { address: ISSUER, from: 977000, until: { since: 977100, anchoredAt: 977102 } },
+                                { address: STRANGER, from: 977100 },
+                            ],
+                        },
+                    },
+                ],
+            },
+            {
+                id: 'ki11',
+                category: 'issuers',
+                description:
+                    "two hand-overs out of one issuer: the earliest anchored ends the term, and one anchored later or not at all was made outside it and is noise",
+                cases: [
+                    {
+                        name: 'the second anchored later',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envStrangerHandover, anchoredAt: 977050 },
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED },
+                    },
+                    {
+                        name: 'the second not anchored',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([{ envelope: envStrangerHandover }, { envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]),
+                        },
+                        expected: { ok: true, terms: ROTATED },
+                    },
+                    {
+                        name: 'the second anchored first: it is the hand-over',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envStrangerHandover, anchoredAt: 977001 },
+                            ]),
+                        },
+                        expected: {
+                            ok: true,
+                            terms: [
+                                { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: 977001 } },
+                                { address: STRANGER, from: 977000 },
+                            ],
+                        },
+                    },
+                    {
+                        name: "out of the current issuer, naming a block below its term: outside the term, so noise",
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envEarlyOnward, anchoredAt: 977101 },
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED },
+                    },
+                    {
+                        name: 'both anchored in one block: refused',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                { envelope: envStrangerHandover, anchoredAt: ROTATION_ANCHOR },
+                            ]),
+                        },
+                        expected: { ok: false, reason: 'conflicting_issuer_records' },
                     },
                 ],
             },
@@ -1776,7 +1924,7 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'unbound' },
                     },
                     {
-                        name: "a takeover outside its issuer's term, beside A's binding: ignored, only a custodial binding is held",
+                        name: "a takeover outside its issuer's term, beside A's binding: noise, so orangecheck holds A's key",
                         input: {
                             address: idA.address,
                             lookup: found([
