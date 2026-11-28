@@ -51,7 +51,7 @@ describe('issueCustodialBinding', () => {
             issuer: ISSUER.address,
         });
         expect(Object.keys(bound.envelope).sort()).toEqual(['address_sig', 'issuer_sig', 'nostr_sig', 'record']);
-        expect(verifyRecord(bound.envelope, ctx)).toMatchObject({ ok: true, id: bound.id, signed: { issuer: true, address: true } });
+        expect(verifyRecord(bound.envelope, ctx, null)).toMatchObject({ ok: true, id: bound.id, signed: { issuer: true, address: true } });
         const { address_sig: _a, ...issuerOnly } = bound.envelope;
         expect(resolveKeyHolder(KEYS.address, complete(issuerOnly), ctx)).toEqual({ status: 'unbound' });
     });
@@ -132,7 +132,7 @@ describe('issueRetire', () => {
     });
     it('names the binding and the reason, and verifies', () => {
         expect(parseRecord(retired.envelope.record)).toMatchObject({ type: 'retire', binding: bound.id, reason: 'withdrawn' });
-        expect(verifyRecord(retired.envelope, ctx)).toMatchObject({ ok: true, id: retired.id });
+        expect(verifyRecord(retired.envelope, ctx, null)).toMatchObject({ ok: true, id: retired.id });
     });
     it('retires the address once published', () => {
         expect(resolveKeyHolder(KEYS.address, complete(bound.envelope, retired.envelope), ctx)).toMatchObject({
@@ -162,7 +162,7 @@ describe('signTakeover and countersignTakeover', () => {
         const done = countersign(request());
         if (!done.ok) throw new Error(done.reason);
         expect(parseRecord(done.issued.envelope.record)).toMatchObject({ type: 'takeover', binding: bound.id });
-        expect(verifyRecord(done.issued.envelope, ctx)).toMatchObject({ ok: true, id: done.issued.id });
+        expect(verifyRecord(done.issued.envelope, ctx, null)).toMatchObject({ ok: true, id: done.issued.id });
         expect(resolveKeyHolder(KEYS.address, complete(bound.envelope, done.issued.envelope), ctx)).toMatchObject({
             status: 'bound',
             born: 'orangecheck',

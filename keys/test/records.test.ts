@@ -28,6 +28,7 @@ import {
     walletLinkSign,
     walletUnlinkRecord,
     walletUnlinkSign,
+    type Anchored,
     type BoundState,
     type VerifyContext,
 } from '../src/records';
@@ -78,7 +79,7 @@ const binding2 = bindingRecord({
     since: { height: 200, block: H },
 });
 const envB2 = { record: binding2, issuer_sig: issuerSign(binding2, ISSUER_KEY), ...identitySign(binding2, KEYS) };
-const all = (...envelopes: unknown[]) => ({ complete: true, records: envelopes.map((envelope) => ({ envelope })) });
+const all = (...envelopes: unknown[]) => ({ complete: true, records: envelopes.map((envelope) => ({ envelope, anchoredAt: null })) });
 
 describe('record text', () => {
     it('is fixed lines with one final LF, and its id is the SHA-256 of that text', () => {
@@ -150,19 +151,19 @@ describe('signing', () => {
 
 describe('verifyRecord', () => {
     it('accepts each, with its id', () => {
-        expect(verifyRecord(envB, ctx)).toMatchObject({ ok: true, id: recordId(binding) });
-        expect(verifyRecord(envT, ctx)).toMatchObject({ ok: true, id: recordId(takeover) });
-        expect(verifyRecord(envR, ctx)).toMatchObject({ ok: true, id: recordId(retire) });
+        expect(verifyRecord(envB, ctx, null)).toMatchObject({ ok: true, id: recordId(binding) });
+        expect(verifyRecord(envT, ctx, null)).toMatchObject({ ok: true, id: recordId(takeover) });
+        expect(verifyRecord(envR, ctx, null)).toMatchObject({ ok: true, id: recordId(retire) });
     });
 
     it('refuses an envelope of the wrong shape', () => {
         for (const bad of [null, [], 'x', { record: binding }, { ...envB, extra: '' }, { ...envB, address_sig: 1 }]) {
-            expect(verifyRecord(bad, ctx)).toEqual({ ok: false, reason: 'malformed', signed: { issuer: false, address: false } });
+            expect(verifyRecord(bad, ctx, null)).toEqual({ ok: false, reason: 'malformed', signed: { issuer: false, address: false } });
         }
     });
 
     it('refuses a retire carrying an identity signature', () => {
-        expect(verifyRecord({ ...envR, nostr_sig: envT.nostr_sig }, ctx)).toEqual({
+        expect(verifyRecord({ ...envR, nostr_sig: envT.nostr_sig }, ctx, null)).toEqual({
             ok: false,
             reason: 'custodial_key_signed',
             signed: { issuer: true, address: false },
@@ -172,31 +173,31 @@ describe('verifyRecord', () => {
     it('refuses a binding without its proof of possession, and says which key signed', () => {
         const { address_sig: _a, ...noAddress } = envB;
         const { nostr_sig: _n, ...noNostr } = envB;
-        expect(verifyRecord(noAddress, ctx)).toEqual({ ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } });
-        expect(verifyRecord(noNostr, ctx)).toEqual({ ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } });
-        expect(verifyRecord({ ...envB, address_sig: envT.address_sig }, ctx)).toEqual({
+        expect(verifyRecord(noAddress, ctx, null)).toEqual({ ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } });
+        expect(verifyRecord(noNostr, ctx, null)).toEqual({ ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } });
+        expect(verifyRecord({ ...envB, address_sig: envT.address_sig }, ctx, null)).toEqual({
             ok: false,
             reason: 'address_sig_invalid',
             signed: { issuer: true, address: false },
         });
-        expect(verifyRecord(envB, ctx)).toMatchObject({ ok: true, signed: { issuer: true, address: true } });
-        expect(verifyRecord(envR, ctx)).toMatchObject({ ok: true, signed: { issuer: true, address: false } });
+        expect(verifyRecord(envB, ctx, null)).toMatchObject({ ok: true, signed: { issuer: true, address: true } });
+        expect(verifyRecord(envR, ctx, null)).toMatchObject({ ok: true, signed: { issuer: true, address: false } });
     });
 
     it('refuses a takeover with no Nostr signature, and a chain lookup that throws', () => {
         const { nostr_sig: _drop, ...noNostr } = envT;
-        expect(verifyRecord(noNostr, ctx)).toEqual({ ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } });
+        expect(verifyRecord(noNostr, ctx, null)).toEqual({ ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } });
         const throwing: VerifyContext = {
             ...ctx,
             blockHash: () => {
                 throw new Error('offline');
             },
         };
-        expect(verifyRecord(envB, throwing)).toEqual({ ok: false, reason: 'since_unverified', signed: { issuer: true, address: true } });
+        expect(verifyRecord(envB, throwing, null)).toEqual({ ok: false, reason: 'since_unverified', signed: { issuer: true, address: true } });
     });
 
     it('trusts only the issuers it is given', () => {
-        expect(verifyRecord(envB, { ...ctx, issuers: [] })).toEqual({
+        expect(verifyRecord(envB, { ...ctx, issuers: [] }, null)).toEqual({
             ok: false,
             reason: 'issuer_unknown',
             signed: { issuer: false, address: true },
@@ -208,6 +209,13 @@ describe('verifyRecord', () => {
             expect(verifyRecord(envB, ctx, a)).toEqual({ ok: false, reason: 'bad_anchor', signed: { issuer: true, address: true } });
         }
         expect(verifyRecord(envB, ctx, 101)).toMatchObject({ ok: true });
+    });
+
+    it('refuses a copy whose anchor the caller left out, and reads null as checked with no proof', () => {
+        // @ts-expect-error: the anchor is a required argument, a checked height or null
+        const leftOut = verifyRecord(envB, ctx);
+        expect(leftOut).toEqual({ ok: false, reason: 'anchor_unchecked', signed: { issuer: true, address: true } });
+        expect(verifyRecord(envB, ctx, null)).toMatchObject({ ok: true });
     });
 });
 
@@ -227,11 +235,16 @@ describe('resolveIssuers', () => {
 
     it('ignores anything that is not an issuer record signed by both', () => {
         for (const noise of [null, 'x', envB, { ...env, extra: 1 }, { ...env, old_sig: env.new_sig }]) {
-            expect(resolveIssuers(ISSUER, { complete: true, records: [{ envelope: noise }] }, blockHash)).toEqual({
+            expect(resolveIssuers(ISSUER, { complete: true, records: [{ envelope: noise, anchoredAt: null }] }, blockHash)).toEqual({
                 ok: true,
                 terms: namedIssuer(ISSUER),
             });
         }
+    });
+
+    it('resolves nothing from a read whose anchors were not checked', () => {
+        const records = [{ envelope: env, anchoredAt: 305 }, { envelope: env } as unknown as Anchored];
+        expect(resolveIssuers(ISSUER, { complete: true, records }, blockHash)).toEqual({ ok: false, reason: 'anchor_unchecked' });
     });
 
     it('resolves nothing from a read short of the floor, whatever it found', () => {
@@ -253,7 +266,7 @@ describe('resolveIssuers', () => {
         const v = { ...ctx, issuers: terms.terms };
         expect(verifyRecord(envB, v, 305)).toMatchObject({ ok: true });
         expect(verifyRecord(envB, v, 306)).toEqual({ ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } });
-        expect(verifyRecord(envB, v)).toEqual({ ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } });
+        expect(verifyRecord(envB, v, null)).toEqual({ ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } });
     });
 });
 
@@ -267,7 +280,7 @@ describe('resolveKeyHolder', () => {
     });
 
     it('counts a repeated record once, and keeps the anchor a copy proves', () => {
-        const records = [{ envelope: envB }, { envelope: envB }, { envelope: envT }, { envelope: envT, anchoredAt: 210 }];
+        const records = [{ envelope: envB, anchoredAt: null }, { envelope: envB, anchoredAt: null }, { envelope: envT, anchoredAt: null }, { envelope: envT, anchoredAt: 210 }];
         const r = resolveKeyHolder(KEYS.address, { complete: true, records }, ctx) as BoundState;
         expect(r).toMatchObject({ status: 'bound', born: 'orangecheck', holder: 'user', takeover: { anchoredAt: 210 } });
     });
@@ -320,6 +333,23 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(envU, envR), stranger)).toEqual({ status: 'unbound' });
     });
 
+    it('decides nothing from a read whose anchors were not checked, noise and short reads included', () => {
+        const unchecked = (envelope: unknown) => ({ envelope }) as unknown as Anchored;
+        const refused = { status: 'refused', reason: 'anchor_unchecked' };
+        // @ts-expect-error: a record copy names its anchor; leaving it out does not type
+        const leftOut: Anchored = { envelope: envB };
+        // @ts-expect-error: nor does an undefined one
+        const undef: Anchored = { envelope: envB, anchoredAt: undefined };
+        for (const copy of [leftOut, undef]) {
+            expect(resolveKeyHolder(KEYS.address, { complete: true, records: [copy] }, ctx)).toEqual(refused);
+        }
+        expect(resolveKeyHolder(KEYS.address, { complete: true, records: [unchecked('x')] }, ctx)).toEqual(refused);
+        expect(resolveKeyHolder(KEYS.address, { complete: false, records: [unchecked(envB2)] }, ctx)).toEqual(refused);
+        const read = { complete: true, records: [{ envelope: envB, anchoredAt: 150 }, unchecked(envT)] };
+        expect(resolveKeyHolder(KEYS.address, read, ctx)).toEqual(refused);
+        expect(judgeSignature(resolveKeyHolder(KEYS.address, read, ctx), { live: true })).toEqual({ accept: false, reason: 'unresolved' });
+    });
+
     it("resolves only the user's key from a read short of the floor", () => {
         const short = (...envelopes: unknown[]) => ({ ...all(...envelopes), complete: false });
         expect(resolveKeyHolder(KEYS.address, short(envB, envT), ctx)).toMatchObject({ status: 'bound', holder: 'user', read: 'partial' });
@@ -361,8 +391,8 @@ describe('resolveKeyHolder', () => {
         const late = retire.replace('since_height: 200', 'since_height: 250');
         const envLate = { record: late, issuer_sig: issuerSign(late, ISSUER_KEY) };
         expect(resolveKeyHolder(KEYS.address, all(envB, envLate), ctx)).toEqual({ status: 'refused', reason: 'record_unverified' });
-        const at = (envelope: unknown, anchoredAt?: number) => ({ envelope, ...(anchoredAt === undefined ? {} : { anchoredAt }) });
-        const read = (...records: { envelope: unknown; anchoredAt?: number }[]) => ({ complete: true, records });
+        const at = (envelope: unknown, anchoredAt: number | null = null) => ({ envelope, anchoredAt });
+        const read = (...records: { envelope: unknown; anchoredAt: number | null }[]) => ({ complete: true, records });
         // After the takeover: a broken retire anchored before it could be made refuses; one anchored later is no record.
         expect(resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envLate, 205)), ctx)).toMatchObject({ holder: 'user' });
         expect(resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envLate, 150)), ctx)).toEqual({
@@ -380,8 +410,8 @@ describe('resolveKeyHolder', () => {
     it("gives broken copies of one record the same verdict in any order", () => {
         const { nostr_sig: _n, ...noNostr } = envT;
         for (const records of [
-            [{ envelope: envB }, { envelope: noNostr }, { envelope: envT, anchoredAt: 150 }],
-            [{ envelope: envB }, { envelope: envT, anchoredAt: 150 }, { envelope: noNostr }],
+            [{ envelope: envB, anchoredAt: null }, { envelope: noNostr, anchoredAt: null }, { envelope: envT, anchoredAt: 150 }],
+            [{ envelope: envB, anchoredAt: null }, { envelope: envT, anchoredAt: 150 }, { envelope: noNostr, anchoredAt: null }],
         ]) {
             expect(resolveKeyHolder(KEYS.address, { complete: true, records }, ctx)).toEqual({ status: 'refused', reason: 'bad_anchor' });
         }
@@ -399,7 +429,7 @@ describe('resolveKeyHolder', () => {
 describe('judgeSignature', () => {
     const state = resolveKeyHolder(
         KEYS.address,
-        { complete: true, records: [{ envelope: envB }, { envelope: envT, anchoredAt: 205 }] },
+        { complete: true, records: [{ envelope: envB, anchoredAt: null }, { envelope: envT, anchoredAt: 205 }] },
         ctx
     );
 
@@ -437,7 +467,7 @@ describe('judgeSignature', () => {
     });
 
     it('lets a partial read only accept', () => {
-        const records = [{ envelope: envB }, { envelope: envT, anchoredAt: 205 }];
+        const records = [{ envelope: envB, anchoredAt: null }, { envelope: envT, anchoredAt: 205 }];
         const partial = resolveKeyHolder(KEYS.address, { complete: false, records }, ctx);
         expect(judgeSignature(partial, { madeAfter: 205 })).toEqual({ accept: true, reason: 'after_takeover', read: 'partial' });
         expect(judgeSignature(partial, { anchoredAt: 200 })).toEqual({ accept: false, reason: 'unread' });
@@ -445,9 +475,9 @@ describe('judgeSignature', () => {
     });
 
     it('accepts a signature anchored below the custodial binding, held, retired or taken over', () => {
-        const anchored = (...rest: { envelope: unknown; anchoredAt?: number }[]) =>
+        const anchored = (...rest: { envelope: unknown; anchoredAt: number | null }[]) =>
             resolveKeyHolder(KEYS.address, { complete: true, records: [{ envelope: envB, anchoredAt: 150 }, ...rest] }, ctx);
-        for (const s of [anchored(), anchored({ envelope: envR }), anchored({ envelope: envT, anchoredAt: 205 })]) {
+        for (const s of [anchored(), anchored({ envelope: envR, anchoredAt: null }), anchored({ envelope: envT, anchoredAt: 205 })]) {
             expect(judgeSignature(s, { anchoredAt: 149 })).toEqual({ accept: true, reason: 'before_binding' });
             expect(judgeSignature(s, { anchoredAt: 150 }).reason).not.toBe('before_binding');
             expect(judgeSignature(s, { madeAfter: 149 }).reason).not.toBe('before_binding');
@@ -492,8 +522,8 @@ describe('wallet links', () => {
         since: { height: 200, block: H },
     });
     const envL = { record: link, ...walletLinkSign(link, KEYS, WALLET) };
-    const at = (envelope: unknown, anchoredAt?: number) => (anchoredAt === undefined ? { envelope } : { envelope, anchoredAt });
-    const read = (...records: { envelope: unknown; anchoredAt?: number }[]) => ({ complete: true, records });
+    const at = (envelope: unknown, anchoredAt: number | null = null) => ({ envelope, anchoredAt });
+    const read = (...records: { envelope: unknown; anchoredAt: number | null }[]) => ({ complete: true, records });
     const taken = resolveKeyHolder(KEYS.address, { complete: true, records: [at(envB, 110), at(envT, 210)] }, ctx);
 
     it("signs with W's first receive address", () => {
@@ -515,17 +545,17 @@ describe('wallet links', () => {
     });
 
     it('is no address record, and an address record is no wallet record', () => {
-        expect(verifyRecord({ record: link, issuer_sig: issuerSign(binding, ISSUER_KEY) }, ctx)).toMatchObject({
+        expect(verifyRecord({ record: link, issuer_sig: issuerSign(binding, ISSUER_KEY) }, ctx, null)).toMatchObject({
             ok: false,
             reason: 'not_canonical',
         });
-        expect(verifyWalletRecord(envB, blockHash)).toMatchObject({ ok: false, reason: 'malformed' });
+        expect(verifyWalletRecord(envB, blockHash, null)).toMatchObject({ ok: false, reason: 'malformed' });
         expect(resolveKeyHolder(KEYS.address, all(envB, envL), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
     });
 
     it('never throws on junk', () => {
         for (const junk of [null, 1, [], 'x', { record: 1 }, { record: link, address_sig: 1 }, { record: link, extra: '' }]) {
-            expect(verifyWalletRecord(junk, blockHash)).toMatchObject({ ok: false, reason: 'malformed' });
+            expect(verifyWalletRecord(junk, blockHash, null)).toMatchObject({ ok: false, reason: 'malformed' });
         }
         const throwing = () => {
             throw new Error('down');
@@ -534,6 +564,18 @@ describe('wallet links', () => {
         expect(resolveWalletLink(WALLET.address, read(at(null), at('x'), at(envL, 210)), { blockHash })).toMatchObject({
             status: 'linked',
         });
+    });
+
+    it('refuses a copy whose anchor the caller left out', () => {
+        const unchecked = { envelope: envL } as unknown as Anchored;
+        expect(resolveWalletLink(WALLET.address, read(at(envL, 210), unchecked), { blockHash })).toEqual({
+            status: 'refused',
+            reason: 'anchor_unchecked',
+        });
+        // @ts-expect-error: the anchor is a required argument, a checked height or null
+        const leftOut = verifyWalletRecord(envL, blockHash);
+        expect(leftOut).toEqual({ ok: false, reason: 'anchor_unchecked', signed: { address: true, wallet: true } });
+        expect(verifyWalletRecord(envL, blockHash, null)).toMatchObject({ ok: true });
     });
 
     it('refuses a height that is not one', () => {
@@ -641,7 +683,7 @@ describe('wallet links', () => {
             accept: false,
             reason: 'unread',
         });
-        const records = [{ envelope: envB }, { envelope: envT, anchoredAt: 205 }];
+        const records = [{ envelope: envB, anchoredAt: null }, { envelope: envT, anchoredAt: 205 }];
         const partial = resolveKeyHolder(KEYS.address, { complete: false, records }, ctx);
         expect(judgeWalletLink({ address: KEYS.address, identity: partial, link: state, wallet: unbound })).toEqual({
             accept: true,

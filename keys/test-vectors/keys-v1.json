@@ -498,7 +498,8 @@
           "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
           "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
           "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": true,
@@ -541,7 +542,8 @@
         "envelope": {
           "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:00112233445566778899aabbccddeeff\naddress: bc1quluy8gpgrznz5rx5e0txjmy5wgunnurklk2vkt\nbinding: c12f03ccc895c30b4988fbb98c28af7835adae3ab3f47977bf6a3d6d70af2fcd\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nreason: own_wallet\n",
           "issuer_sig": "AkgwRQIhAPhonk+3grdwNtvCJV5eNtgR17G/q2QTs4C/blHkl4J7AiBGAQ1JUD4y8KFu6u2+vQ2tXZUxRRn/A9qlAbmlGI458gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": true,
@@ -563,7 +565,8 @@
           "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
           "address_sig": "AkgwRQIhAP1X/d4DbUWdQKFPSfoJ0KN4JrVmIPIgMXsEqlSuccU7AiBYxZkC2hraW2WA/QOc9YLrIVO+pq9R46tzBSl/AvByiwEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
           "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": false,
@@ -586,7 +589,8 @@
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -604,7 +608,8 @@
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -623,7 +628,8 @@
               "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkcwRAIgbcX28uEYuiippsuMsGiXhL73oihTWK+GDKf1CCkTD1QCIGTuYJfGc9LRRZTQH1aJJlZC4BnEqCwDg9JnLkOzuSTpASECqaA/ijKVLkX6nJkZVPdsMLMoBd1ssE6slZnHqr1rHXE=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -642,7 +648,8 @@
               "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -663,7 +670,8 @@
         "envelope": {
           "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
           "issuer_sig": "AkcwRAIgOA+VWCaV6GMkc1kc5Ho2fiHB/x+HDrPmjW8UkfhqS3cCIAhfxAQWBitmim97BLzmiJBlSQsmUj0nKhgZS7IgGbbvASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": false,
@@ -684,7 +692,8 @@
           "issuer_sig": "AkgwRQIhAPKU6xX9fZVsvy7TL7eGd2hkUeHlwiBBNxklnIC09hhIAiAsC7WTiMMiGBoo5RQTXJcB37Tr3edTYHyMvB9r2l4xgQEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
           "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
           "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": false,
@@ -706,7 +715,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\r\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\r\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\r\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\r\nkey_holder: orangecheck\r\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\r\nsince_height: 977000\r\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\r\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\r\n",
               "issuer_sig": "AkgwRQIhALlATC1jYpM6Hr5erMI/TPXyN8hc0u6cekaVZhmoRuK1AiBY2FY6mHRE546peYMKzwvRAoHzHzfLAnVyuDs0lhZhiAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -723,7 +733,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.",
               "issuer_sig": "AkcwRAIgaPcYVEYUfvWLBqsFKLDMwZph1JXHgQUolHKvCDT/MIQCIHZq+DexTprzOvon79VWslRBvjMmABy+/gAoyp7rWIvQASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -740,7 +751,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n\n",
               "issuer_sig": "AkgwRQIhAMhZb/B3Jr9df0Qg8el2s0bsmotfqHaheIZGY6wiDzUaAiBXar2WvZI8x7Jdr/1tKbyo1HAJGGt7rUdFMC602y+ofQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -757,7 +769,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck \nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgVWXFxB4Ohoz6CiMgdPOzEOS4PHy3u8zy/oM9q0Q3DsMCIB6tY55urh3kTVutonzzCOz90PuZwM7ySIQQadGTUPEZASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -774,7 +787,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgR/YHlbisctIDBm/nLN6IB2W7A8OJNL+Kvy9jIxGrXvECIGILEOZkIyH5szkOGlDlqeBpkvToK9dy0T4GThB+KnPwASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -791,7 +805,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: Orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgfDzLiAilveKWylq9RlxwMbyDA0RhgLv4NWArUG+e1rYCIHWnCV4MgPQHx3sRAILqb93apxfDiKLaSPrz27TmMwG8ASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -808,7 +823,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\ncustody: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgL+5iyeU/DmGjuBXdT1SOHWqz7KJ2x2mvh9bOQVN3cp0CIEG9lx5ZUZpVTfaFTcVWJdpTyv4cBPJK0Io/8DratgcIASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -825,7 +841,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 0977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgHQBsK5MG7AA6y2BiJkK4LTMUGnAFdHnIw2+n7WSRNf8CIDphRugsBcAUEu8OQ+amxtTR8ULqtPYLaPnNDIVu3LhyASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -842,7 +859,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nnote: hi\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgGHjDABQudruZFeNz9hKnEC4a1RPcZzmo1QF+dVEVq9UCIBruh72Tb8CgMLFRTYQ/2FoSe2jb9bK1rlTkylOPmBGrASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -859,7 +877,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: BC1Q2T7HHWRQWV8S2YQQLFSTRLJY3EG7J9SY6LKWDX\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkcwRAIgDOgif7vejU5OyLSNkCSXB7om1CDOi0ePS/1+jWTLxSMCIHfkVkXOgGzH4Zs2Bac4IJR/L9SXlqrZ59Wo5UPZJgvKASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -876,7 +895,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
               "issuer_sig": "AkgwRQIhAKvJDPKUmHTkLNqESlOrswxsN1w/XSQzaTobaTiuOnJUAiAzf7ggITWdKr7WL5abIWdZCd0Lr19oIRDOA3Os6kyqNgEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -893,7 +913,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "issuer_sig": "AkgwRQIhALILmTl9NG2/Ej/tRB3mGqJyFo4BPSk/CqvVp8rC2AODAiAiiQ6QeY3AJcj5VJmYFPF1fN5c3EIHnZTWgAefhjqipAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -910,7 +931,8 @@
             "envelope": {
               "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That can be proven.\n",
               "issuer_sig": "AkgwRQIhAP9D5LLefVi8PmwbcOHJ7B/et4nm4olzQFylOvNVct0qAiBM6rj3o+QEzFfldxw7xcxCaJ73fWw62oI0BsRPJc98jAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -927,7 +949,8 @@
             "envelope": {
               "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
               "issuer_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -944,7 +967,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "issuer_sig": "AkgwRQIhAJyJjYUTxKEcgDaSv57nyRJGSC3HMjXLBvOC4Q3JBvabAiAta4p/Vtl/YZZgrVGr/q1NhVlki05QFzVazkOqfRFjmgEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -970,7 +994,8 @@
               "issuer_sig": "AkgwRQIhALogLMPEduHeDqg/kZo7toZOfXXDzdVMDhlxaD6saL4RAiBbz8UEMX5sgUPbtcXbWP8kwjV06Z3VRv50HapA0QBqfAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkgwRQIhAIPXOrDgciO07MZEQOu8kK4/l5sG13PKBfDuBeFQHnDuAiAosDWScX320NgDADBA+dvB7B8PA4VWBbeaSSwsYnvKNwEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
               "nostr_sig": "013a86c0f5f8fd3739499c844708c77cf4b464b46e0aaac374d2ac8b294f52b19d56e4088cf097b2a282c26a2ca528c11608b747019c3f26c053c8b074cd8166"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -989,7 +1014,8 @@
               "issuer_sig": "AkgwRQIhAI8HlOHNQ1Vq7/7GiNsz71cKVfaRUAmiSpEY4Ix2SLN1AiB+91o1vfqcIkJcGiM0b0UBzKXkxdl6G33LTQzuOtz4oAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkgwRQIhAI3X+yinJi0VbWNbyoWkyqh8f3dMm/ckMgvbAA4CSIAIAiAtA8rmzyogYNUqjmaRkWCD7/jheWI+MHxYHGLjEmk/FwEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
               "nostr_sig": "8fe3d4797acaae99c2575c2a4de821d39d1fa397b7f8c763a1d4f1321dac71bb49a03a90d9e4f1d587d5173286453b7618ebf4ae8ce097d50d4f6646490cf55d"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1012,7 +1038,8 @@
           "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
           "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
           "nostr_sig": "3a5ec499f7ad4e6aa415b25078a745202def73400b87983db7123e232b30bba5867efb640540e6d7630b79d32dd3bfab5a4e0a8572d6718cbb4b1091f8a356a9"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": false,
@@ -1031,7 +1058,8 @@
         "envelope": {
           "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
           "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-        }
+        },
+        "anchoredAt": null
       },
       "expected": {
         "ok": false,
@@ -1117,7 +1145,8 @@
               "issuer_sig": "AkgwRQIhAO+EyrqsCUNvLUCS6uPFBg5SQBMfoV8WHGv6ejSzVCEQAiADAxPWuKALPK/N5aNAnV6cbCBezRxW3GuZcqdCfo+hTAEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
               "address_sig": "AkgwRQIhAIXMhoasMqxY1vdittr9E4m1HAmry9a7JzC2r/+4ZKCJAiAQYBN6yaIR8dxeM6CpUGY9291u2tIzIFz7w/YFwyHWeAEhA0Ebic/S0Xfg439/RSQTKS8y9yOJMMN2zB86vPCDGFdV",
               "nostr_sig": "4015a69f3f8b9618d65ecfccc97bca579895806da81b02e80f7c3ddcd076fac382d83e13502663fd3cf6ab0f5f9bc35d66346d3837d08f99f99e16e348448e34"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1136,7 +1165,8 @@
               "issuer_sig": "AkgwRQIhAKz141d5Mn90D11nebTrLtwfWNgLNqE3Ifmh2LZtPZuzAiB+IShBoZX3YH8L/D00LC2V94ngmt0j3SoUo8D3IZNSIgEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkgwRQIhAM7uWrecaYSsJ9XBRNUo6peYUgiMlc1nW4C314SHQA94AiBhiczGnxm1RRoW8JGII24fGSr7kj7LV1eHZm6BMK/FygEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
               "nostr_sig": "a176db5a448192bd8b948dfb8a5a6c2302193d97bebf3883b1fae93852996a9c2ceaa078d47cc064b8d9863ec2bbb708a01a9d50567aee18c95ee607666248bc"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1152,24 +1182,48 @@
     {
       "id": "kr14",
       "category": "record",
-      "description": "an anchor at or below the since block cannot be",
-      "input": {
-        "envelope": {
-          "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
-          "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
-          "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
-          "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+      "description": "the anchor: one at or below the since block cannot be, and the caller gives a height it checked or null, never nothing",
+      "cases": [
+        {
+          "name": "anchored at its since block",
+          "input": {
+            "envelope": {
+              "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+              "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+              "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+              "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+            },
+            "anchoredAt": 977000
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bad_anchor",
+            "signed": {
+              "issuer": true,
+              "address": true
+            }
+          }
         },
-        "anchoredAt": 977000
-      },
-      "expected": {
-        "ok": false,
-        "reason": "bad_anchor",
-        "signed": {
-          "issuer": true,
-          "address": true
+        {
+          "name": "its anchor not checked",
+          "input": {
+            "envelope": {
+              "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+              "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+              "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+              "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "anchor_unchecked",
+            "signed": {
+              "issuer": true,
+              "address": true
+            }
+          }
         }
-      }
+      ]
     },
     {
       "id": "kr15",
@@ -1184,7 +1238,8 @@
               "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1203,7 +1258,8 @@
               "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
               "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1222,7 +1278,8 @@
               "issuer_sig": "AkgwRQIhAJ+uo/bvxwTCJPz6DbCNAVttyGJ6wdL97snleLQc7iMmAiA3skZUcWiIirIKP6+BroCJ5YktkQVi1wMnrWcQwZiYxAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1241,7 +1298,8 @@
               "issuer_sig": "AkgwRQIhAKfkO1L7rcaVUOHjAe6p/325EpFciHvlt8I4m3ATvZM+AiBb+kqEoT7RNCkvuR0UeE64eh5ri5WEfbzJSpqjCML9uAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1260,7 +1318,8 @@
               "issuer_sig": "AkcwRAIgT+WuxRNEF/gTRDGWpIFoWF6JnYZSRmp39YHs6OnEL6oCIH9O7X3qUfbD+zysDDn/LuOhZUt+ULNltCeTddQQfTUQASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1279,7 +1338,8 @@
               "issuer_sig": "AkgwRQIhAPhonk+3grdwNtvCJV5eNtgR17G/q2QTs4C/blHkl4J7AiBGAQ1JUD4y8KFu6u2+vQ2tXZUxRRn/A9qlAbmlGI458gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
               "address_sig": "AkgwRQIhALzQcM2yGnNT85v43BqJ+BOJwZBNEz4H2XTeq8D7BpxgAiAG1LajeCMjD0SJtSR8ZrG9Vsc9rvI2yLXGfiOoOxSZNwEhA0fZok8f84hj+2U1G5RaKEDzKrJlrtpYf7zxCyw9A7bY",
               "nostr_sig": "24ae4c75e9602df926d9482fd8c6b2044fc90ec3771694c39eaad5757eeba9d75b60fa70437ac5ae531874ba6ceb056f0643c0c96e5ff76577e32878834880f4"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -1436,7 +1496,8 @@
                 "record": "oc-attest-key:issuer:v1\nold: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
                 "old_sig": "AkgwRQIhAIR0GrWQCq6WcO/JfOQabsx08C8vBY0RyAmSk0suQUUBAiAbv4crG/58pO56WXlzkNr4bxPlU6gMmoIPWh3uJIEKagEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
                 "new_sig": "AkcwRAIgfsf15HAGLEs1dTHmTwKvIvinqQ4YnNKLiQcwihxeg8QCICaMRFREkL7oFAjNhiKmirQZtCivBnHOTSHWL1C17NcVASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -1460,14 +1521,16 @@
                 "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
                 "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
                 "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-              }
+              },
+              "anchoredAt": null
             },
             {
               "envelope": {
                 "record": "oc-attest-key:issuer:v1\nold: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nnew: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
                 "old_sig": "AkcwRAIgNoUqHBed7oofTnUVsPoDFaM83xlmfvzj5VB5i94E5joCIGGPtzGsTP86yJOZzmM2cLCpTskpbtcNe5gChjRNa24jASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                 "new_sig": "AkcwRAIgBhM6LwepKo/ztq13IKSdwHYMWSKvBNbEkzgaSUmfb9ECIGhy16Sn+6VcOeNcX7r2SGTEMv2td4VhpN2TuSNSfu8oASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE="
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -1494,7 +1557,8 @@
                     "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
                     "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
                     "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -1516,7 +1580,8 @@
                     "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
                     "old_sig": "AkcwRAIgKwJ/sAlY/bI5ueEqCQ3K4O3kUYV25aRlx2U/qDEdLrYCIEGlHAlIjmfzEt4xJ/0E+8nRLoXhGyfVA2jCUFW9hvdsASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
                     "new_sig": "AkcwRAIgYJz6wevQjPMsLLKTKDJSU+TfedRMSEhE5R1eME0scwwCIAgy4d0oUBKvmd85D6SB0xM2qWu9/jTjLtMW5AhGQR/BASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -1553,7 +1618,8 @@
                     "record": "oc-attest-key:issuer:v1\nold: bc1qsjwu2rmwsu0a0cg7rpvklrl5qs0atc5s3ahlvm\nnew: bc1qp6laatpuevkx9r53mrsq5fvr2mfwnqwp3dx2xy\nsince_height: 977000\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
                     "old_sig": "AkcwRAIgX6v+8+crWuXkA9Tf6GRNT+3hJ7mKy/ncxS0UTUW89eoCIDsNyOfL4IWuR/3Qx3WdaW37EaRQyukkrzrgkrr26pNHASEC48TlH646KSFcmiEOWuIa9zFfU+Du7XP9hv176gImepA=",
                     "new_sig": "AkcwRAIgI1oUDDRK66wyXrzUlysEsorEY3MuNveB2HNw0w2XVSICIGGVf8Abe6MoKJL6u66Odq/MvQx+oujCAPvudU0BRhhPASECWiV2Okk1HbYNzdkfnC8+nAoaNfxkflDPTZBXwJ9S+Go="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -1596,7 +1662,8 @@
                     "record": "oc-attest-key:issuer:v1\nold: bc1qsjwu2rmwsu0a0cg7rpvklrl5qs0atc5s3ahlvm\nnew: bc1qp6laatpuevkx9r53mrsq5fvr2mfwnqwp3dx2xy\nsince_height: 977300\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
                     "old_sig": "AkcwRAIgd6xQL4vjvh2TnvGkM8e0FnrnSd/nZVhwifMRi+3SCT4CIADdXW3oSAbBvIX9S0LJ9685aaFdsNymZBlppJeeUuK3ASEC48TlH646KSFcmiEOWuIa9zFfU+Du7XP9hv176gImepA=",
                     "new_sig": "AkgwRQIhAKEkKmKMtCT2TFEeyW0beVYD+QWjcc+Zs3o4ePBqP2+ZAiAKLpvFR9P8+Haff9Pn/L3OKKXXAS7fuY4LQuuBEeMVYwEhAloldjpJNR22Dc3ZH5wvPpwKGjX8ZH5Qz02QV8CfUvhq"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -1668,7 +1735,7 @@
     {
       "id": "ki08",
       "category": "issuers",
-      "description": "a copy of the hand-over anchored at its since block, beside a good copy: refused, in any order",
+      "description": "a copy of the hand-over anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order",
       "cases": [
         {
           "name": "the bad copy first",
@@ -1761,6 +1828,36 @@
           "expected": {
             "ok": false,
             "reason": "bad_anchor"
+          }
+        },
+        {
+          "name": "a copy whose anchor was not checked",
+          "input": {
+            "named": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchoredAt": 977002
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "anchor_unchecked"
           }
         }
       ]
@@ -2074,7 +2171,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2082,7 +2180,8 @@
                     "issuer_sig": "AkcwRAIgblAfsIvXWIu2tl4a/Nuhd9GVeEsrS/wVc3KYeVIZ2jcCIDrCQIOlpA3jDy0/IjEqU7NIIPlElEwunY/+IIEHBZ6bASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkgwRQIhANB33WG5q1ebEsRsv2+mgcgCgPe66A5YhtRWu5dVr3EWAiA3HzMQJf1XldpCdJ7BCu88tFur4hrkaN0EKvE3bizVNQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "4524ace128b843dbd8608ddb131fae37cb5d5b144a405fe8657e85f167f4cc9df9dbef63b7f413596907f424e4e0b23f34c4e28c1283f49e60a04744857e8d38"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2112,14 +2211,16 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
                     "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2142,14 +2243,16 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
                     "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2157,7 +2260,8 @@
                     "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2184,7 +2288,8 @@
                     "issuer_sig": "AkgwRQIhAI8HlOHNQ1Vq7/7GiNsz71cKVfaRUAmiSpEY4Ix2SLN1AiB+91o1vfqcIkJcGiM0b0UBzKXkxdl6G33LTQzuOtz4oAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAI3X+yinJi0VbWNbyoWkyqh8f3dMm/ckMgvbAA4CSIAIAiAtA8rmzyogYNUqjmaRkWCD7/jheWI+MHxYHGLjEmk/FwEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "8fe3d4797acaae99c2575c2a4de821d39d1fa397b7f8c763a1d4f1321dac71bb49a03a90d9e4f1d587d5173286453b7618ebf4ae8ce097d50d4f6646490cf55d"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2212,7 +2317,8 @@
                   "envelope": {
                     "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
                     "issuer_sig": "AkcwRAIgOA+VWCaV6GMkc1kc5Ho2fiHB/x+HDrPmjW8UkfhqS3cCIAhfxAQWBitmim97BLzmiJBlSQsmUj0nKhgZS7IgGbbvASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2232,7 +2338,8 @@
                   "envelope": {
                     "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
                     "issuer_sig": "AkcwRAIgOA+VWCaV6GMkc1kc5Ho2fiHB/x+HDrPmjW8UkfhqS3cCIAhfxAQWBitmim97BLzmiJBlSQsmUj0nKhgZS7IgGbbvASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2240,7 +2347,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2265,7 +2373,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2273,7 +2382,8 @@
                     "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                     "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2302,7 +2412,8 @@
                 "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                 "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                 "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-              }
+              },
+              "anchoredAt": null
             },
             {
               "envelope": {
@@ -2310,7 +2421,8 @@
                 "issuer_sig": "AkgwRQIhAKfkO1L7rcaVUOHjAe6p/325EpFciHvlt8I4m3ATvZM+AiBb+kqEoT7RNCkvuR0UeE64eh5ri5WEfbzJSpqjCML9uAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                 "address_sig": "AkgwRQIhAL7HRmh4QdcpnUfGtB+2jmUObHW3wyh6iMHT7ULsfeUxAiAws0f5bMgL3/kNHcLNl58BEZjtpnQp0iewJsYc4LRHVQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                 "nostr_sig": "ba3b180f413524a3616a224826a2b9d1495cdcedcf0c358ace81818a365518955aa8a5cb5a461b874a82ec98e62f02bfe0be44cf903b57879b19bbdd4e4d87fc"
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -2335,7 +2447,8 @@
                 "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                 "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                 "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-              }
+              },
+              "anchoredAt": null
             },
             {
               "envelope": {
@@ -2343,7 +2456,8 @@
                 "issuer_sig": "AkgwRQIhALbkMU+DYA5MptGDHYUadwD6ZDPsB3rahwCUSZCu4QkvAiBP7KNgp1quJhrrfwHXlKq2Zlha6F46TcDuVWzk+o4aYQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                 "address_sig": "AkcwRAIgARwBEC2bp64w2rKVkZaYmmeug6b27NFCSA4UngUy7CICIGjE3jw0YFpLi/+PD/kkI7aF9H42MDFy7wo+I0GfInyOASECqaA/ijKVLkX6nJkZVPdsMLMoBd1ssE6slZnHqr1rHXE=",
                 "nostr_sig": "3a5ec499f7ad4e6aa415b25078a745202def73400b87983db7123e232b30bba5867efb640540e6d7630b79d32dd3bfab5a4e0a8572d6718cbb4b1091f8a356a9"
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -2416,7 +2530,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2431,7 +2546,8 @@
                   "envelope": {
                     "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\nreason: withdrawn\n",
                     "issuer_sig": "AkgwRQIhALOM3YjvX9gNlXElyPBY3o6v+dbLnmfbZ2yX8PjJXG95AiAVXjnV3PMqls4PGEdiXjFOUguttJwcCnU4a9ce8o3mkwEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2459,7 +2575,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2498,7 +2615,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2544,7 +2662,8 @@
                     "issuer_sig": "AkgwRQIhAL/UyDG9D7qQwMWYil/mAcWzLaF6nVUW6nq0FtQojbkqAiBSokL5dCl0bBmbVYny/+VvTOzuSYCZOWziuieG5wSwCQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAP6YxajDRvu1gFMn9zQLlcC0aML8+Qj5QoM2t6JfXp2SAiBuYe2o54KuUTLj+j3tnRn8qIumcG71jgjnA1x7et+rbQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "f02c74f1df79b4402b5235dbca48a1b78d70f471f4abaea696aea5353d3f45eee80615a58f63c8ed275d1112c9ffd269a79e097dba80823f79b997e8843438ad"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -2552,7 +2671,8 @@
                     "issuer_sig": "AkgwRQIhAL7u8PZ0lLtplcC18Sxu12Pto3+See4svUdcSptBvpthAiAfiZFC+2LEQ+7rouWeFwUpxzJ6+eLAaOKAPrgcuRcLdgEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgboaL8PRFgZe0G0TUSFHhx40RRaU9N8M4dBaVxmeyAt4CIFbHmCBEOGM/kxgseZJzaz9R6cj6hjg9LNObkrevjdtgASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "9d6326904ce530cdb73a2262598957ea0243eb7466e137a503e541b03b8b3e2f5399dbbd712e0ae48ada0554b0099cf38b6fff1a6d196f369abd2575241e7b9e"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2613,13 +2733,15 @@
                     "issuer_sig": "AkgwRQIhAL/UyDG9D7qQwMWYil/mAcWzLaF6nVUW6nq0FtQojbkqAiBSokL5dCl0bBmbVYny/+VvTOzuSYCZOWziuieG5wSwCQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAP6YxajDRvu1gFMn9zQLlcC0aML8+Qj5QoM2t6JfXp2SAiBuYe2o54KuUTLj+j3tnRn8qIumcG71jgjnA1x7et+rbQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "f02c74f1df79b4402b5235dbca48a1b78d70f471f4abaea696aea5353d3f45eee80615a58f63c8ed275d1112c9ffd269a79e097dba80823f79b997e8843438ad"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding: 0c2305a76b7b46e8a2738e6d6d691254c412558719134425c84e6f977324eab6\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nreason: withdrawn\n",
                     "issuer_sig": "AkgwRQIhAMK0PYrv6gtp8zA1M5sijMMCxHzQjkAh5tyTGK1Aaf5eAiBvTdSSWO05fUEwkxkmGYu/0OYHAtUCRqjRbgTnoWXdTAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2634,7 +2756,7 @@
     {
       "id": "kh14",
       "category": "key_holder",
-      "description": "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not",
+      "description": "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not; a copy whose anchor the caller did not check refuses the read",
       "cases": [
         {
           "name": "anchored before",
@@ -2712,7 +2834,30 @@
           }
         },
         {
-          "name": "no anchor: why a verifier MUST check anchors",
+          "name": "no proof that verifies: noise, so the hand-over waits for every old record to be anchored",
+          "input": {
+            "address": "bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0f1e2d3c4b5a69788796a5b4c3d2e1f0\naddress: bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87\nnostr: 2cc290cfa749e242a5a333c3ee3a8cb9245ba682f8f6c5ba9362cf1ee3463bd5\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAO+EyrqsCUNvLUCS6uPFBg5SQBMfoV8WHGv6ejSzVCEQAiADAxPWuKALPK/N5aNAnV6cbCBezRxW3GuZcqdCfo+hTAEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkgwRQIhAIXMhoasMqxY1vdittr9E4m1HAmry9a7JzC2r/+4ZKCJAiAQYBN6yaIR8dxeM6CpUGY9291u2tIzIFz7w/YFwyHWeAEhA0Ebic/S0Xfg439/RSQTKS8y9yOJMMN2zB86vPCDGFdV",
+                    "nostr_sig": "4015a69f3f8b9618d65ecfccc97bca579895806da81b02e80f7c3ddcd076fac382d83e13502663fd3cf6ab0f5f9bc35d66346d3837d08f99f99e16e348448e34"
+                  },
+                  "anchoredAt": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "its anchor not checked: refused, never plain Bitcoin",
           "input": {
             "address": "bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87",
             "lookup": {
@@ -2730,7 +2875,8 @@
             }
           },
           "expected": {
-            "status": "unbound"
+            "status": "refused",
+            "reason": "anchor_unchecked"
           }
         }
       ]
@@ -2884,7 +3030,8 @@
                   "envelope": {
                     "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
                     "issuer_sig": "AkgwRQIhAJ+uo/bvxwTCJPz6DbCNAVttyGJ6wdL97snleLQc7iMmAiA3skZUcWiIirIKP6+BroCJ5YktkQVi1wMnrWcQwZiYxAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2909,13 +3056,15 @@
                     "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                     "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nbinding: b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
                     "issuer_sig": "AkgwRQIhALbkMU+DYA5MptGDHYUadwD6ZDPsB3rahwCUSZCu4QkvAiBP7KNgp1quJhrrfwHXlKq2Zlha6F46TcDuVWzk+o4aYQEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -2968,7 +3117,8 @@
                     "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                     "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -3033,13 +3183,15 @@
                     "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                     "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nbinding: b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nreason: deleted\n",
                     "issuer_sig": "AkgwRQIhAKF8/P11k1uT9XojH9VPqlYPUNVBGgFxq9ZvUFk+OnNmAiAM207IS0nwSRlkv4pqEsChOqoMPxdf08ZoLRFTTiEzqAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3168,7 +3320,8 @@
                   "envelope": {
                     "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nreason: withdrawn\n",
                     "issuer_sig": "AkcwRAIgPGwUrOG85PvaQ3Xl0j2U0ES66EWEhgowPQFz01lv4VQCIEG1XYmJk4G+qtfSueOe/JjXyyql8IFgACPaFUKLMIf7ASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ="
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3229,7 +3382,8 @@
                     "issuer_sig": "AkgwRQIhAKz141d5Mn90D11nebTrLtwfWNgLNqE3Ifmh2LZtPZuzAiB+IShBoZX3YH8L/D00LC2V94ngmt0j3SoUo8D3IZNSIgEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAM7uWrecaYSsJ9XBRNUo6peYUgiMlc1nW4C314SHQA94AiBhiczGnxm1RRoW8JGII24fGSr7kj7LV1eHZm6BMK/FygEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "a176db5a448192bd8b948dfb8a5a6c2302193d97bebf3883b1fae93852996a9c2ceaa078d47cc064b8d9863ec2bbb708a01a9d50567aee18c95ee607666248bc"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3251,7 +3405,8 @@
                     "issuer_sig": "AkgwRQIhANlOqFTznQXyFeAPwI+L8IZdacGbzWvkHJYOTgi1oD51AiB5/z3J5Z7VOpYa2LAhHf8p9w4irSB2swgyZ9QjFr4IQQEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
                     "address_sig": "AkgwRQIhANlOqFTznQXyFeAPwI+L8IZdacGbzWvkHJYOTgi1oD51AiB5/z3J5Z7VOpYa2LAhHf8p9w4irSB2swgyZ9QjFr4IQQEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
                     "nostr_sig": "caf2c4062d7e414181355966f8e0bd51b04c1873a2b1270ba596a357450cfdde70c8b7dceff256c148a06b8b0bc13283b6dab7164e07f3df198042fb59a95c83"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3273,7 +3428,8 @@
                     "issuer_sig": "AkcwRAIgdxfzBAW2KCXr1rgjTbfFV1b1G3XqEDzHXIZbg+mojGUCIBUVI8//OPuUuAFa6342UKyT0fvWlORR0cpLCD5xqG0BASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
                     "address_sig": "AkcwRAIgdxfzBAW2KCXr1rgjTbfFV1b1G3XqEDzHXIZbg+mojGUCIBUVI8//OPuUuAFa6342UKyT0fvWlORR0cpLCD5xqG0BASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
                     "nostr_sig": "bae5be7cf873d0aad45d140af96fa8c4b79407c9973026537d82f6cf555f14329e9c93c68745292b0fccdbc8745a9d2da0448b78ca07840c047de3099da36e84"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3295,7 +3451,8 @@
                     "issuer_sig": "AkcwRAIgc9qXqlk4985U63A9FxicXiafbjcpLvFDJKbbjVBB+G8CIHhHm04J6lCutlxScq2PiKJ/MpNPlfi7q3QV2WTfRKFjASEC48TlH646KSFcmiEOWuIa9zFfU+Du7XP9hv176gImepA=",
                     "address_sig": "AkgwRQIhAJUw91lnqTppQ7/d7K3cUxSZCBkAsjGepIu9p1F4+1TxAiAks1LDETXTy19/0WI0tSgPuJ3pqR6Fh8i/EpaueUgIsgEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
                     "nostr_sig": "cb2da3205e9d52cf254c61c029bd757d1e8173c15cd2197d3e74a5bb7965b13be162b78331ec9247f67e1278990c981a987b60016666a78dc665018f77fe4eab"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3317,7 +3474,8 @@
                     "issuer_sig": "AkgwRQIhAPKU6xX9fZVsvy7TL7eGd2hkUeHlwiBBNxklnIC09hhIAiAsC7WTiMMiGBoo5RQTXJcB37Tr3edTYHyMvB9r2l4xgQEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3339,7 +3497,8 @@
                     "issuer_sig": "AkgwRQIhAL3co1/kB50xQMn+aL2LRhcheUcbbZC3jAhLQWdiYofiAiALxwtwb6NM8BMsm1mXFiEN7mk3FP367SI+IsPLrlCm0wEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHqSeW2KIMgabprlKx/rWi2aB13FNFR67vkxeN73pQsMCIFNz1Gd9+CyhhUfVNJd13PSukTrPsChOtkTH95P9Mm6PASECqaA/ijKVLkX6nJkZVPdsMLMoBd1ssE6slZnHqr1rHXE=",
                     "nostr_sig": "6bc420aeddd0cfc7de66cea5d3e7d832bb7443f736817c84ac4a5fe56ecce93cddd21e9c695fd4d6d0e4cadd000134441c84f782bdde0f3f8fa660a67383f2e0"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3396,7 +3555,8 @@
                     "issuer_sig": "AkgwRQIhALMveeNJyDWdokSByUpLXW0dlKOnYf4yv5HC3VNCLHdhAiB8fQ59dcMhhaWBxqkRZghKAW5Wp19YzkgSS6Z8HFIINAEhAzii9TuPr3h7iLAl53a8HheQ3Re1lEUQk9bgZkzn2D6d",
                     "address_sig": "AkgwRQIhAO1HsTN9talCuNFjJKr2dboc1I4X/t8frWrd5ooYzwUlAiA4gnRaCwe3A6a/jbRln3CaWWNdH6afbCfFILJsXhhwZAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                     "nostr_sig": "97d2ca7e68f7c4d23fca023d78c5bd4926f0c38ede766f2bc95273e68f782bf0b350cf071f8d952641b99a21205ea07821f1f33a2c63291e38d2f756e2f16466"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3584,7 +3744,8 @@
                     "issuer_sig": "AkcwRAIgc9qXqlk4985U63A9FxicXiafbjcpLvFDJKbbjVBB+G8CIHhHm04J6lCutlxScq2PiKJ/MpNPlfi7q3QV2WTfRKFjASEC48TlH646KSFcmiEOWuIa9zFfU+Du7XP9hv176gImepA=",
                     "address_sig": "AkgwRQIhAJUw91lnqTppQ7/d7K3cUxSZCBkAsjGepIu9p1F4+1TxAiAks1LDETXTy19/0WI0tSgPuJ3pqR6Fh8i/EpaueUgIsgEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
                     "nostr_sig": "cb2da3205e9d52cf254c61c029bd757d1e8173c15cd2197d3e74a5bb7965b13be162b78331ec9247f67e1278990c981a987b60016666a78dc665018f77fe4eab"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3622,7 +3783,8 @@
                   "envelope": {
                     "record": "noise",
                     "issuer_sig": ""
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3856,7 +4018,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -3864,7 +4027,8 @@
                     "issuer_sig": "AkgwRQIhAKfkO1L7rcaVUOHjAe6p/325EpFciHvlt8I4m3ATvZM+AiBb+kqEoT7RNCkvuR0UeE64eh5ri5WEfbzJSpqjCML9uAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAL7HRmh4QdcpnUfGtB+2jmUObHW3wyh6iMHT7ULsfeUxAiAws0f5bMgL3/kNHcLNl58BEZjtpnQp0iewJsYc4LRHVQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "ba3b180f413524a3616a224826a2b9d1495cdcedcf0c358ace81818a365518955aa8a5cb5a461b874a82ec98e62f02bfe0be44cf903b57879b19bbdd4e4d87fc"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3887,7 +4051,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -3926,7 +4091,8 @@
                     "issuer_sig": "AkcwRAIgc9qXqlk4985U63A9FxicXiafbjcpLvFDJKbbjVBB+G8CIHhHm04J6lCutlxScq2PiKJ/MpNPlfi7q3QV2WTfRKFjASEC48TlH646KSFcmiEOWuIa9zFfU+Du7XP9hv176gImepA=",
                     "address_sig": "AkgwRQIhAJUw91lnqTppQ7/d7K3cUxSZCBkAsjGepIu9p1F4+1TxAiAks1LDETXTy19/0WI0tSgPuJ3pqR6Fh8i/EpaueUgIsgEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
                     "nostr_sig": "cb2da3205e9d52cf254c61c029bd757d1e8173c15cd2197d3e74a5bb7965b13be162b78331ec9247f67e1278990c981a987b60016666a78dc665018f77fe4eab"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -3979,7 +4145,8 @@
                     "issuer_sig": "AkcwRAIgaPUqkLyix7Vd1s7dfRrfI950i2sugjwtnLRLGE7MvJoCIFhut6xFC3eTXvS0HtqamBv2HI+jjvEVelYUrAR5UQ/rASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkcwRAIgZ93tLxCadrGcV3YkVPTw3pYiViLBcYb3OJYD8d4J5vcCIE/+nZosFn3AxbSnvkxLISoNmxR3Ce4WiWbRJXeXrWknASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
                     "nostr_sig": "9d1e42cccc6520a79a6db8f7ad006916730683c5c3dd4aae6f169ae03057bbcdebc132bf6781ce93f8fc5d52a47ca19eda921000a643941f7d07cc01276670c8"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -4216,7 +4383,8 @@
                 "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                 "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
                 "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -4255,13 +4423,15 @@
                 "issuer_sig": "AkcwRAIgC4e+rML4L0vrujzoVYGkxeUhXDlXiQ+kSGl8D+B3TvwCIGF0BfQE2sjLlxJ5n8GBJxeRKiN8GIPxPiJ9G+yGVgqZASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                 "address_sig": "AkcwRAIga1MhvKTvM4PNU/7PgklWVf5tIRmNtC9DPznFsRdM9/gCIANoT4lefeYVqsDzrjeFOPqUkNAKvGODySA29ifFrE75ASEDR9miTx/ziGP7ZTUblFooQPMqsmWu2lh/vPELLD0Dttg=",
                 "nostr_sig": "d3fe225fb61036ba79f6e848fee5171f02f283e0b167ec791815a5787ae5b3d0e317fac50141eeaf72af0c5e1a7a962b76617757fcf45a8504695317b07fea7e"
-              }
+              },
+              "anchoredAt": null
             },
             {
               "envelope": {
                 "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:00112233445566778899aabbccddeeff\naddress: bc1quluy8gpgrznz5rx5e0txjmy5wgunnurklk2vkt\nbinding: c12f03ccc895c30b4988fbb98c28af7835adae3ab3f47977bf6a3d6d70af2fcd\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nreason: own_wallet\n",
                 "issuer_sig": "AkgwRQIhAPhonk+3grdwNtvCJV5eNtgR17G/q2QTs4C/blHkl4J7AiBGAQ1JUD4y8KFu6u2+vQ2tXZUxRRn/A9qlAbmlGI458gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-              }
+              },
+              "anchoredAt": null
             }
           ]
         }
@@ -4459,7 +4629,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -4467,7 +4638,8 @@
                     "issuer_sig": "AkgwRQIhAKfkO1L7rcaVUOHjAe6p/325EpFciHvlt8I4m3ATvZM+AiBb+kqEoT7RNCkvuR0UeE64eh5ri5WEfbzJSpqjCML9uAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkgwRQIhAL7HRmh4QdcpnUfGtB+2jmUObHW3wyh6iMHT7ULsfeUxAiAws0f5bMgL3/kNHcLNl58BEZjtpnQp0iewJsYc4LRHVQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
                     "nostr_sig": "ba3b180f413524a3616a224826a2b9d1495cdcedcf0c358ace81818a365518955aa8a5cb5a461b874a82ec98e62f02bfe0be44cf903b57879b19bbdd4e4d87fc"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -4491,7 +4663,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
@@ -4839,7 +5012,8 @@
                     "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
                     "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -5283,13 +5457,15 @@
                     "issuer_sig": "AkcwRAIgC4e+rML4L0vrujzoVYGkxeUhXDlXiQ+kSGl8D+B3TvwCIGF0BfQE2sjLlxJ5n8GBJxeRKiN8GIPxPiJ9G+yGVgqZASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
                     "address_sig": "AkcwRAIga1MhvKTvM4PNU/7PgklWVf5tIRmNtC9DPznFsRdM9/gCIANoT4lefeYVqsDzrjeFOPqUkNAKvGODySA29ifFrE75ASEDR9miTx/ziGP7ZTUblFooQPMqsmWu2lh/vPELLD0Dttg=",
                     "nostr_sig": "d3fe225fb61036ba79f6e848fee5171f02f283e0b167ec791815a5787ae5b3d0e317fac50141eeaf72af0c5e1a7a962b76617757fcf45a8504695317b07fea7e"
-                  }
+                  },
+                  "anchoredAt": null
                 },
                 {
                   "envelope": {
                     "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:00112233445566778899aabbccddeeff\naddress: bc1quluy8gpgrznz5rx5e0txjmy5wgunnurklk2vkt\nbinding: c12f03ccc895c30b4988fbb98c28af7835adae3ab3f47977bf6a3d6d70af2fcd\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nreason: own_wallet\n",
                     "issuer_sig": "AkgwRQIhAPhonk+3grdwNtvCJV5eNtgR17G/q2QTs4C/blHkl4J7AiBGAQ1JUD4y8KFu6u2+vQ2tXZUxRRn/A9qlAbmlGI458gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -6027,7 +6203,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-unlink:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nlink: 141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
               "address_sig": "AkgwRQIhAK20Hh05n7f6EIpjo1p8B/x9umB1dCcACI/DdM4MJ813AiAOI0LUqjio4UQs80kT/nad8dPb5jVVBR8PxxLxhcgqMgEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": true,
@@ -6052,7 +6229,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6069,7 +6247,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6087,7 +6266,8 @@
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "wallet_sig": "AkgwRQIhAMZBy0gayD1lvZQlStYavd3wWMWdqwyl0jjBrfgAEzzHAiBNMU+sgXQBV8XepTb02KPNWW0CHUUZ3kIvdVdvtCUUvQEhAzTSFkGqU1oqpKdpx0lFxlQ0i7mnKv2Q+91kGJflH0ZO"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6103,7 +6283,8 @@
           "input": {
             "envelope": {
               "record": "oc-attest-key:wallet-unlink:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nlink: 141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6127,7 +6308,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkgwRQIhAJgl+B/VlbClu1pf6SHONwXrKgReeqGTFuhCA7SNuJ/FAiAvKMKSUdeJ14CtR8kSeX4zi3y7VlzkKMxC6X3+jseJzwEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6144,7 +6326,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
               "address_sig": "AkgwRQIhAIMoIH1EcW92j0s35nGVVWQC5Y8GQt/gKwHXzYesRCeJAiA9mq92hWnt3sgwsNrnIdvxG1F03U15Jp5GD1yCzhpc2AEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6161,7 +6344,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until the identity ends the link.\n",
               "address_sig": "AkcwRAIgdSMXmarj7Xxkd5xT+/nG50U9J9UBM3OxcSZGjGqC/8QCIEPJkkYKlubAfwKPNyviwfcOk51Ste9AFj5ITnXliuLMASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6178,7 +6362,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkcwRAIgRjoLFmLbC8PbuNKYG6iZEr7LvuaIN7o6yCSFiRFC4TgCIGZe52lWdnL4YKOKNkf1SEll/Bs2ppb5ODB9Dv8++tXiASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6195,7 +6380,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkgwRQIhALhd2Rca+DbP969BKrAEtr8qMarpYeWlyXniGI7qOZPFAiAaVM7j5C91a22uDrLQbqhySsbvgb71BV99zJjaEfrutwEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6212,7 +6398,8 @@
             "envelope": {
               "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6237,7 +6424,8 @@
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkgwRQIhALjkiGWHYMsUWcCEJqDk8Rgt8kDIK2AVziSjzNqpakkNAiBVgQwXoC8yC9RrcL1pGdIUHmnLvDCovCLryyfkkqkTqQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
               "wallet_sig": "AkcwRAIgPyguFJeGShbvI4/yVJEoLSH1ltm8+D5M9cDFX7aD+igCIBidHhnweXa1nMWR1gsFFpsdWURd5Jnrq7O+72WhZK0fASEDJXNhSUn55hJGfWuS0qxOMrHnwIn7G7Erix+7xVY9CkI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6266,6 +6454,24 @@
               "wallet": true
             }
           }
+        },
+        {
+          "name": "its anchor not checked",
+          "input": {
+            "envelope": {
+              "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
+              "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+              "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "anchor_unchecked",
+            "signed": {
+              "address": true,
+              "wallet": true
+            }
+          }
         }
       ]
     },
@@ -6281,7 +6487,8 @@
               "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
               "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6298,7 +6505,8 @@
             "envelope": {
               "record": "oc-attest-key:wallet-unlink:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nlink: 141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
               "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
-            }
+            },
+            "anchoredAt": null
           },
           "expected": {
             "ok": false,
@@ -6736,57 +6944,122 @@
     {
       "id": "kb07",
       "category": "wallet_link",
-      "description": "a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly",
-      "input": {
-        "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
-        "wallet": "bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n",
-        "address_records": {
-          "complete": true,
-          "records": [
-            {
-              "envelope": {
-                "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
-                "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
-                "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
-                "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
-              },
-              "anchoredAt": 977003
+      "description": "a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly; one holding a copy whose anchor was not checked: refused",
+      "cases": [
+        {
+          "name": "short of the floor",
+          "input": {
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "wallet": "bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n",
+            "address_records": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchoredAt": 977003
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+                  },
+                  "anchoredAt": 977105
+                }
+              ]
             },
-            {
-              "envelope": {
-                "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
-                "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
-                "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
-                "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
-              },
-              "anchoredAt": 977105
+            "wallet_records": {
+              "complete": false,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
+                    "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
+                  },
+                  "anchoredAt": 977203
+                }
+              ]
             }
-          ]
-        },
-        "wallet_records": {
-          "complete": false,
-          "records": [
-            {
-              "envelope": {
-                "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
-                "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
-                "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
-              },
-              "anchoredAt": 977203
+          },
+          "expected": {
+            "link": {
+              "status": "refused",
+              "reason": "unavailable"
+            },
+            "verdict": {
+              "accept": false,
+              "reason": "unread"
             }
-          ]
-        }
-      },
-      "expected": {
-        "link": {
-          "status": "refused",
-          "reason": "unavailable"
+          }
         },
-        "verdict": {
-          "accept": false,
-          "reason": "unread"
+        {
+          "name": "a copy whose anchor was not checked",
+          "input": {
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "wallet": "bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n",
+            "address_records": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchoredAt": 977003
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+                  },
+                  "anchoredAt": 977105
+                }
+              ]
+            },
+            "wallet_records": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
+                    "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
+                  },
+                  "anchoredAt": 977203
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
+                    "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "link": {
+              "status": "refused",
+              "reason": "anchor_unchecked"
+            },
+            "verdict": {
+              "accept": false,
+              "reason": "unresolved"
+            }
+          }
         }
-      }
+      ]
     },
     {
       "id": "kb08",
@@ -7372,7 +7645,8 @@
                   "envelope": {
                     "record": "oc-attest-key:wallet-unlink:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nlink: 141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
                     "address_sig": "AkgwRQIhAK20Hh05n7f6EIpjo1p8B/x9umB1dCcACI/DdM4MJ813AiAOI0LUqjio4UQs80kT/nad8dPb5jVVBR8PxxLxhcgqMgEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }
@@ -7430,7 +7704,8 @@
                   "envelope": {
                     "record": "oc-attest-key:wallet-unlink:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nlink: 141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\n",
                     "address_sig": "AkgwRQIhAK20Hh05n7f6EIpjo1p8B/x9umB1dCcACI/DdM4MJ813AiAOI0LUqjio4UQs80kT/nad8dPb5jVVBR8PxxLxhcgqMgEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             },
@@ -7922,7 +8197,8 @@
                     "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
                     "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
                     "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
-                  }
+                  },
+                  "anchoredAt": null
                 }
               ]
             }

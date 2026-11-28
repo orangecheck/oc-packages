@@ -51,7 +51,7 @@ function issued(envelope: SignedRecord): Issued {
 
 /** A record goes out under a key dropped once it signs, so it can never be replaced: nothing that fails to verify is issued. */
 function verified(envelope: SignedRecord, ctx: VerifyContext): Issued {
-    const v = verifyRecord(envelope, ctx);
+    const v = verifyRecord(envelope, ctx, null);
     if (!v.ok) throw new Error(`the finished record does not verify: ${v.reason}`);
     return issued(envelope);
 }
@@ -174,7 +174,7 @@ export function countersignTakeover(
         address_sig: q.address_sig as string,
         nostr_sig: q.nostr_sig as string,
     };
-    const v = verifyRecord(envelope, a.ctx);
+    const v = verifyRecord(envelope, a.ctx, null);
     if (!v.ok) return no(v.reason);
     return { ok: true, issued: issued(envelope) };
 }

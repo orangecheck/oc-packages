@@ -303,8 +303,15 @@ def in_term(f, anchor):
     return True
 
 
+def unchecked(lookup):
+    """Whether a copy came with neither a height nor null: its anchor was not checked (README section 4)."""
+    return any("anchoredAt" not in r for r in lookup["records"])
+
+
 def holder(address, lookup, named_binding=None, no_terms=False):
     """The key-holder state from records whose signatures are taken as given (README section 4)."""
+    if unchecked(lookup):
+        return refused("anchor_unchecked")
     if not lookup["complete"]:
         # Short of the floor only the user's key resolves, from the records in hand.
         s = holder(address, dict(lookup, complete=True), named_binding, no_terms)
@@ -496,6 +503,8 @@ def authorize_check(i):
 
 def wallet_link(wallet, lookup, at=None):
     """Which identity a wallet's coins count for (README section 6), signatures taken as given."""
+    if unchecked(lookup):
+        return {"status": "refused", "reason": "anchor_unchecked"}
     if not lookup["complete"]:
         return {"status": "refused", "reason": "unavailable"}
     links, unlinks = {}, {}
@@ -640,6 +649,8 @@ def main(path):
                 checked += 1
         elif cat == "record":
             for c in v.get("cases", [v]):
+                # Every copy gives its anchor, a height or null, but the one that shows leaving it out.
+                assert ("anchoredAt" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
                 if c["expected"].get("ok"):
                     env = c["input"]["envelope"]
                     text = env["record"]
@@ -653,6 +664,7 @@ def main(path):
                     checked += 1
         elif cat == "wallet_record":
             for c in v.get("cases", [v]):
+                assert ("anchoredAt" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
                 if c["expected"].get("ok"):
                     text = c["input"]["envelope"]["record"]
                     head, f = fields(text)
@@ -674,7 +686,11 @@ def main(path):
         elif cat == "issuers":
             for c in v.get("cases", [v]):
                 exp, recs = c["expected"], c["input"]["lookup"]["records"]
-                if not c["input"]["lookup"]["complete"]:
+                if unchecked(c["input"]["lookup"]):
+                    # A copy with neither a height nor null: nothing resolves, however good the others are.
+                    assert exp == {"ok": False, "reason": "anchor_unchecked"}, (v["id"], c.get("name"))
+                    checked += 1
+                elif not c["input"]["lookup"]["complete"]:
                     # Short of the floor nothing resolves, whatever the read found.
                     assert exp == {"ok": False, "reason": "unavailable"}, (v["id"], c.get("name"))
                     checked += 1
@@ -686,7 +702,7 @@ def main(path):
                     head, f = fields(on[0]["envelope"]["record"])
                     assert head == "oc-attest-key:issuer:v1" and (f["old"], f["new"]) == (old["address"], new["address"])
                     # Copies of one record: the earliest anchor counts.
-                    first = min(r["anchoredAt"] for r in on if "anchoredAt" in r)
+                    first = min(r["anchoredAt"] for r in on if r["anchoredAt"] is not None)
                     assert old["until"] == {"since": int(f["since_height"]), "anchoredAt": first}
                     assert new["from"] == int(f["since_height"]), v["id"]
                     checked += 1
@@ -698,7 +714,7 @@ def main(path):
                     checked += 1
                 elif exp == {"ok": False, "reason": "bad_anchor"}:
                     # One copy on the walk anchored at or below its since block refuses, whatever the other copies carry.
-                    assert any("anchoredAt" in r and r["anchoredAt"] <= int(fields(r["envelope"]["record"])[1]["since_height"]) for r in recs), (v["id"], c.get("name"))
+                    assert any(r["anchoredAt"] is not None and r["anchoredAt"] <= int(fields(r["envelope"]["record"])[1]["since_height"]) for r in recs), (v["id"], c.get("name"))
                     checked += 1
         elif cat == "key_holder":
             headers = d["chain"]["headers"]
@@ -714,6 +730,9 @@ def main(path):
                     if exp == {"status": "unbound"} and own:
                         continue
                     assert holder(i["address"], lookup, i.get("namedBinding"), no_terms=True) == exp, (v["id"], c.get("name"))
+                    checked += 1
+                elif unchecked(lookup):
+                    assert exp == refused("anchor_unchecked") == holder(i["address"], lookup), (v["id"], c.get("name"))
                     checked += 1
                 elif exp["status"] == "bound":
                     # The records the vectors call good, and every retire that looks good here: a retire it ignores must change nothing.

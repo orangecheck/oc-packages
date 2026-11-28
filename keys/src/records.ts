@@ -435,17 +435,25 @@ export interface IssuerTerm {
     until?: { since: number; anchoredAt?: number };
 }
 
-/** A record with the height its OpenTimestamps proof attests, which the caller checked against its own header chain. */
+/**
+ * A record copy and its anchor: the height its OpenTimestamps proof attests, which the caller MUST check against its
+ * own header chain, or null where it checked and the copy has no proof that verifies. There is no default: a read
+ * holding a copy with neither is refused (`anchor_unchecked`, KEY-HOLDER §4).
+ */
 export interface Anchored<T = unknown> {
     envelope: T;
-    anchoredAt?: number;
+    anchoredAt: number | null;
 }
+
+/** Whether the caller gave every copy's anchor, a height or null; one it left out was not checked. */
+const anchorsChecked = (lookup: RecordLookup): boolean => lookup.records.every((r) => r.anchoredAt !== undefined);
 
 export type IssuerFailure =
     | 'issuer_record_unverified' // signed by both, but the chain lacks its since block or names another
     | 'conflicting_issuer_records' // two records move one issuer to two, or two to one
     | 'issuer_loop'
     | 'bad_anchor'
+    | 'anchor_unchecked' // a copy came without an anchor or null: the caller did not check its proof
     | 'unavailable'; // the read under the issuer tag was not complete
 
 const ROTATION_KEYS = new Set(['record', 'old_sig', 'new_sig', 'ots']);
@@ -463,10 +471,12 @@ export function resolveIssuers(
     lookup: RecordLookup,
     blockHash: (height: number) => string | undefined
 ): { ok: true; terms: IssuerTerm[] } | { ok: false; reason: IssuerFailure } {
+    if (!anchorsChecked(lookup)) return { ok: false, reason: 'anchor_unchecked' };
     // A hand-over the read missed would leave a term's bindings unknown, so short of the floor nothing resolves.
     if (!lookup.complete) return { ok: false, reason: 'unavailable' };
     const valid = new Map<string, { r: ParsedRecord & { type: 'issuer' }; anchoredAt?: number; bad?: IssuerFailure }>();
-    for (const { envelope, anchoredAt } of lookup.records) {
+    for (const { envelope, anchoredAt: given } of lookup.records) {
+        const anchoredAt = given ?? undefined;
         if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) continue;
         const e = envelope as Record<string, unknown>;
         if (Object.keys(e).some((k) => !ROTATION_KEYS.has(k))) continue;
@@ -550,7 +560,8 @@ export type RecordFailure =
     | 'nostr_sig_invalid'
     | 'since_unverified' // the verifier's chain has no block at that height
     | 'since_not_on_chain' // the block named is not the chain's block at that height
-    | 'bad_anchor'; // an anchor that is not a height above the since block
+    | 'bad_anchor' // an anchor that is not a height above the since block
+    | 'anchor_unchecked'; // no anchor and no null: the caller did not check the copy's proof
 
 /** Whose signatures on the copy verify, whatever else is wrong with it: a trusted issuer's, the address's own. */
 export type AddressSigners = { issuer: boolean; address: boolean };
@@ -563,11 +574,12 @@ const ENVELOPE_KEYS = new Set(['record', 'issuer_sig', 'address_sig', 'nostr_sig
 
 /**
  * Check one copy of an address record. Pure, offline and never throws; the
- * caller supplies the chain, the issuer terms and the anchor it verified.
+ * caller supplies the chain, the issuer terms and the anchor it verified, or
+ * null where the copy has no proof that verifies.
  * `signed` says whether a trusted issuer and the address's own key signed
  * this text, so a reader can tell a broken copy of a real record from noise.
  */
-export function verifyRecord(env: unknown, ctx: VerifyContext, anchoredAt?: number): VerifiedRecord {
+export function verifyRecord(env: unknown, ctx: VerifyContext, given: number | null): VerifiedRecord {
     const none: AddressSigners = { issuer: false, address: false };
     if (!env || typeof env !== 'object' || Array.isArray(env)) return { ok: false, reason: 'malformed', signed: none };
     const e = env as Record<string, unknown>;
@@ -589,6 +601,8 @@ export function verifyRecord(env: unknown, ctx: VerifyContext, anchoredAt?: numb
     const term = ctx.issuers.find((t) => t.address === record.issuer);
     if (!term) return fail('issuer_unknown');
     if (!verifySignature(record.issuer, text, e.issuer_sig)) return fail('issuer_sig_invalid');
+    if (given === undefined) return fail('anchor_unchecked', true);
+    const anchoredAt = given ?? undefined;
     if (anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= record.since.height)) {
         return fail('bad_anchor', true);
     }
@@ -637,6 +651,7 @@ export interface ResolveContext extends VerifyContext {
 
 export type ResolveFailure =
     | 'unavailable' // the read was not complete, or it holds records and there are no issuer terms to read them under
+    | 'anchor_unchecked' // a copy came without an anchor or null: the caller did not check its proof
     | 'record_unverified' // a record the issuer signed, of which no copy verifies here
     | 'named_binding_missing'
     | 'conflicting_bindings'
@@ -697,6 +712,8 @@ export type KeyHolderState =
  */
 export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: ResolveContext): KeyHolderState {
     const refuse = (reason: ResolveFailure | RecordFailure): KeyHolderState => ({ status: 'refused', reason });
+    // Out-of-term records are noise only by their anchors, so a read whose anchors were not checked decides nothing.
+    if (!anchorsChecked(lookup)) return refuse('anchor_unchecked');
     if (!lookup.complete) {
         const inHand = resolveKeyHolder(address, { complete: true, records: lookup.records }, ctx);
         return inHand.status === 'bound' && inHand.holder === 'user' ? { ...inHand, read: 'partial' } : refuse('unavailable');
@@ -704,7 +721,7 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     // With no issuer terms (README §4) only a record the address's own key signed could be a binding or takeover.
     if (!ctx.issuers.length) {
         const own = lookup.records.some(({ envelope }) => {
-            const v = verifyRecord(envelope, ctx);
+            const v = verifyRecord(envelope, ctx, null);
             const r = v.signed.address ? parseRecord((envelope as SignedRecord).record) : null;
             return !!r && r.type !== 'retire' && isAddressRecord(r) && r.address === address;
         });
@@ -713,8 +730,9 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
     const valid = new Map<string, Held>();
     const broken = new Map<string, Held>();
-    for (const { envelope, anchoredAt } of lookup.records) {
-        const v = verifyRecord(envelope, ctx, anchoredAt);
+    for (const { envelope, anchoredAt: given } of lookup.records) {
+        const anchoredAt = given ?? undefined;
+        const v = verifyRecord(envelope, ctx, given);
         // Noise unless a trusted issuer signed it inside that issuer's term.
         if (!v.ok && !v.signed.issuer) continue;
         const r = v.ok ? v.record : (parseRecord((envelope as SignedRecord).record) as AddressRecord | null);
@@ -923,7 +941,8 @@ export type WalletRecordFailure =
     | 'unsigned' // an unlink with neither signature
     | 'since_unverified'
     | 'since_not_on_chain'
-    | 'bad_anchor';
+    | 'bad_anchor'
+    | 'anchor_unchecked'; // no anchor and no null: the caller did not check the copy's proof
 
 /** Whose signatures on the copy verify, whatever else is wrong with it. */
 export type WalletSigners = { address: boolean; wallet: boolean };
@@ -942,7 +961,7 @@ const WALLET_KEYS = new Set(['record', 'address_sig', 'wallet_sig', 'ots']);
 export function verifyWalletRecord(
     env: unknown,
     blockHash: VerifyContext['blockHash'],
-    anchoredAt?: number
+    given: number | null
 ): VerifiedWalletRecord {
     const none: WalletSigners = { address: false, wallet: false };
     if (!env || typeof env !== 'object' || Array.isArray(env)) return { ok: false, reason: 'malformed', signed: none };
@@ -970,6 +989,8 @@ export function verifyWalletRecord(
         if ('address_sig' in e && !signed.address) return fail('address_sig_invalid');
         if ('wallet_sig' in e && !signed.wallet) return fail('wallet_sig_invalid');
     }
+    if (given === undefined) return fail('anchor_unchecked');
+    const anchoredAt = given ?? undefined;
     if (anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= record.since.height)) return fail('bad_anchor');
     const chain = chainHas(blockHash, record.since);
     if (chain === 'unknown') return fail('since_unverified');
@@ -981,6 +1002,7 @@ export type WalletLinkFailure =
     | 'unavailable' // the read under the wallet was not complete
     | 'record_unverified' // a link or unlink its own keys signed, of which no copy verifies here
     | 'bad_anchor'
+    | 'anchor_unchecked' // a copy came without an anchor or null: the caller did not check its proof
     | 'unlink_without_link' // the wallet ended a link the read does not hold
     | 'bad_height'; // `at` is not a block height
 
@@ -1017,12 +1039,14 @@ export function resolveWalletLink(
 ): WalletLinkState {
     const refuse = (reason: WalletLinkFailure): WalletLinkState => ({ status: 'refused', reason });
     if (at !== undefined && !isHeight(at)) return refuse('bad_height');
+    if (!anchorsChecked(lookup)) return refuse('anchor_unchecked');
     if (!lookup.complete) return refuse('unavailable');
     const links = new Map<string, Link>();
     const unlinks = new Map<string, Unlink>();
     const broken: { id: string; r: WalletRecord; signed: WalletSigners; reason: WalletRecordFailure }[] = [];
-    for (const { envelope, anchoredAt } of lookup.records) {
-        const v = verifyWalletRecord(envelope, ctx.blockHash, anchoredAt);
+    for (const { envelope, anchoredAt: given } of lookup.records) {
+        const anchoredAt = given ?? undefined;
+        const v = verifyWalletRecord(envelope, ctx.blockHash, given);
         if (!v.ok) {
             if (!v.signed.address && !v.signed.wallet) continue;
             const text = (envelope as SignedWalletRecord).record;

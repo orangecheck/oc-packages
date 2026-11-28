@@ -230,14 +230,17 @@ a takeover, never a custodial binding.
 
 **Anchors order everything.** Who held a key when is read from Bitcoin
 anchors, never from a date anyone signed. Every record is stamped with
-OpenTimestamps; the verifier checks the proof against its own header chain
-and passes the height it attests (`anchoredAt`). The caller MUST check the
-proof of every copy that carries one and pass that height: a caller that
-passes none reads every address bound in an issuer term that has ended as
-plain Bitcoin (below). An anchor at or below the record's own since block
-cannot be (`bad_anchor`). Copies of one record may carry different proofs:
-the earliest anchor among the copies that verify is the record's, in any
-order (`kh15`, `ki01`, `kb11`, `kb15`).
+OpenTimestamps. The caller MUST check the proof of every copy that carries
+one against its own header chain, and gives each copy's `anchoredAt` as the
+height it attests, or `null` where the copy has no proof that verifies.
+There is no default: a copy with neither refuses the read
+(`anchor_unchecked`), never plain Bitcoin (`kh14`, `kr14`, `kw05`, `ki08`,
+`kb07`). A caller that cannot check proofs cannot call these functions, and
+one that passes `null` without checking reads every address bound in an
+issuer term that has ended as plain Bitcoin (below). An anchor at or below
+the record's own since block cannot be (`bad_anchor`). Copies of one record
+may carry different proofs: the earliest anchor among the copies that verify
+is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`).
 
 **Issuer terms.** The verifier starts from the issuer address the spec names
 and follows every issuer record signed by both sides, back and forward
@@ -645,7 +648,8 @@ Two cross-checks outside the TypeScript:
   hash of the BIP's own list); both KEKs, every additional data, ciphertext
   and open; the record texts and ids, and which signatures each carries; the
   issuer terms, and that a refused set has a record on the walk that refuses
-  it; the publication tags; that a read short of the floor resolves only the
+  it; that every record copy gives its anchor, a height or null, but those
+  that show leaving it out, which refuse; the publication tags; that a read short of the floor resolves only the
   user's key, and that with no issuer terms only a binding or takeover
   carrying the address's signature blocks;
   the key-holder and signature rules over the records the vectors call good,
