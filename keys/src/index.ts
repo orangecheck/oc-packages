@@ -1,8 +1,6 @@
 // @orangecheck/keys: an account's two secrets, the lock, the key-holder
 // records with the wallet link, and one call per step of a key's life.
 // The reference implementation of README.md.
-export { AUTHORIZE_AUDIENCE, AUTHORIZE_HEADER, authorizeText } from './authorize';
-export type { AuthorizeOperation } from './authorize';
 export { fromB64url, fromHex, randomSecret, toB64url, toHex } from './bytes';
 export {
     IDENTITY_PATH,

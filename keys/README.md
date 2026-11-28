@@ -463,32 +463,12 @@ ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
 key that does not derive the fields' address. Both ends need WebCrypto's
 X25519.
 
-## §8 Authorizing a lock change
+## §8 Vectors
 
-After takeover, adding a passkey or making the phrase copy needs a live
-BIP-322 signature by the identity address, made in the frame, over this text,
-with one final LF. ochk.io issues the nonce once and checks the signature
-beside the session.
-
-```
-oc-keys:authorize:v1
-did_oc: did:oc:<32 hex>
-address: <the identity address>
-operation: add_passkey | phrase_copy
-credential_id: <the new passkey's credential id, unpadded base64url, or - for phrase_copy>
-nonce: <32 bytes, 64 lowercase hex>
-audience: ochk.io
-```
-
-The audience is `ochk.io` on every stack; each stack's one-time nonce is what
-keeps a signature to the stack that asked for it.
-
-## §9 Vectors
-
-`test-vectors/keys-v1.json`: 98 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 97 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, publication `kn`, and the
-handover and authorization `kx`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
+handover `kx`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
 - Every secret and private key in it is a **disclosed burn key**, derived from
@@ -519,8 +499,7 @@ Two cross-checks outside the TypeScript:
   `wallet_link` vector; and the handover, with its own HPKE written from
   RFC 9180 and checked first against the CFRG vector in
   `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
-  custody seal and handover rebuilt byte for byte and opened, every refusal,
-  and the authorization texts. Its only curve math is X25519, so it takes
+  custody seal and handover rebuilt byte for byte and opened, every refusal. Its only curve math is X25519, so it takes
   signatures as given, and `wallet_link_copies` (copies with bad signatures)
   is for a checker that can verify BIP-322.
 - `test/fedimint-xcheck/`: Fedimint's own HKDF crate and rust-bip39 print
