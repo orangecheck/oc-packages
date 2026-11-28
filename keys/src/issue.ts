@@ -195,6 +195,8 @@ export function readBack(a: {
 }): { ok: true; state: BoundState } | { ok: false; reason: ReadBackFailure; state: KeyHolderState } {
     const state = resolveKeyHolder(a.address, a.lookup, a.ctx);
     const no = (reason: ReadBackFailure) => ({ ok: false as const, reason, state });
+    // A read short of the floor shows nothing of what the relays serve, whatever records it holds.
+    if (!a.lookup.complete) return no('unavailable');
     if (state.status === 'refused') return no(state.reason === 'unavailable' ? 'unavailable' : 'refused');
     if (state.status === 'unbound') return no('not_seen');
     if (state.binding.id !== a.expect.binding) return no('other_binding');

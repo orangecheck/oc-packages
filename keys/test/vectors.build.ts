@@ -1318,20 +1318,6 @@ export async function buildVectors(): Promise<unknown> {
                         },
                         expected: { status: 'refused', reason: 'named_binding_missing' },
                     },
-                    {
-                        name: 'a read short of the floor that found the binding and its takeover: a record it missed could refuse them',
-                        input: {
-                            address: idA.address,
-                            lookup: found(
-                                [
-                                    [envBindingA, ANCHOR.bindingA],
-                                    [envTakeoverA, ANCHOR.takeoverA],
-                                ],
-                                false
-                            ),
-                        },
-                        expected: { status: 'refused', reason: 'unavailable' },
-                    },
                 ],
             },
             {
@@ -1782,7 +1768,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh20',
                 category: 'key_holder',
                 description:
-                    'with no issuer terms (an issuer read short of the floor, or a refused set) an address whose read holds any record is refused, since it could be a binding by an issuer the read missed; one whose complete read holds none is plain Bitcoin, terms or not',
+                    "with no issuer terms (an issuer read short of the floor, or a refused set) only a binding or takeover the address's own key signed could count: one in the read leaves the address unavailable, as does a binding its account names; a read without one is plain Bitcoin, terms or not",
                 cases: [
                     {
                         name: "A's custodial binding",
@@ -1790,14 +1776,108 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'refused', reason: 'unavailable' },
                     },
                     {
-                        name: "a record under E's tag that is noise by its shape",
-                        input: { address: idE.address, issuers: [], lookup: found([[{ record: 'noise', issuer_sig: '' }]]) },
+                        name: "A's takeover alone",
+                        input: { address: idA.address, issuers: [], lookup: found([[envTakeoverA, ANCHOR.takeoverA]]) },
                         expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: "E's owner's own binding, with a second key of its own as the issuer: unavailable until the terms are read",
+                        input: { address: idE.address, issuers: [], lookup: found([[signed(ownerBindingE(JUNK_X), JUNK_X_KEY, KEYS_E)]]) },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: "the account names a binding, and the read holds none",
+                        input: { address: idA.address, issuers: [], lookup: found([]), namedBinding: recordId(bindingA) },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: "a record under E's tag that is noise by its shape: plain Bitcoin",
+                        input: { address: idE.address, issuers: [], lookup: found([[{ record: 'noise', issuer_sig: '' }]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "A's binding with B's address signature: no signature by A's key, so plain Bitcoin",
+                        input: { address: idA.address, issuers: [], lookup: found([[bindingOtherAddressSig, ANCHOR.bindingA]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "A's binding under E's tag: a record for another address",
+                        input: { address: idE.address, issuers: [], lookup: found([[envBindingA, ANCHOR.bindingA]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "C's retire alone: a retire counts only against a binding",
+                        input: { address: idC.address, issuers: [], lookup: found([[envRetireC, ANCHOR.retireC]]) },
+                        expected: { status: 'unbound' },
                     },
                     {
                         name: 'an address with no record: plain Bitcoin',
                         input: { address: idE.address, issuers: [], lookup: found([]) },
                         expected: { status: 'unbound' },
+                    },
+                ],
+            },
+            {
+                id: 'kh21',
+                category: 'key_holder',
+                description:
+                    "a read short of the floor: the user's key resolves from the records in hand (read: partial), since a record it missed could only be a conflict the issuer made; anything else is unavailable, never a refusal and never plain Bitcoin",
+                cases: [
+                    {
+                        name: "A's binding and takeover",
+                        input: {
+                            address: idA.address,
+                            lookup: found(
+                                [
+                                    [envBindingA, ANCHOR.bindingA],
+                                    [envTakeoverA, ANCHOR.takeoverA],
+                                ],
+                                false
+                            ),
+                        },
+                        expected: {
+                            status: 'bound',
+                            born: 'orangecheck',
+                            holder: 'user',
+                            binding: recordId(bindingA),
+                            takeover: recordId(takeoverA),
+                            takeover_since: 977100,
+                            takeover_anchored_at: ANCHOR.takeoverA,
+                            read: 'partial',
+                        },
+                    },
+                    {
+                        name: "B's binding, the user's from the start",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB]], false) },
+                        expected: { status: 'bound', born: 'user', holder: 'user', binding: recordId(bindingB), read: 'partial' },
+                    },
+                    {
+                        name: "A's custodial binding alone: a takeover may be missing",
+                        input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA]], false) },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: "C's binding and retire",
+                        input: { address: idC.address, lookup: found([[envBindingC, ANCHOR.bindingC], [envRetireC, ANCHOR.retireC]], false) },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: 'two bindings for A: a conflict in a partial read refuses nothing',
+                        input: { address: idA.address, lookup: found([[envBindingA], [signed(flipA, ISSUER_KEY, KEYS_A)]], false) },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: 'a retire anchored before the takeover was made: refuses nothing from a partial read',
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA], [envTakeoverA, ANCHOR.takeoverA], [signed(retireEarlyA), 977050]], false),
+                        },
+                        expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                    {
+                        name: "noise alone under E's tag: not plain Bitcoin",
+                        input: { address: idE.address, lookup: found([[signed(ownerBindingE(JUNK_X), JUNK_X_KEY, KEYS_E)]], false) },
+                        expected: { status: 'refused', reason: 'unavailable' },
                     },
                 ],
             },
@@ -1819,7 +1899,7 @@ export async function buildVectors(): Promise<unknown> {
                 description: `taken over at since 977100, the takeover anchored at ${ANCHOR.takeoverA}: before it, after it, or in the window between`,
                 input: { address: idA.address, lookup: A_SET },
                 cases: [
-                    { evidence: { anchoredAt: 977000 }, expected: { accept: false, reason: 'before_takeover' } },
+                    { evidence: { anchoredAt: 977050 }, expected: { accept: false, reason: 'before_takeover' } },
                     { evidence: { anchoredAt: 977100 }, expected: { accept: false, reason: 'before_takeover' } },
                     { evidence: { madeAfter: ANCHOR.takeoverA }, expected: { accept: true, reason: 'after_takeover' } },
                     {
@@ -1879,11 +1959,120 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ks07',
                 category: 'signature',
-                description: 'a bound address whose record cannot be fetched: refused',
-                input: { address: idA.address, lookup: found([], false) },
+                description: 'a read short of the floor, or with no issuer terms and a record the address signed: unread, never plain Bitcoin and never final',
                 cases: [
-                    { evidence: {}, expected: { accept: false, reason: 'unresolved' } },
-                    { evidence: { live: true }, expected: { accept: false, reason: 'unresolved' } },
+                    { input: { address: idA.address, lookup: found([], false) }, evidence: {}, expected: { accept: false, reason: 'unread' } },
+                    {
+                        input: { address: idA.address, lookup: found([], false) },
+                        evidence: { live: true },
+                        expected: { accept: false, reason: 'unread' },
+                    },
+                    {
+                        name: 'no issuer terms',
+                        input: { address: idA.address, issuers: [], lookup: A_SET },
+                        evidence: { madeAfter: ANCHOR.takeoverA },
+                        expected: { accept: false, reason: 'unread' },
+                    },
+                ],
+            },
+            {
+                id: 'ks08',
+                category: 'signature',
+                description: 'records that conflict, or a binding the account names that a complete read lacks: refused as unresolved, never unread',
+                cases: [
+                    {
+                        name: 'two bindings',
+                        input: { address: idA.address, lookup: found([[envBindingA], [signed(flipA, ISSUER_KEY, KEYS_A)]]) },
+                        evidence: {},
+                        expected: { accept: false, reason: 'unresolved' },
+                    },
+                    {
+                        name: 'a retire anchored before the takeover was made',
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA], [envTakeoverA, ANCHOR.takeoverA], [signed(retireEarlyA), 977050]]),
+                        },
+                        evidence: { madeAfter: ANCHOR.takeoverA },
+                        expected: { accept: false, reason: 'unresolved' },
+                    },
+                    {
+                        name: "the account's did:oc names a binding no relay served",
+                        input: { address: idA.address, lookup: found([]), namedBinding: recordId(bindingA) },
+                        evidence: {},
+                        expected: { accept: false, reason: 'unresolved' },
+                    },
+                ],
+            },
+            {
+                id: 'ks09',
+                category: 'signature',
+                description: "a read short of the floor: the user's key is judged from the records in hand and only an acceptance stands (read: partial); anything else is unread",
+                cases: [
+                    ...[
+                        [{ madeAfter: ANCHOR.takeoverA }, { accept: true, reason: 'after_takeover', read: 'partial' }],
+                        [{}, { accept: true, reason: 'ambiguous_window', read: 'partial' }],
+                        [{ anchoredAt: 977100 }, { accept: false, reason: 'unread' }],
+                        [{ madeAfter: 977150, anchoredAt: 977150 }, { accept: false, reason: 'bad_evidence' }],
+                    ].map(([evidence, expected]) => ({
+                        input: { address: idA.address, lookup: { ...A_SET, complete: false } },
+                        evidence,
+                        expected,
+                    })),
+                    {
+                        name: 'the user from the start',
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB]], false) },
+                        evidence: {},
+                        expected: { accept: true, reason: 'user_born', read: 'partial' },
+                    },
+                    {
+                        name: "A's custodial binding alone: a takeover may be missing",
+                        input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA]], false) },
+                        evidence: { live: true },
+                        expected: { accept: false, reason: 'unread' },
+                    },
+                ],
+            },
+            {
+                id: 'ks10',
+                category: 'signature',
+                description:
+                    "a signature anchored below the custodial binding's own anchor existed before any record: plain Bitcoin (before_binding), held, retired or taken over; at or above it, or with no anchor on the binding, the rule as before",
+                cases: [
+                    ...[
+                        [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                        [{ anchoredAt: ANCHOR.bindingA }, { accept: false, reason: 'orangecheck_held' }],
+                        [{ madeAfter: 976990, anchoredAt: 977000 }, { accept: true, reason: 'before_binding' }],
+                    ].map(([evidence, expected]) => ({
+                        name: 'held',
+                        input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA]]) },
+                        evidence,
+                        expected,
+                    })),
+                    {
+                        name: 'held, the binding unanchored',
+                        input: { address: idA.address, lookup: found([[envBindingA]]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: false, reason: 'orangecheck_held' },
+                    },
+                    ...[
+                        [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                        [{ anchoredAt: ANCHOR.bindingC }, { accept: false, reason: 'retired' }],
+                    ].map(([evidence, expected]) => ({
+                        name: 'retired',
+                        input: { address: idC.address, lookup: found([[envBindingC, ANCHOR.bindingC], [envRetireC, ANCHOR.retireC]]) },
+                        evidence,
+                        expected,
+                    })),
+                    ...[
+                        [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                        [{ anchoredAt: ANCHOR.bindingA }, { accept: false, reason: 'before_takeover' }],
+                    ].map(([evidence, expected]) => ({ name: 'taken over', input: { address: idA.address, lookup: A_SET }, evidence, expected })),
+                    {
+                        name: 'the user from the start: user_born, whatever the anchor',
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB]]) },
+                        evidence: { anchoredAt: 977001 },
+                        expected: { accept: true, reason: 'user_born' },
+                    },
                 ],
             },
 
@@ -1932,6 +2121,14 @@ export async function buildVectors(): Promise<unknown> {
                         KEYS_E
                     ),
                     authCheck("A's records cannot be read", AUTH_ADD, found([], false), { ok: false, reason: 'holder_unresolved' }),
+                    authCheck("a read short of the floor holding A's binding and takeover: the user's key, from the records in hand", AUTH_REMOVE, {
+                        ...A_SET,
+                        complete: false,
+                    }, { ok: true }),
+                    authCheck("a read short of the floor holding only A's custodial binding", AUTH_REMOVE, found([[envBindingA, ANCHOR.bindingA]], false), {
+                        ok: false,
+                        reason: 'holder_unresolved',
+                    }),
                     authCheck(
                         "orangecheck holds A's key and the signature is over another nonce: the key holder is read first",
                         { ...AUTH_ADD, nonce: authNonce('another') },
@@ -2144,10 +2341,19 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kb03',
                 category: 'wallet_link',
                 description: 'a link signed while orangecheck holds the identity key: refused, since that key signs nothing',
-                ...walletCase(idA.address, A_HELD, found([[envLinkA, LINK_ANCHOR.linkA]]), {
-                    link: linkedTo(idA, linkA, LINK_ANCHOR.linkA),
-                    verdict: refusedAs('orangecheck_held'),
-                }),
+                cases: [
+                    walletCase(idA.address, A_HELD, found([[envLinkA, LINK_ANCHOR.linkA]]), {
+                        link: linkedTo(idA, linkA, LINK_ANCHOR.linkA),
+                        verdict: refusedAs('orangecheck_held'),
+                    }),
+                    walletCase(
+                        idA.address,
+                        found([[envBindingA, 977210]]),
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('orangecheck_held') },
+                        { name: "anchored below the binding's own anchor: the link names the binding, so it is never from before it" }
+                    ),
+                ],
             },
             {
                 id: 'kb04',
@@ -2188,23 +2394,30 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'kb07',
                 category: 'wallet_link',
-                description: 'a read of the wallet that did not reach the floor: refused, since a missed link or unlink could only make another count wrongly',
+                description: 'a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly',
                 ...walletCase(idA.address, A_SET, found([[envLinkA, LINK_ANCHOR.linkA]], false), {
                     link: { status: 'refused', reason: 'unavailable' },
-                    verdict: refusedAs('unresolved'),
+                    verdict: refusedAs('unread'),
                 }),
             },
             {
                 id: 'kb08',
                 category: 'wallet_link',
-                description: 'the identity whose records cannot be read: refused',
+                description: "the identity read short of the floor: unread, unless the records in hand give the user's key",
                 cases: [
                     walletCase(
                         idA.address,
                         found([], false),
                         found([[envLinkA, LINK_ANCHOR.linkA]]),
-                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unresolved') },
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unread') },
                         { name: 'not read' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, complete: false },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: { ...accept, read: 'partial' } },
+                        { name: "A's binding and takeover in hand: linked, from a partial read" }
                     ),
                     walletCase(
                         idA.address,

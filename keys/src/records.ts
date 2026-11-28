@@ -670,6 +670,8 @@ export interface BoundState {
     /** When it was taken over: orangecheck held the key until this record's anchor. */
     takeover?: Step;
     retire?: Step & { reason: RetireReason };
+    /** From a read short of the floor: only ever the user's key, from the records in hand. */
+    read?: 'partial';
 }
 
 export type KeyHolderState =
@@ -683,8 +685,11 @@ export type KeyHolderState =
  * address's own key both signed it, so an issuer alone can neither bind an
  * address nor refuse one; a custodial binding its own key and a term's issuer
  * signed counts even outside that issuer's term, since only those two make
- * one. Short of the read floor nothing resolves, nor with no issuer terms
- * where the read holds any record. A retire, which only the issuer signs, counts only
+ * one. Short of the read floor only the user's key resolves, from the
+ * records in hand (`read: 'partial'`): what the read missed could only be a
+ * conflict the issuer made. With no issuer terms, a binding or takeover the
+ * address's own key signed leaves it unresolved, and a read without one is
+ * plain Bitcoin. A retire, which only the issuer signs, counts only
  * against the custodial binding it names, before any takeover. A record that
  * counts is held once any copy of it verifies; if none does, the address is
  * refused, not read as unbound. Holding no takeover is not proof there is
@@ -693,11 +698,19 @@ export type KeyHolderState =
  */
 export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: ResolveContext): KeyHolderState {
     const refuse = (reason: ResolveFailure | RecordFailure): KeyHolderState => ({ status: 'refused', reason });
-    // A record the read missed could refuse what the rest allow, so short of the floor nothing resolves.
-    if (!lookup.complete) return refuse('unavailable');
-    // With no issuer terms (README §4) any record could be a binding by an issuer the read missed.
-    // A complete read holding none shows no issuer bound the address: plain Bitcoin, terms or not.
-    if (!ctx.issuers.length && lookup.records.length) return refuse('unavailable');
+    if (!lookup.complete) {
+        const inHand = resolveKeyHolder(address, { complete: true, records: lookup.records }, ctx);
+        return inHand.status === 'bound' && inHand.holder === 'user' ? { ...inHand, read: 'partial' } : refuse('unavailable');
+    }
+    // With no issuer terms (README §4) only a record the address's own key signed could be a binding or takeover.
+    if (!ctx.issuers.length) {
+        const own = lookup.records.some(({ envelope }) => {
+            const v = verifyRecord(envelope, ctx);
+            const r = v.signed.address ? parseRecord((envelope as SignedRecord).record) : null;
+            return !!r && r.type !== 'retire' && isAddressRecord(r) && r.address === address;
+        });
+        return own || ctx.namedBinding !== undefined ? refuse('unavailable') : { status: 'unbound' };
+    }
     type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
     const valid = new Map<string, Held>();
     const broken = new Map<string, Held>();
@@ -801,25 +814,33 @@ export interface SignatureEvidence {
 }
 
 export type SignatureVerdict =
-    | { accept: true; reason: 'unbound' | 'user_born' | 'after_takeover' | 'ambiguous_window' }
+    | {
+          accept: true;
+          reason: 'unbound' | 'user_born' | 'after_takeover' | 'ambiguous_window' | 'before_binding';
+          read?: 'partial';
+      }
     | {
           accept: false;
-          reason: 'unresolved' | 'orangecheck_held' | 'retired' | 'before_takeover' | 'bad_evidence';
+          reason: 'unread' | 'unresolved' | 'orangecheck_held' | 'retired' | 'before_takeover' | 'bad_evidence';
       };
 
 /**
  * The key-holder rule (README §5), for a signature that already verifies for
- * the address. No ochk.io record: plain Bitcoin. A record that could not be
- * read or checked: refused. While orangecheck holds the key every signature
+ * the address. No ochk.io record: plain Bitcoin. A read short of the floor,
+ * or one with no issuer terms to check it under: unread, which is never
+ * final and never plain Bitcoin. A record that could not be checked, or two
+ * that conflict: refused. A signature anchored below the binding's own anchor
+ * existed before any record: plain Bitcoin. While orangecheck holds the key every signature
  * is refused, since that key signs nothing. After a takeover, one anchored at
  * or below the takeover's since block existed before the takeover could be
  * made: refused. One made after the takeover was anchored, or a live answer
  * to the verifier's own challenge, is the user's. Anything between is the
  * ambiguous window and is accepted: a leaked custodial key could sign anew
- * after the takeover anyway, so refusing it would add nothing.
+ * after the takeover anyway, so refusing it would add nothing. From a partial
+ * read only an acceptance or impossible evidence stands; anything else is unread.
  */
 export function judgeSignature(state: KeyHolderState, evidence: SignatureEvidence = {}): SignatureVerdict {
-    if (state.status === 'refused') return { accept: false, reason: 'unresolved' };
+    if (state.status === 'refused') return { accept: false, reason: state.reason === 'unavailable' ? 'unread' : 'unresolved' };
     if (state.status === 'unbound') return { accept: true, reason: 'unbound' };
     const { anchoredAt, madeAfter, live } = evidence;
     for (const h of [anchoredAt, madeAfter]) {
@@ -829,6 +850,17 @@ export function judgeSignature(state: KeyHolderState, evidence: SignatureEvidenc
     // An artifact made after the block it was anchored in cannot be.
     if (anchoredAt !== undefined && madeAfter !== undefined && madeAfter >= anchoredAt) {
         return { accept: false, reason: 'bad_evidence' };
+    }
+    const v = judgeBound(state, anchoredAt, madeAfter, live);
+    if (state.read !== 'partial') return v;
+    return v.accept ? { ...v, read: 'partial' } : { accept: false, reason: 'unread' };
+}
+
+function judgeBound(state: BoundState, anchoredAt?: number, madeAfter?: number, live?: boolean): SignatureVerdict {
+    // ochk.io anchors a custodial binding before it shows the address, so no key it holds signed earlier.
+    const bound = state.binding.anchoredAt;
+    if (state.born === 'orangecheck' && anchoredAt !== undefined && bound !== undefined && anchoredAt < bound) {
+        return { accept: true, reason: 'before_binding' };
     }
     if (state.holder === 'retired') return { accept: false, reason: 'retired' };
     if (state.holder === 'orangecheck') return { accept: false, reason: 'orangecheck_held' };
@@ -1064,11 +1096,12 @@ export function resolveWalletLink(
 }
 
 export type WalletLinkVerdict =
-    | { accept: true; reason: 'linked' }
+    | { accept: true; reason: 'linked'; read?: 'partial' }
     | {
           accept: false;
           reason:
-              | 'unresolved' // a lookup that could not be read or checked
+              | 'unread' // a lookup short of the floor, or with no issuer terms: never final
+              | 'unresolved' // a lookup whose records could not be checked, or conflict
               | 'not_linked'
               | 'linked_elsewhere' // the wallet's coins count for another identity
               | 'link_mismatch' // the link names another did:oc or binding than the identity's records
@@ -1093,7 +1126,10 @@ export function judgeWalletLink(args: {
 }): WalletLinkVerdict {
     const { address, identity, link, wallet } = args;
     const no = (reason: Exclude<WalletLinkVerdict['reason'], 'linked'>): WalletLinkVerdict => ({ accept: false, reason });
-    if (link.status === 'refused' || identity.status === 'refused' || wallet.status === 'refused') return no('unresolved');
+    if (link.status === 'refused' || identity.status === 'refused' || wallet.status === 'refused') {
+        const reasons = [link, identity, wallet].flatMap((s) => (s.status === 'refused' ? [s.reason] : []));
+        return no(reasons.every((r) => r === 'unavailable') ? 'unread' : 'unresolved');
+    }
     if (link.status === 'none') return no('not_linked');
     if (link.address !== address) return no('linked_elsewhere');
     // The link names a binding for this address: a complete read that holds none is not plain Bitcoin.
@@ -1102,9 +1138,12 @@ export function judgeWalletLink(args: {
         return no('link_mismatch');
     }
     if (identity.takeover && link.link.since.height < identity.takeover.since.height) return no('before_takeover');
-    const evidence = { anchoredAt: link.link.anchoredAt, madeAfter: link.link.since.height };
+    // The link names the binding, so it was made after it: never from before any record (README §5).
+    const anchoredAt = Math.max(link.link.anchoredAt, identity.binding.anchoredAt ?? 0);
+    const evidence = { anchoredAt, madeAfter: link.link.since.height };
     const byIdentity = judgeSignature(identity, evidence);
-    if (!byIdentity.accept) return no(byIdentity.reason === 'unresolved' ? 'unresolved' : byIdentity.reason);
-    if (!judgeSignature(wallet, evidence).accept) return no('wallet_key_refused');
-    return { accept: true, reason: 'linked' };
+    if (!byIdentity.accept) return no(byIdentity.reason);
+    const byWallet = judgeSignature(wallet, evidence);
+    if (!byWallet.accept) return no(byWallet.reason === 'unread' ? 'unread' : 'wallet_key_refused');
+    return byIdentity.read || byWallet.read ? { accept: true, reason: 'linked', read: 'partial' } : { accept: true, reason: 'linked' };
 }

@@ -61,7 +61,7 @@ export function authorizeSign(a: AuthorizeFields, key: AddressKey): { text: stri
 
 export type AuthorizeRefusal =
     | 'malformed' // a field the text cannot carry, or a signature that is not a string
-    | 'holder_unresolved' // the address's records could not be read or checked (README §5 `refused`)
+    | 'holder_unresolved' // the address's records are refused, or unread short of the user's key (README §4)
     | 'not_user_held' // no binding of this did:oc, orangecheck holds the key, or it is retired
     | 'sig_invalid'; // no signature by the address over exactly the text rebuilt here
 

@@ -131,9 +131,10 @@ audience: ochk.io
 copy. ochk.io checks it with `checkAuthorize`, from its own values and the
 signature alone, in order, stopping at the first failure:
 1. every field as the text carries it, and a signature (`malformed`);
-2. the address's key holder: a read that resolves nothing
-   (`holder_unresolved`), or anything but `holder: user` under this did:oc
-   (`not_user_held`);
+2. the address's key holder: records that are refused, or a read short of
+   the floor that does not give the user's key (`holder_unresolved`), or
+   anything but `holder: user` under this did:oc (`not_user_held`). A partial
+   read that gives the user's key (§4) passes;
 3. a signature by the address over exactly that text (`sig_invalid`).
 
 It then accepts each nonce once and never removes the last passkey. The
@@ -245,11 +246,12 @@ below that block, refuse the whole set (`ki06`, `ki08`). The read of the issuer 
 must be complete, as an address read must (below), else `unavailable`: a
 hand-over it missed would leave every binding of the issuer handed to
 unknown, and those addresses would read as plain Bitcoin (`ki09`). Without
-issuer terms, from a short read or a refused set, an address whose read
-holds any record is refused, since that record could be a binding by an
-issuer the read missed; one whose complete read holds none is plain Bitcoin,
-since no issuer bound it (`kh20`). An issuer read cut short therefore refuses
-every bound address until a complete one. An issuer's term starts at its
+issuer terms, from a short read or a refused set, only a binding or takeover
+the address's own key signed could count, and that signature can be checked
+without terms. A read holding one, or an address whose account names a
+binding, is `unavailable`; a complete read without one is plain Bitcoin,
+since no binding could count there (`kh20`). An issuer read cut short
+therefore leaves every bound address unread until a complete one. An issuer's term starts at its
 record's since block; a term that ended counts only for records anchored at
 or below the anchor of the record that ended it (the since block where that
 record has no anchor). orangecheck hands over only once every record the old
@@ -277,9 +279,11 @@ from noise anyone can publish.
 
 **Who holds an address's key** (`resolveKeyHolder`) comes from every copy the
 verifier read for the address:
-- the read must be complete, whatever it found, else `unavailable`: a record
-  it missed, such as a second binding, could refuse what the rest allow
-  (`kh06`). A read is complete when at least the read floor of the
+- a read short of the floor gives only the user's key, from the records in
+  hand, marked `read: 'partial'` (`kh21`). A record it missed could only be
+  a conflict the issuer made, such as a second binding, and that would
+  refuse the person's own address. Anything else from it is `unavailable`,
+  a conflict among the records in hand included (`kh06`, `kh21`). A read is complete when at least the read floor of the
   relays asked answered in full, each paged to its end, and none was cut off.
   The floor is the number asked, less the write quorum of 2, plus one, and
   never fewer than one: four of five (OC Pledge SPEC §11 item 15). ochk.io
@@ -354,15 +358,41 @@ height already checked against its own header chain (`judgeSignature`):
 
 | key holder | evidence | verdict |
 |---|---|---|
-| refused | any | refuse `unresolved` |
+| `unavailable` | any | refuse `unread`: never final, never plain Bitcoin |
+| refused for any other reason | any | refuse `unresolved` |
 | no record | any | accept `unbound`: plain Bitcoin |
 | any bound | impossible evidence (not a height; `madeAfter ≥ anchoredAt`) | refuse `bad_evidence` |
+| held, retired or taken over | `anchoredAt <` the custodial binding's own anchor | accept `before_binding`: plain Bitcoin |
 | retired | any | refuse `retired` |
 | orangecheck | any, a live sign-in included | refuse `orangecheck_held` |
 | user from the start | any | accept `user_born` |
 | taken over | `anchoredAt ≤` the takeover's since height | refuse `before_takeover` |
 | taken over | `live`, or `madeAfter ≥` the takeover's anchor | accept `after_takeover` |
 | taken over | anything else | accept `ambiguous_window` |
+| any, from a partial read | a refusal above but `bad_evidence` | refuse `unread`; an acceptance carries `read: 'partial'` |
+
+`unread` says the records were not read in full; a verb treats it as not yet
+checked, and never as a refusal. A read is cut short by relays that are down
+or flooded under the address's tag, which anyone can cause, so a refusal on
+it would hand every address's refusal to anyone with a relay connection.
+`unresolved` comes only from records that conflict or that no copy of
+verifies, which need an issuer's signature (`ks07`, `ks08`). A partial read
+can accept the user's key and nothing else, and refuses impossible evidence
+as any read does (`ks09`).
+
+ochk.io publishes and anchors a custodial binding before it shows the
+address, so no signature by a key it holds exists before the binding's
+anchor. A signature anchored below it is judged as from before any record
+(`ks10`), whoever holds the key now. That narrows a late binding made inside
+an issuer's term (its since block in the term, and an anchor no later than
+the term's end), which needs that issuer's key and the address's own:
+signatures anchored below it stay plain Bitcoin. It does not narrow a leaked
+old issuer key. A late binding by one is out of its term, so the records hold
+it and refuse the address before this table is read, anchored or not (`kh14`,
+`kh18`). With the address's owner, that key voids every signature the address
+ever made, anchored ones included (KEY-HOLDER §10). The residual of the rule
+itself is a signature orangecheck made before its own binding was anchored,
+which is misconduct in the first hours of a key no one else yet knows.
 
 A signature anchored above the takeover's since block but at or below the
 takeover's own anchor is in an ambiguous window and is accepted, which adds
@@ -436,15 +466,17 @@ identity's and the wallet's key holders (§4) and the wallet's link:
 
 | case | verdict |
 |---|---|
-| any of the three refused | refuse `unresolved` |
+| any of the three `unavailable`, none refused otherwise | refuse `unread` |
+| any of the three refused for another reason | refuse `unresolved` |
 | the wallet backs no identity | refuse `not_linked` |
 | it backs another identity | refuse `linked_elsewhere` |
 | the identity's complete read holds no binding, though the link names one | refuse `unresolved` |
 | another did:oc or binding than the identity's | refuse `link_mismatch` |
 | a since block below the takeover's | refuse `before_takeover` |
-| the identity's signature fails §5 at the link's anchor, its since block as `madeAfter` | refuse with §5's reason |
-| the wallet's signature fails §5 (the wallet is itself a bound address) | refuse `wallet_key_refused` |
-| otherwise | accept `linked` |
+| the identity's signature fails §5 at the later of the link's anchor and the binding's (the link names the binding, so it is never from before it), its since block as `madeAfter` | refuse with §5's reason |
+| the wallet's signature is `unread` under §5 | refuse `unread` |
+| the wallet's signature fails §5 otherwise (the wallet is itself a bound address) | refuse `wallet_key_refused` |
+| otherwise | accept `linked`, with `read: 'partial'` where either signature's verdict carries it |
 
 So a custodial account never links: the key orangecheck holds signs nothing.
 A linked wallet's coins weigh for the identity as they weigh for the wallet
@@ -547,7 +579,7 @@ Each text ends with one final LF. `jobText` and `requestText` build them; the
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 104 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 108 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
 `kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
@@ -574,8 +606,9 @@ Two cross-checks outside the TypeScript:
   hash of the BIP's own list); both KEKs, every additional data, ciphertext
   and open; the record texts and ids, and which signatures each carries; the
   issuer terms, and that a refused set has a record on the walk that refuses
-  it; the publication tags; that a read short of the floor, or with no issuer
-  terms, resolves nothing;
+  it; the publication tags; that a read short of the floor resolves only the
+  user's key, and that with no issuer terms only a binding or takeover
+  carrying the address's signature blocks;
   the key-holder and signature rules over the records the vectors call good,
   and over each `unbound` case whose records are noise by their shape alone;
   the wallet-link rule over every
