@@ -2634,7 +2634,7 @@
     {
       "id": "kh14",
       "category": "key_holder",
-      "description": "the old issuer's binding: counted when anchored before the hand-over; refused when not, never plain Bitcoin, since its own key signed it",
+      "description": "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, and noise like any other record there, its own key's signature or not",
       "cases": [
         {
           "name": "anchored before",
@@ -2651,6 +2651,32 @@
                     "nostr_sig": "4015a69f3f8b9618d65ecfccc97bca579895806da81b02e80f7c3ddcd076fac382d83e13502663fd3cf6ab0f5f9bc35d66346d3837d08f99f99e16e348448e34"
                   },
                   "anchoredAt": 977001
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "orangecheck",
+            "holder": "orangecheck",
+            "binding": "6076ff63dfd32c5c0bfbddaeac1a74dcdb2c808b661c099f0d5f88bb12af0823"
+          }
+        },
+        {
+          "name": "anchored at the hand-over's own anchor",
+          "input": {
+            "address": "bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0f1e2d3c4b5a69788796a5b4c3d2e1f0\naddress: bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87\nnostr: 2cc290cfa749e242a5a333c3ee3a8cb9245ba682f8f6c5ba9362cf1ee3463bd5\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAO+EyrqsCUNvLUCS6uPFBg5SQBMfoV8WHGv6ejSzVCEQAiADAxPWuKALPK/N5aNAnV6cbCBezRxW3GuZcqdCfo+hTAEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkgwRQIhAIXMhoasMqxY1vdittr9E4m1HAmry9a7JzC2r/+4ZKCJAiAQYBN6yaIR8dxeM6CpUGY9291u2tIzIFz7w/YFwyHWeAEhA0Ebic/S0Xfg439/RSQTKS8y9yOJMMN2zB86vPCDGFdV",
+                    "nostr_sig": "4015a69f3f8b9618d65ecfccc97bca579895806da81b02e80f7c3ddcd076fac382d83e13502663fd3cf6ab0f5f9bc35d66346d3837d08f99f99e16e348448e34"
+                  },
+                  "anchoredAt": 977002
                 }
               ]
             }
@@ -2682,12 +2708,11 @@
             }
           },
           "expected": {
-            "status": "refused",
-            "reason": "record_unverified"
+            "status": "unbound"
           }
         },
         {
-          "name": "no anchor: a verifier without OpenTimestamps",
+          "name": "no anchor: why a verifier MUST check anchors",
           "input": {
             "address": "bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87",
             "lookup": {
@@ -2705,8 +2730,7 @@
             }
           },
           "expected": {
-            "status": "refused",
-            "reason": "record_unverified"
+            "status": "unbound"
           }
         }
       ]
@@ -3190,10 +3214,10 @@
     {
       "id": "kh18",
       "category": "key_holder",
-      "description": "a custodial binding the address's own key signed: held where a trusted issuer signed it and only the term check fails, so the address is refused; noise where no trusted issuer did, since the owner of any plain address can make one",
+      "description": "a custodial binding the address's own key signed counts only where a trusted issuer signed it inside that issuer's term; anything else is noise, since the owner of any plain address can make one",
       "cases": [
         {
-          "name": "naming a block before its issuer's term: refused",
+          "name": "naming a block before its issuer's term: noise",
           "input": {
             "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
             "lookup": {
@@ -3211,8 +3235,7 @@
             }
           },
           "expected": {
-            "status": "refused",
-            "reason": "record_unverified"
+            "status": "unbound"
           }
         },
         {
@@ -3911,6 +3934,107 @@
           "expected": {
             "status": "refused",
             "reason": "unavailable"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kh22",
+      "category": "key_holder",
+      "description": "a late custodial binding of a plain address, its owner holding an issuer key: noise outside that issuer's term, so it refuses nothing; held inside it, where the signature rule narrows it",
+      "cases": [
+        {
+          "name": "the current issuer's key, its since block below the current term: noise",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 976900\nsince_block: 00000000000000000000c00783f0f06030c8d46616a43715335b7b30e5b7d8b1\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgaPUqkLyix7Vd1s7dfRrfI950i2sugjwtnLRLGE7MvJoCIFhut6xFC3eTXvS0HtqamBv2HI+jjvEVelYUrAR5UQ/rASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgZ93tLxCadrGcV3YkVPTw3pYiViLBcYb3OJYD8d4J5vcCIE/+nZosFn3AxbSnvkxLISoNmxR3Ce4WiWbRJXeXrWknASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
+                    "nostr_sig": "9d1e42cccc6520a79a6db8f7ad006916730683c5c3dd4aae6f169ae03057bbcdebc132bf6781ce93f8fc5d52a47ca19eda921000a643941f7d07cc01276670c8"
+                  },
+                  "anchoredAt": 977050
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "the same, unanchored: noise",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 976900\nsince_block: 00000000000000000000c00783f0f06030c8d46616a43715335b7b30e5b7d8b1\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgaPUqkLyix7Vd1s7dfRrfI950i2sugjwtnLRLGE7MvJoCIFhut6xFC3eTXvS0HtqamBv2HI+jjvEVelYUrAR5UQ/rASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgZ93tLxCadrGcV3YkVPTw3pYiViLBcYb3OJYD8d4J5vcCIE/+nZosFn3AxbSnvkxLISoNmxR3Ce4WiWbRJXeXrWknASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
+                    "nostr_sig": "9d1e42cccc6520a79a6db8f7ad006916730683c5c3dd4aae6f169ae03057bbcdebc132bf6781ce93f8fc5d52a47ca19eda921000a643941f7d07cc01276670c8"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "the old issuer's key, anchored after the hand-over: noise",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhALxYt9eMJ+ega9nMR9TT93cO67v3RiiopopV4gv3BINBAiA/erzs3PwK4xUKBG3dK+Ba0SaFl9d/Tqzl2QYCMGBJRwEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkcwRAIgLwGi9e3JALFhHwyuvRDQwKD/BQ+j2HiZnIbf5Ux6+NECIGkn6bBytKKu8gdqInNuLv7+KoQQg2Y84AP6b6UmB1+FASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
+                    "nostr_sig": "cf792d2d8c222499271a231adcb2c764ea2c6ec465f737171e20fec969c0670a7962c569b2d9f4a93798847210bf4c381620bfbce826acf63022fcfaf9b3f401"
+                  },
+                  "anchoredAt": 977050
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "the current issuer's key, its since block in the term: held",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkYwQwIfXZo9DAGRNu1v1sch3Yvcfffajj9kIrA2Cc+McmywhwIgQ14kLLsTdo4AsfQKVl0RpnNSYeaJfe+lkfGYrYmrb/UBIQIUC2dHpZm+vEzEr/+gHgTunaQnkzgS64eB1mvjOkmVpA==",
+                    "address_sig": "AkgwRQIhALHzVB/xvRF3fIsg2EeI5tVa+BqJ8K+p0cyg2uJLwFdlAiBj/mP0nljbpjQR2LyVlmd+eouck6GMWkqpWkcad1k7swEhA8pXRUNOtNJvUv/VzlFl4DsNpzLxpVqt24j4THT3MYZD",
+                    "nostr_sig": "697093e9dfdff68fc0e29384485b64b475bd019fb6cd802650f0925b00a62ffb947852d6559a8b4e191a9464ed9ced166760b5e56ee596092345b7eef37af8a5"
+                  },
+                  "anchoredAt": 977050
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "orangecheck",
+            "holder": "orangecheck",
+            "binding": "9b714b17567ab4925833054dccbda4ae954b892371482d427d1243e9e515c8ea"
           }
         }
       ]
