@@ -428,8 +428,18 @@ one.
 
 ## §7 The handover
 
-At takeover, orangecheck's sealed copy of I goes to the key frame without any
-party in between being able to read it, ochk.io included.
+At takeover, orangecheck's sealed copy of I goes to the key frame. ochk.io
+passes the handover on and cannot open it.
+
+What ochk.io can still do is ask for one. The opener seals I to the frame key
+a signed job names, so an attacker who controls ochk.io's code and environment
+can sign a job for a custodial account with a frame key of their own, and get
+that account's I. That is no more than such an attacker can already do: they
+hold the issuer and session keys and can sign in as any custodial account, and
+a custodial key signs nothing a verifier accepts before its takeover (§5). The
+opener's budget, its alert and its relay check limit this and make it visible;
+they do not stop it. Once an account has taken over, its row holds no seal, and
+getting I needs the opener's private key and a backup still inside its window.
 
 - **The custody seal.** ochk.io seals each custodial I with HPKE base mode
   (RFC 9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, `info`
@@ -460,8 +470,9 @@ party in between being able to read it, ochk.io included.
 `openCustodySeal` and `openHandover` answer `{ ok: true, identitySecret }` or
 `{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
 ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
-key that does not derive the fields' address. Both ends need WebCrypto's
-X25519.
+key that does not derive the fields' address. The X25519 is
+`@hpke/dhkem-x25519`'s, on noble's curve code, so neither end needs WebCrypto's
+X25519; HKDF and AES-GCM use WebCrypto, which every browser with WebAuthn has.
 
 ## §8 Vectors
 

@@ -1,10 +1,12 @@
 // The handover (README §7). The opener opens orangecheck's sealed copy of I and at once seals I
-// again to a key the key frame made for one takeover attempt, so nothing between them, ochk.io
-// included, ever holds I. HPKE base mode (RFC 9180), the suite of ochk.io's custody seal.
-import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core';
+// again to a key the key frame made for one takeover attempt; ochk.io passes it on and cannot
+// open it. README §7 names what ochk.io can still do. HPKE base mode (RFC 9180), the suite of
+// ochk.io's custody seal, with an X25519 that does not need WebCrypto's.
+import { Aes256Gcm, CipherSuite, HkdfSha256 } from '@hpke/core';
+import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
 
 import { fromB64url, toB64url, utf8 } from './bytes';
-import { deriveIdentity } from './derive';
+import { identityKeys } from './derive';
 import { isDidOc, isMainnetP2wpkh } from './records';
 
 /** DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. */
@@ -108,6 +110,14 @@ async function privateKey(k: Uint8Array | CryptoKey): Promise<CryptoKey | null> 
     }
 }
 
+/** The address I derives; the private keys found on the way are zeroed. */
+function addressOf(identitySecret: Uint8Array): string {
+    const keys = identityKeys(identitySecret);
+    keys.addressKey.fill(0);
+    keys.nostrKey.fill(0);
+    return keys.address;
+}
+
 async function open(
     key: Uint8Array | CryptoKey,
     info: string,
@@ -126,8 +136,14 @@ async function open(
     } catch {
         return { ok: false, reason: 'open_failed' };
     }
-    if (plain.length !== 32) return { ok: false, reason: 'malformed' };
-    if (deriveIdentity(plain).address !== address) return { ok: false, reason: 'bundle_address_mismatch' };
+    if (plain.length !== 32) {
+        plain.fill(0);
+        return { ok: false, reason: 'malformed' };
+    }
+    if (addressOf(plain) !== address) {
+        plain.fill(0);
+        return { ok: false, reason: 'bundle_address_mismatch' };
+    }
     return { ok: true, identitySecret: plain };
 }
 
@@ -155,7 +171,7 @@ export async function sealHandover(
     if (!(identitySecret instanceof Uint8Array) || identitySecret.length !== 32) {
         throw new TypeError('identity secret must be 32 bytes');
     }
-    if (deriveIdentity(identitySecret).address !== fields.address) {
+    if (addressOf(identitySecret) !== fields.address) {
         throw new Error('the identity secret does not derive this address');
     }
     const recipientPublicKey = await SUITE.kem.deserializePublicKey(fromB64url(fields.frameKey)!);

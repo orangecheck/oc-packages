@@ -1,10 +1,13 @@
-import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core';
-import { describe, expect, it } from 'vitest';
+import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256 as NativeDhkem, HkdfSha256 } from '@hpke/core';
+import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fromB64url, fromHex, toB64url, toHex, utf8 } from '../src/bytes';
 import { deriveIdentity } from '../src/derive';
 import {
+    CUSTODY_SEAL_INFO,
     custodySealAad,
+    HANDOVER_INFO,
     handoverAad,
     newFrameKey,
     openCustodySeal,
@@ -16,6 +19,8 @@ import {
 import CFRG from './hpke-cfrg-vector.json';
 
 const SUITE = new CipherSuite({ kem: new DhkemX25519HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
+/** WebCrypto's X25519, as ochk.io's custody seal uses it. */
+const NATIVE = new CipherSuite({ kem: new NativeDhkem(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
 const hex = (s: string) => fromHex(s)!;
 const bytes = (b: ArrayBuffer) => new Uint8Array(b);
 
@@ -33,7 +38,7 @@ async function keyPair(seed: number) {
     };
 }
 
-describe('the HPKE library, at its pinned version', () => {
+describe('the HPKE library, at its pinned versions', () => {
     it('is RFC 9180 for this suite: the CFRG base-mode vector for X25519, HKDF-SHA256, AES-256-GCM', async () => {
         const e = CFRG.entry;
         expect([e.mode, e.kem_id, e.kdf_id, e.aead_id]).toEqual([0, 0x20, 0x01, 0x02]);
@@ -108,6 +113,7 @@ describe('the custody seal the opener opens', () => {
             { v: 1, kid: KID, enc: seal.enc },
             { ...seal, kid: 'Bad Kid' },
             { ...seal, enc: seal.enc + '=' },
+            { ...seal, enc: toB64url(fromB64url(seal.enc)!.slice(0, 31)) },
             null,
         ];
         const malformed = { ok: false, reason: 'malformed' };
@@ -191,7 +197,8 @@ describe('the handover', () => {
         const f = await fields();
         const h = await sealHandover(I, f);
         const key = (await frame).privateKey;
-        for (const c of [{ ...h, extra: 1 }, { enc: h.enc }, { ...h, enc: 7 }, null] as unknown[]) {
+        const shortEnc = { ...h, enc: toB64url(fromB64url(h.enc)!.slice(0, 31)) };
+        for (const c of [{ ...h, extra: 1 }, { enc: h.enc }, { ...h, enc: 7 }, shortEnc, null] as unknown[]) {
             expect(await openHandover(c as never, key, f)).toEqual({ ok: false, reason: 'malformed' });
         }
         const bad: Partial<HandoverFields>[] = [
@@ -230,3 +237,81 @@ describe('the handover', () => {
         expect((await newFrameKey()).publicKey).not.toBe(k.publicKey);
     });
 });
+
+describe('the X25519 the handover runs on', () => {
+    const named = (a: unknown) => (typeof a === 'string' ? a : (a as { name?: string } | null)?.name);
+    const refused = () => Promise.reject(new DOMException('X25519 is not supported', 'NotSupportedError'));
+
+    /** Runs `body` with WebCrypto refusing X25519, as a browser without it does. */
+    async function withoutWebCryptoX25519(body: () => Promise<void>) {
+        const subtle = globalThis.crypto.subtle;
+        type Call = (...args: unknown[]) => Promise<unknown>;
+        /** `method` refuses X25519 when its algorithm is argument `at`, and otherwise does what it did. */
+        const refuse = (method: 'generateKey' | 'importKey' | 'deriveBits', at: number) => {
+            const real = (subtle[method] as unknown as Call).bind(subtle);
+            return vi
+                .spyOn(subtle, method)
+                .mockImplementation(((...args: unknown[]) => (named(args[at]) === 'X25519' ? refused() : real(...args))) as never);
+        };
+        const spies = [refuse('generateKey', 0), refuse('importKey', 2), refuse('deriveBits', 0)];
+        try {
+            await body();
+        } finally {
+            for (const s of spies) s.mockRestore();
+        }
+    }
+
+    it('needs no WebCrypto X25519: the frame makes its key and opens, and the opener opens and seals', async () => {
+        const sealKey = await keyPair(7);
+        const aad = custodySealAad({ didOc: DID, address: ADDRESS, kid: 'test-1' });
+        const made = await NATIVE.seal(
+            {
+                recipientPublicKey: await NATIVE.kem.deserializePublicKey(fromB64url(sealKey.publicKey)!),
+                info: utf8(CUSTODY_SEAL_INFO),
+            },
+            I,
+            aad
+        );
+        const seal: CustodySeal = { v: 1, kid: 'test-1', enc: toB64url(bytes(made.enc)), ct: toB64url(bytes(made.ct)) };
+        await withoutWebCryptoX25519(async () => {
+            // The control: WebCrypto's own X25519 is refused here.
+            await expect(NATIVE.kem.generateKeyPair()).rejects.toThrow();
+            const frame = await newFrameKey();
+            const opened = await openCustodySeal(seal, sealKey.privateKey, { didOc: DID, address: ADDRESS });
+            expect(opened.ok && toHex(opened.identitySecret)).toBe(toHex(I));
+            const f: HandoverFields = {
+                didOc: DID,
+                address: ADDRESS,
+                binding: 'ab'.repeat(32),
+                takeoverId: '6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0',
+                frameKey: frame.publicKey,
+            };
+            const r = await openHandover(await sealHandover(I, f), frame.privateKey, f);
+            expect(r.ok && toHex(r.identitySecret)).toBe(toHex(I));
+        });
+    });
+
+    it("is the same HPKE as WebCrypto's on the wire, so ochk.io's seal and the frame interoperate", async () => {
+        const k = await keyPair(5);
+        const ikm = new Uint8Array(32).fill(3);
+        const info = utf8(HANDOVER_INFO);
+        const ours = await SUITE.seal(
+            { recipientPublicKey: await SUITE.kem.deserializePublicKey(fromB64url(k.publicKey)!), info, ekm: ikm },
+            I,
+            utf8('aad')
+        );
+        const theirs = await NATIVE.seal(
+            { recipientPublicKey: await NATIVE.kem.deserializePublicKey(fromB64url(k.publicKey)!), info, ekm: ikm },
+            I,
+            utf8('aad')
+        );
+        expect([toHex(bytes(ours.enc)), toHex(bytes(ours.ct))]).toEqual([toHex(bytes(theirs.enc)), toHex(bytes(theirs.ct))]);
+        const opened = await NATIVE.open(
+            { recipientKey: await NATIVE.kem.deserializePrivateKey(k.privateKey), enc: ours.enc, info },
+            ours.ct,
+            utf8('aad')
+        );
+        expect(toHex(bytes(opened))).toBe(toHex(I));
+    });
+});
+

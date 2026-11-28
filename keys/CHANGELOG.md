@@ -15,6 +15,7 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   key-holder rule (README §1-§6), with one call per step of a key's life.
 - The handover (README §7): `openCustodySeal` for the opener, `sealHandover`,
   and `newFrameKey` and `openHandover` for the key frame, on HPKE base mode
-  with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM.
+  with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. Its X25519
+  does not need WebCrypto's.
 - `test-vectors/keys-v1.json`: 97 vectors, the `kx` handover vectors
   among them.

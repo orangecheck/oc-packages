@@ -31,3 +31,7 @@ regexes = ['''^\s*'credential_key: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b9
 [[allowlists]]
 description = "keys' vectors: identity, wallet and issuer secrets derived from published labels, burn keys that open only the test copies beside them"
 paths = ['''^keys/test-vectors/keys-v1\.json$''']
+
+[[allowlists]]
+description = "keys' copy of the CFRG HPKE test vector (RFC 9180 test-vectors.json, X25519 / HKDF-SHA256 / AES-256-GCM): published values that open only the vector's own ciphertexts"
+paths = ['''^keys/test/hpke-cfrg-vector\.json$''']
