@@ -28,18 +28,20 @@ export {
     newFrameKey,
     openCustodySeal,
     openHandover,
+    sealCustody,
     sealHandover,
 } from './handover';
 export type {
     CustodySeal,
+    CustodySealKey,
     FramePrivateKey,
     Handover,
     HandoverFailure,
     HandoverFields,
     HandoverOpened,
 } from './handover';
-export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, requestText } from './opener';
-export type { OpenerJobFields } from './opener';
+export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, RESEAL_TEXT_V1, requestText, resealJobText } from './opener';
+export type { OpenerJobFields, ResealJobFields } from './opener';
 export { countersignTakeover, issueCustodialBinding, issueRetire, readBack, signTakeover } from './issue';
 export type { Issued, NostrTemplate, ReadBackFailure, TakeoverRefusal, TakeoverRequest } from './issue';
 export {

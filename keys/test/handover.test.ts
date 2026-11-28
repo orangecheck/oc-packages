@@ -13,6 +13,7 @@ import {
     newFrameKey,
     openCustodySeal,
     openHandover,
+    sealCustody,
     sealHandover,
     type CustodySeal,
     type HandoverFields,
@@ -121,6 +122,68 @@ describe('the custody seal the opener opens', () => {
         for (const c of cases) expect(await openCustodySeal(c as CustodySeal, key, bound)).toEqual(malformed);
         expect(await openCustodySeal(seal, key.slice(0, 31), bound)).toEqual(malformed);
         expect(await openCustodySeal(seal, key, { didOc: 'did:oc:x', address: ADDRESS })).toEqual(malformed);
+    });
+});
+
+describe('sealing to a custody seal key: ochk.io, and the re-seal to a new kid', () => {
+    const bound = { didOc: DID, address: ADDRESS };
+    const sealKey = async (seed: number, kid: string) => {
+        const k = await keyPair(seed);
+        return { kid, publicKey: fromB64url(k.publicKey)!, privateKey: k.privateKey };
+    };
+
+    it("seals I so that the new kid's key opens it, and the old key or another kid nothing", async () => {
+        const [oldKey, newKey] = [await sealKey(7, 'kx-1'), await sealKey(8, 'kx-2')];
+        const seal = await sealCustody(I, newKey, bound);
+        expect(Object.keys(seal)).toEqual(['v', 'kid', 'enc', 'ct']);
+        expect([seal.v, seal.kid]).toEqual([1, 'kx-2']);
+        const r = await openCustodySeal(seal, newKey.privateKey, bound);
+        expect(r.ok && toHex(r.identitySecret)).toBe(toHex(I));
+        const refused = { ok: false, reason: 'open_failed' };
+        expect(await openCustodySeal(seal, oldKey.privateKey, bound)).toEqual(refused);
+        expect(await openCustodySeal({ ...seal, kid: 'kx-1' }, newKey.privateKey, bound)).toEqual(refused);
+    });
+
+    it("is what WebCrypto's X25519 opens, the suite ochk.io seals with", async () => {
+        const k = await sealKey(9, 'test-1');
+        const seal = await sealCustody(I, k, bound);
+        const opened = await NATIVE.open(
+            {
+                recipientKey: await NATIVE.kem.deserializePrivateKey(k.privateKey),
+                enc: fromB64url(seal.enc)!,
+                info: utf8(CUSTODY_SEAL_INFO),
+            },
+            fromB64url(seal.ct)!,
+            custodySealAad({ ...bound, kid: 'test-1' })
+        );
+        expect(toHex(bytes(opened))).toBe(toHex(I));
+    });
+
+    it('never seals a key that is not the address it is bound to, nor to a bad kid, key or binding', async () => {
+        const k = await sealKey(7, 'kx-1');
+        await expect(sealCustody(I_OTHER, k, bound)).rejects.toThrow('does not derive this address');
+        for (const secret of [I.slice(0, 31), new Uint8Array([...I, ...I_OTHER])]) {
+            await expect(sealCustody(secret, k, bound)).rejects.toThrow('identity secret must be 32 bytes');
+        }
+        for (const key of [
+            { ...k, kid: 'Bad Kid' },
+            { ...k, kid: '' },
+            { ...k, publicKey: k.publicKey.slice(0, 31) },
+            { kid: 'kx-1', publicKey: toB64url(k.publicKey) },
+        ]) {
+            await expect(sealCustody(I, key as never, bound)).rejects.toThrow(TypeError);
+        }
+        for (const b of [{ ...bound, didOc: 'did:oc:x' }, { ...bound, address: 'tb1qnotmainnet' }]) {
+            await expect(sealCustody(I, k, b)).rejects.toThrow(TypeError);
+        }
+    });
+
+    it('draws a fresh encapsulation every time unless a vector fixes it', async () => {
+        const k = await sealKey(7, 'kx-1');
+        const [a, b] = [await sealCustody(I, k, bound), await sealCustody(I, k, bound)];
+        expect(a.enc).not.toBe(b.enc);
+        const ikm = new Uint8Array(32).fill(4);
+        expect(await sealCustody(I, k, bound, ikm)).toEqual(await sealCustody(I, k, bound, ikm));
     });
 });
 

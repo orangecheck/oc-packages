@@ -71,6 +71,12 @@
       "private_key": "85fe662de6890e5de99b61b00469e63e8cbb326a0a7bac7bcbbef373e1a4840e",
       "public_key": "4VhUrMXZeapUr4vxQOnIHA11-tjF6qz-x0lcDjKYaDE"
     },
+    "next_custody_seal": {
+      "kid": "kx-2",
+      "ikm": "20cdd84cd0d0e1524d798b0d99ea956e1a063fc2389f30fa3349a52d6084ce3f",
+      "private_key": "82d8225f6fb8afaa6a8cbf45887e1509532f3f62cf02fd6a45fa72d30e100998",
+      "public_key": "nTXPXdMlOOnZ8qwDFZwqptwVg9Qi92goFF4JMpvgXSY"
+    },
     "handover_signer": {
       "kid": "ko-handover-1",
       "seed": "6a9e6d451f8ed51a08cfa198ca0d0575e7f24bce90b896062695c3400cc8ad57",
@@ -8971,6 +8977,41 @@
       }
     },
     {
+      "id": "kx06",
+      "category": "custody_reseal",
+      "description": "the opener re-seals A's identity secret from kx01's seal to the next seal key: bound to the new kid, it opens only with that key",
+      "input": {
+        "sealed": {
+          "v": 1,
+          "kid": "kx-1",
+          "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+          "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+        },
+        "bound": {
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+        },
+        "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8",
+        "to": {
+          "kid": "kx-2",
+          "public_key": "nTXPXdMlOOnZ8qwDFZwqptwVg9Qi92goFF4JMpvgXSY"
+        },
+        "ephemeral_ikm": "cead6411b5b19c718539c202ac3bf40666f810855ea4116134a97fe52df08c52"
+      },
+      "expected": {
+        "aad": "000000126f632d637573746f64792d7365616c3a7631000000276469643a6f633a30313233343536373839616263646566303132333435363738396162636465660000002a62633171327437686877727177763873327971716c667374726c6a79336567376a397379366c6b776478000000046b782d32",
+        "resealed": {
+          "v": 1,
+          "kid": "kx-2",
+          "enc": "NDZwlt-A86AA_MUn3ip3mHtfPrXiZq6fqllemMIpd1E",
+          "ct": "dIPxpE-XAg7AaD0Tx0MKm_wHmphJNMO9iAXlB7E_pmnPCrJafLnrWE40VMQUa1oU"
+        },
+        "opens_with": "82d8225f6fb8afaa6a8cbf45887e1509532f3f62cf02fd6a45fa72d30e100998",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "old_key_opens": false
+      }
+    },
+    {
       "id": "ko01",
       "category": "opener_job",
       "description": "the job ochk.io signs with its handover key for kx03's handover: its text, the stored binding by its SHA-256, and the Ed25519 signature the opener checks against its pin",
@@ -9480,6 +9521,366 @@
             "ts": "1795867203",
             "body": "{\"takeover_id\":\"6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0\",\"handover\":{\"enc\":\"rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4\",\"ciphertext\":\"mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn\"}}",
             "sig": "pIOECxWsMoN_U8Rc0D5rxc3hO78CqnLdxDZPTZEdPGkqaJsc_auGzgmk_SrKbbr__a5JCbtieB6K6_CwJABiAg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ko05",
+      "category": "opener_reseal_job",
+      "description": "the re-seal job ochk.io signs with its handover key for kx06: its text, the stored binding by its SHA-256, and the signature the opener checks against its pin",
+      "input": {
+        "kid": "ko-handover-1",
+        "job": {
+          "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+          "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+          "sealed": {
+            "v": 1,
+            "kid": "kx-1",
+            "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+            "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+          },
+          "to_kid": "kx-2",
+          "not_after": "2026-11-28T13:00:00.000Z"
+        }
+      },
+      "expected": {
+        "binding_sha256": "72aecccf0c23346cc777e4c9b25fd93406cc80d53220c3fd62810c2dc13b0f2f",
+        "text": "oc-keys:reseal:v1\nkid: ko-handover-1\nreseal_id: 7c6b5a49-3827-4165-9483-a2b1c0d9e8f7\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding_id: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nbinding_sha256: 72aecccf0c23346cc777e4c9b25fd93406cc80d53220c3fd62810c2dc13b0f2f\nseal_kid: kx-1\nenc: f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk\nct: f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU\nto_kid: kx-2\nnot_after: 2026-11-28T13:00:00.000Z\n",
+        "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+      }
+    },
+    {
+      "id": "ko06",
+      "category": "opener_reseal_job_refused",
+      "description": "ko05's signature verifies over no other re-seal job, and a handover job's over none: every line is bound, and only the handover key signs one",
+      "cases": [
+        {
+          "name": "another kid",
+          "input": {
+            "kid": "ko-handover-2",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another reseal_id",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f8",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another did_oc",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:fedcba9876543210fedcba9876543210",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another address",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "the binding with one more space",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"} ",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another binding_id",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another seal kid",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-2",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another enc",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "4rEFeXCLaYpHPKZnKF9dBfMk1WzRuRvdoQCSAf05my4",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another ct",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "fonYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "another to_kid",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-3",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "a later not_after",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:01.000Z"
+            },
+            "sig": "w3nrLNEb5MmofEfgEBS3S-SLWPZC7-YwQXd5Ek9MIm21qBARTFO_TvFv2SlqbRsHWpdVkWLyxa4KXmtXBMDDCg"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "signed by the opener's key",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "QAlO6t-4keMiG1KINh0lQT8rP5KqeBACGM-hcuGByyH0BGrAAB3ayvDABoqMwmd5QhuG_qt0MIjQm7-D5rB-Cw"
+          },
+          "expected": {
+            "verifies": false
+          }
+        },
+        {
+          "name": "ko01's handover job signature",
+          "input": {
+            "kid": "ko-handover-1",
+            "job": {
+              "reseal_id": "7c6b5a49-3827-4165-9483-a2b1c0d9e8f7",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "{\"record\":\"oc-attest-key:binding:v1\\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\\nkey_holder: orangecheck\\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\\nsince_height: 977000\\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\\n\",\"issuer_sig\":\"AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk\",\"address_sig\":\"AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=\",\"nostr_sig\":\"5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26\"}",
+              "binding_id": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "sealed": {
+                "v": 1,
+                "kid": "kx-1",
+                "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+                "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+              },
+              "to_kid": "kx-2",
+              "not_after": "2026-11-28T13:00:00.000Z"
+            },
+            "sig": "2qsnMFCyi_jQuWPwjOYIOiRho4K8dyid8dTB0CnRL_9HSiFkfH_91DaLxy_dG-Ku6ryM6zs8t508cwCSh8DeAg"
           },
           "expected": {
             "verifies": false

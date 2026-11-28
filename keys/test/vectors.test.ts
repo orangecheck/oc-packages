@@ -14,9 +14,17 @@ import { verifySignature } from '@orangecheck/bip322';
 import { authorizeText, checkAuthorize, type AuthorizeFields } from '../src/authorize';
 import { fromB64url, fromHex, toHex, utf8 } from '../src/bytes';
 import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, identityKeys, secretToMnemonic } from '../src/derive';
-import { custodySealAad, handoverAad, openCustodySeal, openHandover, sealHandover, type HandoverFields } from '../src/handover';
+import {
+    custodySealAad,
+    handoverAad,
+    openCustodySeal,
+    openHandover,
+    sealCustody,
+    sealHandover,
+    type HandoverFields,
+} from '../src/handover';
 import { signTakeover } from '../src/issue';
-import { jobText, requestText } from '../src/opener';
+import { jobText, requestText, resealJobText } from '../src/opener';
 import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
 import {
     judgeSignature,
@@ -287,6 +295,28 @@ describe('handover vectors', () => {
         expect(toHex(custodySealAad({ ...boundOf(bound), kid: sealed.kid }))).toBe(c.expected.aad);
         const r = await openCustodySeal(sealed, hex(c.input.seal_private_key), boundOf(bound));
         expect(r.ok && toHex(r.identitySecret)).toBe(c.expected.identity_secret);
+        // ochk.io's seal, rebuilt with the vector's fixed ephemeral key, is the committed one.
+        const key = { kid: sealed.kid, publicKey: fromB64url(file.burn_keys.custody_seal.public_key)! };
+        expect(await sealCustody(hex(c.expected.identity_secret), key, boundOf(bound), hex(c.input.ephemeral_ikm))).toEqual(sealed);
+    });
+
+    it.each<Case>(flat('custody_reseal'))('$label', async (c: Any) => {
+        const { sealed, bound, to } = c.input;
+        const opened = await openCustodySeal(sealed, hex(c.input.seal_private_key), boundOf(bound));
+        if (!opened.ok) throw new Error(opened.reason);
+        expect(to).toEqual({ kid: file.burn_keys.next_custody_seal.kid, public_key: file.burn_keys.next_custody_seal.public_key });
+        const resealed = await sealCustody(
+            opened.identitySecret,
+            { kid: to.kid, publicKey: fromB64url(to.public_key)! },
+            boundOf(bound),
+            hex(c.input.ephemeral_ikm)
+        );
+        expect(resealed).toEqual(c.expected.resealed);
+        expect(toHex(custodySealAad({ ...boundOf(bound), kid: to.kid }))).toBe(c.expected.aad);
+        const again = await openCustodySeal(resealed, hex(c.expected.opens_with), boundOf(bound));
+        expect(again.ok && toHex(again.identitySecret)).toBe(c.expected.identity_secret);
+        const old = await openCustodySeal(resealed, hex(c.input.seal_private_key), boundOf(bound));
+        expect(old.ok).toBe(c.expected.old_key_opens);
     });
 
     it.each<Case>(flat('custody_seal_refused'))('$label', async (c: Any) => {
@@ -329,8 +359,10 @@ describe('handover vectors', () => {
     it('holds every handover category, so none silently stops being read', () => {
         const count = (cat: string) => flat(cat).length;
         expect(
-            ['custody_seal', 'custody_seal_refused', 'handover', 'handover_refused', 'takeover_request'].map(count)
-        ).toEqual([1, 6, 1, 9, 1]);
+            ['custody_seal', 'custody_seal_refused', 'custody_reseal', 'handover', 'handover_refused', 'takeover_request'].map(
+                count
+            )
+        ).toEqual([1, 6, 1, 1, 9, 1]);
     });
 });
 
@@ -360,6 +392,21 @@ describe('opener text vectors', () => {
         expect({ verifies: verifies(c.input.sig, text, 'handover_signer') }).toEqual(c.expected);
     });
 
+    it.each<Case>(flat('opener_reseal_job'))('$label', (c: Any) => {
+        const text = resealJobText(c.input.kid, c.input.job);
+        expect(text).toBe(c.expected.text);
+        expect(text).toContain(`binding_sha256: ${c.expected.binding_sha256}\n`);
+        expect(toHex(sha256(utf8(c.input.job.binding)))).toBe(c.expected.binding_sha256);
+        expect(c.input.kid).toBe(file.burn_keys.handover_signer.kid);
+        expect(verifies(c.expected.sig, text, 'handover_signer')).toBe(true);
+        expect(verifies(c.expected.sig, text, 'opener')).toBe(false);
+    });
+
+    it.each<Case>(flat('opener_reseal_job_refused'))('$label', (c: Any) => {
+        const text = resealJobText(c.input.kid, c.input.job);
+        expect({ verifies: verifies(c.input.sig, text, 'handover_signer') }).toEqual(c.expected);
+    });
+
     it.each<Case>(flat('opener_request'))('$label', (c: Any) => {
         const i = c.input;
         const text = requestText(i.kid, i.method, i.path, i.ts, utf8(i.body));
@@ -378,8 +425,15 @@ describe('opener text vectors', () => {
 
     it('holds every opener category, so none silently stops being read', () => {
         const count = (cat: string) => flat(cat).length;
-        expect(['opener_job', 'opener_job_refused', 'opener_request', 'opener_request_refused'].map(count)).toEqual([
-            1, 13, 3, 6,
-        ]);
+        expect(
+            [
+                'opener_job',
+                'opener_job_refused',
+                'opener_reseal_job',
+                'opener_reseal_job_refused',
+                'opener_request',
+                'opener_request_refused',
+            ].map(count)
+        ).toEqual([1, 13, 1, 13, 3, 6]);
     });
 });
