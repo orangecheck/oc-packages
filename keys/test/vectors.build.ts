@@ -4,7 +4,8 @@
 // BIP-322 P2WPKH signatures (RFC 6979), BIP-340 with fixed aux bytes and
 // AES-GCM under fixed nonces are deterministic, and so is HPKE with a fixed
 // ephemeral key, so a rebuild is byte-identical.
-import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core';
+import { Aes256Gcm, CipherSuite, HkdfSha256 } from '@hpke/core';
+import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
 import { addressFromPrivateKey, signMessage } from '@orangecheck/bip322';
 import { gcm } from '@noble/ciphers/aes';
 import { schnorr } from '@noble/curves/secp256k1';
