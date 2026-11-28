@@ -22,6 +22,7 @@ import {
     secretToMnemonic,
     walletKey,
 } from '../src/derive';
+import { authorizeSign, authorizeText, type AuthorizeFields } from '../src/authorize';
 import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandover } from '../src/handover';
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
 import { jobText, requestText, type OpenerJobFields } from '../src/opener';
@@ -384,6 +385,49 @@ export async function buildVectors(): Promise<unknown> {
     ]);
     const B_SET = found([[envBindingB, ANCHOR.bindingB]]);
     const A_HELD = found([[envBindingA, ANCHOR.bindingA]]);
+
+    // ── lock authorizations (KEY-HOLDER §3.2) ──
+    const authInput = (f: AuthorizeFields) => ({
+        did_oc: f.didOc,
+        address: f.address,
+        operation: f.operation,
+        ...(f.credentialId !== undefined ? { credential_id: f.credentialId } : {}),
+        nonce: f.nonce,
+    });
+    const authNonce = (op: string) => toHex(label(`authorize nonce ${op}`));
+    const AUTH_ADD: AuthorizeFields = {
+        didOc: DID_A,
+        address: idA.address,
+        operation: 'add_passkey',
+        credentialId: toB64url(CRED_2),
+        nonce: authNonce('add_passkey'),
+    };
+    const AUTH_REMOVE: AuthorizeFields = {
+        ...AUTH_ADD,
+        operation: 'remove_passkey',
+        credentialId: toB64url(CRED_1),
+        nonce: authNonce('remove_passkey'),
+    };
+    const AUTH_PHRASE: AuthorizeFields = { didOc: DID_A, address: idA.address, operation: 'phrase_copy', nonce: authNonce('phrase_copy') };
+    /** A case for checkAuthorize: what ochk.io rebuilds, and a signature by signer over signedText (by default, the same text). */
+    const authCheck = (
+        name: string,
+        f: AuthorizeFields,
+        lookup: unknown,
+        expected: object,
+        signer: { address: string; addressKey: Uint8Array } = KEYS_A,
+        signedText = authorizeText(f)
+    ) => ({
+        name,
+        input: {
+            authorize: authInput(f),
+            address_sig: signMessage(signer.address, signedText, signer.addressKey),
+            signed_by: signer.address,
+            signed_text: signedText,
+            lookup,
+        },
+        expected,
+    });
 
     // ── wallet links ──
     const link = (id: { address: string }, didOc: string, wallet: string, binding: string, since: Since) =>
@@ -1841,6 +1885,135 @@ export async function buildVectors(): Promise<unknown> {
                     { evidence: {}, expected: { accept: false, reason: 'unresolved' } },
                     { evidence: { live: true }, expected: { accept: false, reason: 'unresolved' } },
                 ],
+            },
+
+            {
+                id: 'ka01',
+                category: 'authorize',
+                description: "the text A's identity address signs, after the takeover, to change what opens A's lock, and that signature",
+                cases: [AUTH_ADD, AUTH_REMOVE, AUTH_PHRASE].map((f) => ({
+                    name: f.operation,
+                    input: authInput(f),
+                    expected: authorizeSign(f, KEYS_A),
+                })),
+            },
+            {
+                id: 'ka02',
+                category: 'authorize_check',
+                description:
+                    'what ochk.io decides from its own fields, the signature and a read of the address: the key holder first, then a signature over exactly the rebuilt text',
+                cases: [
+                    authCheck('A adds a passkey after the takeover', AUTH_ADD, A_SET, { ok: true }),
+                    authCheck('A removes a passkey', AUTH_REMOVE, A_SET, { ok: true }),
+                    authCheck('A stores the phrase copy', AUTH_PHRASE, A_SET, { ok: true }),
+                    authCheck(
+                        'B, the user from the start, adds a passkey',
+                        { ...AUTH_ADD, didOc: DID_B, address: idB.address },
+                        B_SET,
+                        { ok: true },
+                        KEYS_B
+                    ),
+                    authCheck("orangecheck holds A's key: refused, though the signature is good", AUTH_ADD, A_HELD, {
+                        ok: false,
+                        reason: 'not_user_held',
+                    }),
+                    authCheck(
+                        'C is retired',
+                        { ...AUTH_ADD, didOc: DID_C, address: idC.address },
+                        found([[envBindingC], [envRetireC]]),
+                        { ok: false, reason: 'not_user_held' },
+                        KEYS_C
+                    ),
+                    authCheck(
+                        'E has no record: no account key to authorize with',
+                        { ...AUTH_ADD, didOc: DID_E, address: idE.address },
+                        found([]),
+                        { ok: false, reason: 'not_user_held' },
+                        KEYS_E
+                    ),
+                    authCheck("A's records cannot be read", AUTH_ADD, found([], false), { ok: false, reason: 'holder_unresolved' }),
+                    authCheck(
+                        "orangecheck holds A's key and the signature is over another nonce: the key holder is read first",
+                        { ...AUTH_ADD, nonce: authNonce('another') },
+                        A_HELD,
+                        { ok: false, reason: 'not_user_held' },
+                        KEYS_A,
+                        authorizeText(AUTH_ADD)
+                    ),
+                    authCheck("B's did:oc with A's address", { ...AUTH_ADD, didOc: DID_B }, A_SET, { ok: false, reason: 'not_user_held' }),
+                    authCheck(
+                        'the signature for adding a passkey, checked as removing it',
+                        { ...AUTH_ADD, operation: 'remove_passkey' },
+                        A_SET,
+                        { ok: false, reason: 'sig_invalid' },
+                        KEYS_A,
+                        authorizeText(AUTH_ADD)
+                    ),
+                    authCheck(
+                        'the signature over another credential',
+                        { ...AUTH_ADD, credentialId: toB64url(CRED_1) },
+                        A_SET,
+                        { ok: false, reason: 'sig_invalid' },
+                        KEYS_A,
+                        authorizeText(AUTH_ADD)
+                    ),
+                    authCheck(
+                        'the signature over another nonce',
+                        { ...AUTH_ADD, nonce: authNonce('another') },
+                        A_SET,
+                        { ok: false, reason: 'sig_invalid' },
+                        KEYS_A,
+                        authorizeText(AUTH_ADD)
+                    ),
+                    authCheck(
+                        'the signature over the text without its final LF',
+                        AUTH_ADD,
+                        A_SET,
+                        { ok: false, reason: 'sig_invalid' },
+                        KEYS_A,
+                        authorizeText(AUTH_ADD).slice(0, -1)
+                    ),
+                    authCheck("B's address signed A's text", AUTH_ADD, A_SET, { ok: false, reason: 'sig_invalid' }, KEYS_B),
+                    {
+                        name: 'no signature',
+                        input: { authorize: authInput(AUTH_ADD), address_sig: '', lookup: A_SET },
+                        expected: { ok: false, reason: 'malformed' },
+                    },
+                ],
+            },
+            {
+                id: 'ka03',
+                category: 'authorize_malformed',
+                description: 'fields the text cannot carry: no text is built, and the check refuses before reading anything',
+                cases: (
+                    [
+                        ['a nonce in upper case', { ...authInput(AUTH_ADD), nonce: authNonce('add_passkey').toUpperCase() }],
+                        ['a nonce of 31 bytes', { ...authInput(AUTH_ADD), nonce: authNonce('add_passkey').slice(2) }],
+                        ['an operation the text does not have', { ...authInput(AUTH_ADD), operation: 'rotate_phrase' }],
+                        ['add_passkey naming no credential', { ...authInput(AUTH_PHRASE), operation: 'add_passkey' }],
+                        ['remove_passkey naming no credential', { ...authInput(AUTH_PHRASE), operation: 'remove_passkey' }],
+                        ['phrase_copy naming a credential', { ...authInput(AUTH_ADD), operation: 'phrase_copy' }],
+                        ['phrase_copy naming "-" itself', { ...authInput(AUTH_PHRASE), credential_id: '-' }],
+                        ['a padded credential id', { ...authInput(AUTH_ADD), credential_id: `${toB64url(CRED_2)}==` }],
+                        ['a credential id in standard base64', { ...authInput(AUTH_ADD), credential_id: 'ab+/' }],
+                        ['a credential id of a length base64 cannot have', { ...authInput(AUTH_ADD), credential_id: 'A' }],
+                        ['a credential id with stray bits after its last byte', { ...authInput(AUTH_ADD), credential_id: 'AB' }],
+                        [
+                            'a credential id carrying a second line',
+                            { ...authInput(AUTH_ADD), credential_id: `${toB64url(CRED_2)}\nnonce: 00` },
+                        ],
+                        ['a did:oc in upper case', { ...authInput(AUTH_ADD), did_oc: DID_A.toUpperCase() }],
+                        [
+                            "A's key as a taproot address",
+                            { ...authInput(AUTH_ADD), address: addressFromPrivateKey(KEYS_A.addressKey, 'p2tr') },
+                        ],
+                        ["A's address in upper case", { ...authInput(AUTH_ADD), address: idA.address.toUpperCase() }],
+                        [
+                            "A's address with its last character changed",
+                            { ...authInput(AUTH_ADD), address: idA.address.slice(0, -1) + (idA.address.endsWith('q') ? 'p' : 'q') },
+                        ],
+                    ] as [string, Record<string, string>][]
+                ).map(([name, input]) => ({ name, input, expected: { ok: false, reason: 'malformed' } })),
             },
 
             {

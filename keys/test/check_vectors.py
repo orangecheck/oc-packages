@@ -324,6 +324,77 @@ def judge(state, ev):
     return {"accept": True, "reason": "ambiguous_window"}
 
 
+BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def mainnet_p2wpkh(a):
+    """A lowercase bc1q address with a 20-byte program and a good bech32 checksum (BIP-173)."""
+    if not isinstance(a, str) or not a.startswith("bc1") or len(a) != 42 or any(c not in BECH32 for c in a[3:]):
+        return False
+    data = [BECH32.index(c) for c in a[3:]]
+    chk = 1
+    for v in [ord(c) >> 5 for c in "bc"] + [0] + [ord(c) & 31 for c in "bc"] + data:
+        top, chk = chk >> 25, (chk & 0x1FFFFFF) << 5 ^ v
+        for i, g in enumerate((0x3B6A57B2, 0x26508E6D, 0x1EA119FA, 0x3D4233DD, 0x2A1462B3)):
+            chk ^= g if (top >> i) & 1 else 0
+    return chk == 1 and data[0] == 0
+
+
+def b64url_canonical(s):
+    if not isinstance(s, str) or not s or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" for c in s):
+        return False
+    try:
+        raw = base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+    except ValueError:
+        return False
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode() == s
+
+
+def authorize_text(i):
+    """The lock authorization (README section 3), or None where a field cannot be carried."""
+    hexd = "0123456789abcdef"
+    did, op, nonce, cred = i.get("did_oc"), i.get("operation"), i.get("nonce"), i.get("credential_id")
+    if not (isinstance(did, str) and did.startswith("did:oc:") and len(did) == 39 and all(c in hexd for c in did[7:])):
+        return None
+    if not mainnet_p2wpkh(i.get("address")) or not (isinstance(nonce, str) and len(nonce) == 64 and all(c in hexd for c in nonce)):
+        return None
+    if op == "phrase_copy":
+        if cred is not None:
+            return None
+        cred = "-"
+    elif op not in ("add_passkey", "remove_passkey") or not b64url_canonical(cred):
+        return None
+    lines = [
+        "oc-keys:authorize:v1",
+        f"did_oc: {did}",
+        f"address: {i['address']}",
+        f"operation: {op}",
+        f"credential_id: {cred}",
+        f"nonce: {nonce}",
+        "audience: ochk.io",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def authorize_check(i):
+    """ochk.io's check (README section 3), the signature taken as given: by signed_by over signed_text."""
+    text = authorize_text(i["authorize"])
+    if text is None or not isinstance(i.get("address_sig"), str) or not i["address_sig"]:
+        return {"ok": False, "reason": "malformed"}
+    address = i["authorize"]["address"]
+    state = holder(address, i["lookup"])
+    if state["status"] == "refused":
+        return {"ok": False, "reason": "holder_unresolved"}
+    if state["status"] != "bound" or state["holder"] != "user":
+        return {"ok": False, "reason": "not_user_held"}
+    binding = next(fields(r["envelope"]["record"])[1] for r in i["lookup"]["records"] if rid(r["envelope"]["record"]) == state["binding"])
+    if binding["did_oc"] != i["authorize"]["did_oc"]:
+        return {"ok": False, "reason": "not_user_held"}
+    if i["signed_by"] != address or i["signed_text"] != text:
+        return {"ok": False, "reason": "sig_invalid"}
+    return {"ok": True}
+
+
 def wallet_link(wallet, lookup, at=None):
     """Which identity a wallet's coins count for (README section 6), signatures taken as given."""
     if not lookup["complete"]:
@@ -555,6 +626,19 @@ def main(path):
             state = holder(v["input"]["address"], v["input"]["lookup"])
             for c in v["cases"]:
                 assert judge(state, c["evidence"]) == c["expected"], (v["id"], c["evidence"])
+                checked += 1
+        elif cat == "authorize":
+            for c in v["cases"]:
+                text = authorize_text(c["input"])
+                assert text is not None and canonical_text(text) and text == c["expected"]["text"], (v["id"], c["name"])
+                checked += 1
+        elif cat == "authorize_check":
+            for c in v["cases"]:
+                assert authorize_check(c["input"]) == c["expected"], (v["id"], c["name"])
+                checked += 1
+        elif cat == "authorize_malformed":
+            for c in v["cases"]:
+                assert authorize_text(c["input"]) is None and c["expected"] == {"ok": False, "reason": "malformed"}, (v["id"], c["name"])
                 checked += 1
         elif cat == "publication":
             for c in v["cases"]:

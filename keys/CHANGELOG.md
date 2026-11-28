@@ -22,5 +22,10 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   open; its bytes are zeroed and it opens nothing after.
 - `jobText` and `requestText` (README §7): the texts ochk.io's handover key
   signs for each job and the opener's key signs for each call, both Ed25519.
-- `test-vectors/keys-v1.json`: 101 vectors, the `kx` handover and `ko` opener
-  text vectors among them.
+- The lock authorization (README §3, KEY-HOLDER §3.2): `authorizeText` and
+  `authorizeSign` for the key frame, `checkAuthorize` for ochk.io, over the
+  `oc-keys:authorize:v1` text that adding or removing a passkey and storing
+  the phrase copy each need, signed by the identity address. The check reads
+  the key holder before the signature.
+- `test-vectors/keys-v1.json`: 104 vectors, the `kx` handover, `ko` opener
+  text and `ka` lock authorization vectors among them.

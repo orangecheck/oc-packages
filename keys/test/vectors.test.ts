@@ -11,6 +11,7 @@ import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 import { verifySignature } from '@orangecheck/bip322';
 
+import { authorizeText, checkAuthorize, type AuthorizeFields } from '../src/authorize';
 import { fromB64url, fromHex, toHex, utf8 } from '../src/bytes';
 import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, identityKeys, secretToMnemonic } from '../src/derive';
 import { custodySealAad, handoverAad, openCustodySeal, openHandover, sealHandover, type HandoverFields } from '../src/handover';
@@ -194,6 +195,39 @@ describe('key-holder vectors', () => {
 describe('signature vectors', () => {
     it.each<Case>(flat('signature'))('$label', (c: Any) => {
         expect(judgeSignature(resolve(c.input), c.evidence)).toEqual(c.expected);
+    });
+});
+
+/** An authorization's fields as the vectors write them. */
+const authFields = (i: Any): AuthorizeFields => ({
+    didOc: i.did_oc,
+    address: i.address,
+    operation: i.operation,
+    ...(i.credential_id !== undefined ? { credentialId: i.credential_id } : {}),
+    nonce: i.nonce,
+});
+
+describe('authorize vectors', () => {
+    it.each<Case>(flat('authorize'))('$label', (c: Any) => {
+        const f = authFields(c.input);
+        expect(authorizeText(f)).toBe(c.expected.text);
+        expect(verifySignature(f.address, c.expected.text, c.expected.address_sig)).toBe(true);
+    });
+
+    it.each<Case>(flat('authorize_check'))('$label', (c: Any) => {
+        const i = c.input;
+        // The labels are honest: each signature is by signed_by over signed_text.
+        if (i.address_sig) expect(verifySignature(i.signed_by, i.signed_text, i.address_sig)).toBe(true);
+        const holder = resolveKeyHolder(i.authorize.address, i.lookup, ctx);
+        expect(checkAuthorize({ ...authFields(i.authorize), addressSig: i.address_sig, holder })).toEqual(c.expected);
+    });
+
+    it.each<Case>(flat('authorize_malformed'))('$label', (c: Any) => {
+        expect(() => authorizeText(authFields(c.input))).toThrow(TypeError);
+        // A's good signature and A's taken-over state: only the field refuses.
+        const good = byId('ka01').cases[0];
+        const holder = resolveKeyHolder(good.input.address, byId('ka02').cases[0].input.lookup, ctx);
+        expect(checkAuthorize({ ...authFields(c.input), addressSig: good.expected.address_sig, holder })).toEqual(c.expected);
     });
 });
 
