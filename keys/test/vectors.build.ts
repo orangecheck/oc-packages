@@ -2,12 +2,15 @@
 // implementation. Every input is derived from a published label, so every key
 // here is a disclosed burn key: it guards nothing and must never hold funds.
 // BIP-322 P2WPKH signatures (RFC 6979), BIP-340 with fixed aux bytes and
-// AES-GCM under fixed nonces are deterministic, so a rebuild is byte-identical.
+// AES-GCM under fixed nonces are deterministic, and so is HPKE with a fixed
+// ephemeral key, so a rebuild is byte-identical.
+import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core';
 import { addressFromPrivateKey, signMessage } from '@orangecheck/bip322';
 import { gcm } from '@noble/ciphers/aes';
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 
+import { authorizeText } from '../src/authorize';
 import { concat, toB64url, toHex, utf8 } from '../src/bytes';
 import {
     deriveIdentity,
@@ -18,6 +21,7 @@ import {
     secretToMnemonic,
     walletKey,
 } from '../src/derive';
+import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandover } from '../src/handover';
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
 import {
     bindingRecord,
@@ -119,7 +123,29 @@ function flipBit(b64url: string): string {
     return toB64url(bytes);
 }
 
-export function buildVectors(): unknown {
+// The handover's keys: X25519 pairs from HPKE's own DeriveKeyPair over a label.
+const HPKE = new CipherSuite({ kem: new DhkemX25519HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
+const SEAL_KID = 'kx-1';
+const TAKEOVER_ID = '6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
+const OTHER_TAKEOVER_ID = '0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
+
+async function x25519Pair(name: string) {
+    const ikm = label(`${name} ikm`);
+    const pair = await HPKE.kem.deriveKeyPair(ikm);
+    return {
+        ikm,
+        privateKey: new Uint8Array(await HPKE.kem.serializePrivateKey(pair.privateKey)),
+        publicKey: new Uint8Array(await HPKE.kem.serializePublicKey(pair.publicKey)),
+    };
+}
+
+async function hpkeSeal(to: Uint8Array, info: string, ekm: Uint8Array, plain: Uint8Array, aad: Uint8Array) {
+    const recipientPublicKey = await HPKE.kem.deserializePublicKey(to);
+    const { enc, ct } = await HPKE.seal({ recipientPublicKey, info: utf8(info), ekm }, plain, aad);
+    return { enc: toB64url(new Uint8Array(enc)), ct: toB64url(new Uint8Array(ct)) };
+}
+
+export async function buildVectors(): Promise<unknown> {
     const idA = deriveIdentity(I_A);
     const idB = deriveIdentity(I_B);
     const idC = deriveIdentity(I_C);
@@ -471,6 +497,67 @@ export function buildVectors(): unknown {
         ciphertext: toB64url(gcm(phraseKek(W_A), phraseMismatchNonce, lockAad(phraseHead)).encrypt(I_B)),
     };
 
+    // ── the handover ──
+    // ochk.io's custody seal of A's I, the handover of I to a frame for one takeover of A's
+    // binding, and what the frame then signs.
+    const sealKey = await x25519Pair('custody seal key');
+    const frameKey = await x25519Pair('frame key');
+    const otherFrameKey = await x25519Pair('other frame key');
+    const SEAL_EKM = label('custody seal ephemeral');
+    const HANDOVER_EKM = label('handover ephemeral');
+    const sealBound = { did_oc: DID_A, address: idA.address };
+    const sealAadA = custodySealAad({ didOc: DID_A, address: idA.address, kid: SEAL_KID });
+    const sealA = await hpkeSeal(sealKey.publicKey, CUSTODY_SEAL_INFO, SEAL_EKM, I_A, sealAadA);
+    const custodySealA = { v: 1, kid: SEAL_KID, enc: sealA.enc, ct: sealA.ct };
+    // B's identity secret, sealed correctly beside A's account and address.
+    const sealB = await hpkeSeal(sealKey.publicKey, CUSTODY_SEAL_INFO, label('custody seal mismatch ephemeral'), I_B, sealAadA);
+    const custodySealMismatch = { v: 1, kid: SEAL_KID, enc: sealB.enc, ct: sealB.ct };
+    const handoverFields = {
+        didOc: DID_A,
+        address: idA.address,
+        binding: recordId(bindingA),
+        takeoverId: TAKEOVER_ID,
+        frameKey: toB64url(frameKey.publicKey),
+    };
+    const lines = (f: typeof handoverFields) => ({
+        did_oc: f.didOc,
+        address: f.address,
+        binding: f.binding,
+        takeover_id: f.takeoverId,
+        frame_key: f.frameKey,
+    });
+    const handoverA = await sealHandover(I_A, handoverFields, HANDOVER_EKM);
+    // B's identity secret, sealed correctly to the frame under A's fields.
+    const handoverB = await hpkeSeal(
+        frameKey.publicKey,
+        HANDOVER_INFO,
+        label('handover mismatch ephemeral'),
+        I_B,
+        handoverAad(handoverFields)
+    );
+    const handoverInput = (f = handoverFields, handover: object = handoverA, key = frameKey.privateKey) => ({
+        handover,
+        fields: lines(f),
+        frame_private_key: toHex(key),
+    });
+    // kr03's envelope before the issuer signs it: what signTakeover gives, with fixed BIP-340 aux bytes.
+    const { issuer_sig: _issuerSig, ...takeoverRequestA } = envTakeoverA;
+    const authorize = (operation: 'add_passkey' | 'phrase_copy', nonceHex: string, credentialId?: string) => {
+        const input = { didOc: DID_A, address: idA.address, operation, nonce: nonceHex, ...(credentialId ? { credentialId } : {}) };
+        const text = authorizeText(input);
+        return {
+            name: operation,
+            input: {
+                did_oc: DID_A,
+                address: idA.address,
+                operation,
+                ...(credentialId ? { credential_id: credentialId } : {}),
+                nonce: nonceHex,
+            },
+            expected: { text, address_sig: signMessage(idA.address, text, KEYS_A.addressKey) },
+        };
+    };
+
     const derivation = (id: string, I: Uint8Array, W: Uint8Array, description: string) => {
         const identity = deriveIdentity(I);
         const main = deriveWallet(W, 'mainnet');
@@ -519,6 +606,9 @@ export function buildVectors(): unknown {
             identity_path: "m/84'/0'/0'/0/0",
             nostr_path: "m/44'/1237'/0'/0/0",
             fedimint_client_salt: 'Fedimint Client Salt',
+            hpke_suite: { kem_id: 0x20, kdf_id: 0x01, aead_id: 0x02 },
+            custody_seal_info: CUSTODY_SEAL_INFO,
+            handover_info: HANDOVER_INFO,
         },
         chain: { headers: HEADERS },
         issuer: {
@@ -531,6 +621,18 @@ export function buildVectors(): unknown {
             old_issuer: { private_key: toHex(OLD_ISSUER_KEY), address: OLD_ISSUER },
             stranger_issuer: { private_key: toHex(STRANGER_KEY), address: STRANGER },
             bip340_aux: toHex(AUX),
+            custody_seal: {
+                kid: SEAL_KID,
+                ikm: toHex(sealKey.ikm),
+                private_key: toHex(sealKey.privateKey),
+                public_key: toB64url(sealKey.publicKey),
+            },
+            frame: { ikm: toHex(frameKey.ikm), private_key: toHex(frameKey.privateKey), public_key: toB64url(frameKey.publicKey) },
+            other_frame: {
+                ikm: toHex(otherFrameKey.ikm),
+                private_key: toHex(otherFrameKey.privateKey),
+                public_key: toB64url(otherFrameKey.publicKey),
+            },
         },
         vectors: [
             derivation('kd01', I_A, W_A, 'account A: identity address, Nostr key, wallet and Fedimint root'),
@@ -2195,6 +2297,105 @@ export function buildVectors(): unknown {
                         ['wallet unlink', unlinkA],
                     ] as const
                 ).map(([name, input]) => ({ name, input, expected: { bare_address_tags: [] } })),
+            },
+
+            {
+                id: 'kx01',
+                category: 'custody_seal',
+                description:
+                    "ochk.io's custody seal of A's identity secret opens, with the private key its kid names, to that secret",
+                input: {
+                    sealed: custodySealA,
+                    bound: sealBound,
+                    seal_private_key: toHex(sealKey.privateKey),
+                    ephemeral_ikm: toHex(SEAL_EKM),
+                },
+                expected: { aad: toHex(sealAadA), ok: true, identity_secret: toHex(I_A) },
+            },
+            {
+                id: 'kx02',
+                category: 'custody_seal_refused',
+                description: 'a custody seal opens only for the account, address and kid it is bound to, and only to their key',
+                cases: [
+                    ['another account', custodySealA, { ...sealBound, did_oc: DID_B }, 'open_failed'],
+                    ['another address', custodySealA, { ...sealBound, address: idB.address }, 'open_failed'],
+                    ['another kid', { ...custodySealA, kid: 'kx-2' }, sealBound, 'open_failed'],
+                    ['ciphertext bit flipped', { ...custodySealA, ct: flipBit(custodySealA.ct) }, sealBound, 'open_failed'],
+                    ["B's identity secret beside A's address", custodySealMismatch, sealBound, 'bundle_address_mismatch'],
+                    ['not a seal of this version', { ...custodySealA, v: 2 }, sealBound, 'malformed'],
+                ].map(([name, sealed, bound, reason]) => ({
+                    name,
+                    input: { sealed, bound, seal_private_key: toHex(sealKey.privateKey) },
+                    expected: { ok: false, reason },
+                })),
+            },
+            {
+                id: 'kx03',
+                category: 'handover',
+                description:
+                    "the opener hands A's identity secret to the frame for one takeover of A's binding; the frame's key opens it",
+                input: { ...handoverInput(), identity_secret: toHex(I_A), ephemeral_ikm: toHex(HANDOVER_EKM) },
+                expected: {
+                    aad: new TextDecoder().decode(handoverAad(handoverFields)),
+                    handover: handoverA,
+                    ok: true,
+                    identity_secret: toHex(I_A),
+                },
+            },
+            {
+                id: 'kx04',
+                category: 'handover_refused',
+                description: 'a handover opens only under every line it is bound to, with the frame key it was sealed to',
+                cases: [
+                    ['did_oc changed', handoverInput({ ...handoverFields, didOc: DID_B }), 'open_failed'],
+                    ['address changed', handoverInput({ ...handoverFields, address: idB.address }), 'open_failed'],
+                    ['binding changed', handoverInput({ ...handoverFields, binding: recordId(bindingB) }), 'open_failed'],
+                    ['takeover_id changed', handoverInput({ ...handoverFields, takeoverId: OTHER_TAKEOVER_ID }), 'open_failed'],
+                    [
+                        'frame_key changed',
+                        handoverInput({ ...handoverFields, frameKey: toB64url(otherFrameKey.publicKey) }),
+                        'open_failed',
+                    ],
+                    [
+                        "another frame's private key",
+                        handoverInput(handoverFields, handoverA, otherFrameKey.privateKey),
+                        'open_failed',
+                    ],
+                    [
+                        'ciphertext bit flipped',
+                        handoverInput(handoverFields, { ...handoverA, ciphertext: flipBit(handoverA.ciphertext) }),
+                        'open_failed',
+                    ],
+                    [
+                        "B's identity secret under A's fields",
+                        handoverInput(handoverFields, { enc: handoverB.enc, ciphertext: handoverB.ct }),
+                        'bundle_address_mismatch',
+                    ],
+                    ['not a handover', handoverInput(handoverFields, { ...handoverA, v: 1 }), 'malformed'],
+                ].map(([name, input, reason]) => ({ name, input, expected: { ok: false, reason } })),
+            },
+            {
+                id: 'kx05',
+                category: 'authorize',
+                description:
+                    "the text A's identity address signs to change A's lock credentials after takeover, with that signature",
+                cases: [
+                    authorize('add_passkey', toHex(label('authorize nonce add_passkey')), toB64url(CRED_2)),
+                    authorize('phrase_copy', toHex(label('authorize nonce phrase_copy'))),
+                ],
+            },
+            {
+                id: 'kx06',
+                category: 'takeover_request',
+                description:
+                    "what the frame sends once it holds A's identity secret: kr03's takeover and A's two signatures, before the issuer's. BIP-340 draws fresh aux bytes, so another nostr_sig that verifies is as good",
+                input: {
+                    binding: envBindingA,
+                    identity_secret: toHex(I_A),
+                    issuer: ISSUER,
+                    since: at(977100),
+                },
+                expected: takeoverRequestA,
             },
         ],
     };

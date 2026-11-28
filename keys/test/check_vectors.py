@@ -2,8 +2,12 @@
 math: the PRF salt, both recovery phrases, both key-encryption keys, every
 lock's additional data and ciphertext, every open, the record texts and ids,
 the publication tags, and the key-holder rule over records whose signatures
-it takes as given. Written from the README's description against Python's
-standard library and `cryptography`, not from the TypeScript.
+it takes as given, and the handover: HPKE (RFC 9180) base mode for
+DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, checked first against
+the CFRG vector in test/hpke-cfrg-vector.json, then every custody seal and
+handover rebuilt byte for byte and opened. Written from the README's
+description and the RFC against Python's standard library and `cryptography`,
+not from the TypeScript.
 
     python3 -I keys/test/check_vectors.py keys/test-vectors/keys-v1.json
 """
@@ -18,8 +22,10 @@ import unicodedata
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
 def b64u(s):
@@ -36,6 +42,115 @@ def aad(copy):
         lines.append(f"credential_id: {copy['credential_id']}")
     lines.append(f"address: {copy['address']}")
     return ("\n".join(lines) + "\n").encode()
+
+
+# HPKE, RFC 9180, base mode only: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM.
+KEM_SUITE = b"KEM" + (0x0020).to_bytes(2, "big")
+HPKE_SUITE = b"HPKE" + (0x0020).to_bytes(2, "big") + (0x0001).to_bytes(2, "big") + (0x0002).to_bytes(2, "big")
+
+
+def labeled_extract(suite, salt, label, ikm):
+    return hmac.new(salt, b"HPKE-v1" + suite + label + ikm, hashlib.sha256).digest()
+
+
+def labeled_expand(suite, prk, label, info, length):
+    labeled_info = length.to_bytes(2, "big") + b"HPKE-v1" + suite + label + info
+    out, block, i = b"", b"", 1
+    while len(out) < length:
+        block = hmac.new(prk, block + labeled_info + bytes([i]), hashlib.sha256).digest()
+        out += block
+        i += 1
+    return out[:length]
+
+
+def x25519_public(sk):
+    return X25519PrivateKey.from_private_bytes(sk).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+
+
+def derive_key_pair(ikm):
+    dkp_prk = labeled_extract(KEM_SUITE, b"", b"dkp_prk", ikm)
+    sk = labeled_expand(KEM_SUITE, dkp_prk, b"sk", b"", 32)
+    return sk, x25519_public(sk)
+
+
+def kem_shared(dh, enc, pk_r):
+    eae_prk = labeled_extract(KEM_SUITE, b"", b"eae_prk", dh)
+    return labeled_expand(KEM_SUITE, eae_prk, b"shared_secret", enc + pk_r, 32)
+
+
+def key_schedule(shared, info):
+    psk_id_hash = labeled_extract(HPKE_SUITE, b"", b"psk_id_hash", b"")
+    info_hash = labeled_extract(HPKE_SUITE, b"", b"info_hash", info)
+    context = b"\x00" + psk_id_hash + info_hash
+    secret = labeled_extract(HPKE_SUITE, shared, b"secret", b"")
+    return labeled_expand(HPKE_SUITE, secret, b"key", context, 32), labeled_expand(HPKE_SUITE, secret, b"base_nonce", context, 12)
+
+
+def hpke_seal(pk_r, info, aad, pt, ikm_e):
+    sk_e, enc = derive_key_pair(ikm_e)
+    dh = X25519PrivateKey.from_private_bytes(sk_e).exchange(X25519PublicKey.from_public_bytes(pk_r))
+    key, nonce = key_schedule(kem_shared(dh, enc, pk_r), info)
+    return enc, AESGCM(key).encrypt(nonce, pt, aad)
+
+
+def hpke_open(sk_r, enc, info, aad, ct):
+    """The plaintext, or None when the key, the encapsulation, the ciphertext or the additional data is wrong."""
+    try:
+        dh = X25519PrivateKey.from_private_bytes(sk_r).exchange(X25519PublicKey.from_public_bytes(enc))
+    except ValueError:
+        return None
+    key, nonce = key_schedule(kem_shared(dh, enc, x25519_public(sk_r)), info)
+    try:
+        return AESGCM(key).decrypt(nonce, ct, aad)
+    except InvalidTag:
+        return None
+
+
+def check_cfrg():
+    raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hpke-cfrg-vector.json"), "rb").read()
+    e = json.loads(raw)["entry"]
+    assert (e["mode"], e["kem_id"], e["kdf_id"], e["aead_id"]) == (0, 0x20, 0x01, 0x02)
+    h = bytes.fromhex
+    assert derive_key_pair(h(e["ikmR"])) == (h(e["skRm"]), h(e["pkRm"])), "DeriveKeyPair"
+    assert derive_key_pair(h(e["ikmE"])) == (h(e["skEm"]), h(e["pkEm"])), "DeriveKeyPair"
+    sk_e = h(e["skEm"])
+    dh = X25519PrivateKey.from_private_bytes(sk_e).exchange(X25519PublicKey.from_public_bytes(h(e["pkRm"])))
+    assert kem_shared(dh, h(e["enc"]), h(e["pkRm"])) == h(e["shared_secret"]), "Encap"
+    assert key_schedule(h(e["shared_secret"]), h(e["info"])) == (h(e["key"]), h(e["base_nonce"])), "KeySchedule"
+    first = e["encryptions"][0]
+    assert hpke_seal(h(e["pkRm"]), h(e["info"]), h(first["aad"]), h(first["pt"]), h(e["ikmE"])) == (h(e["enc"]), h(first["ct"]))
+    assert hpke_open(h(e["skRm"]), h(e["enc"]), h(e["info"]), h(first["aad"]), h(first["ct"])) == h(first["pt"])
+    assert hpke_open(h(e["skRm"]), h(e["enc"]), h(e["info"]), h(first["aad"]) + b"x", h(first["ct"])) is None
+    return 1
+
+
+def custody_seal_aad(did_oc, address, kid):
+    return b"".join(len(f).to_bytes(4, "big") + f for f in (s.encode() for s in ("oc-custody-seal:v1", did_oc, address, kid)))
+
+
+def handover_aad(f):
+    lines = [
+        "oc-keys:handover:v1",
+        f"did_oc: {f['did_oc']}",
+        f"address: {f['address']}",
+        f"binding: {f['binding']}",
+        f"takeover_id: {f['takeover_id']}",
+        f"frame_key: {f['frame_key']}",
+    ]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def authorize_text(i):
+    lines = [
+        "oc-keys:authorize:v1",
+        f"did_oc: {i['did_oc']}",
+        f"address: {i['address']}",
+        f"operation: {i['operation']}",
+        f"credential_id: {i.get('credential_id', '-')}",
+        f"nonce: {i['nonce']}",
+        "audience: ochk.io",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 # The BIP-39 English list, pinned to the hash of bitcoin/bips bip-0039/english.txt.
@@ -259,6 +374,11 @@ def main(path):
     words = wordlist()
     assert d["constants"]["prf_salt"] == hashlib.sha256(b"oc-keys/v1 prf").hexdigest()
     by_id = {v["id"]: v for v in d["vectors"]}
+    checked += check_cfrg()
+    for name in ("custody_seal", "frame", "other_frame"):
+        k = d["burn_keys"][name]
+        assert derive_key_pair(bytes.fromhex(k["ikm"])) == (bytes.fromhex(k["private_key"]), b64u(k["public_key"])), name
+        checked += 1
     for v in d["vectors"]:
         cat = v["category"]
         if cat == "derivation":
@@ -426,6 +546,64 @@ def main(path):
                 bare = [t for t in tags[rid(c["input"])] if t[0] == "t" and t[1] in names]
                 assert bare == [] and c["expected"] == {"bare_address_tags": []}, v["id"]
                 checked += 1
+        elif cat == "custody_seal":
+            i, e = v["input"], v["expected"]
+            b, sealed = i["bound"], i["sealed"]
+            aad_bytes = custody_seal_aad(b["did_oc"], b["address"], sealed["kid"])
+            assert aad_bytes.hex() == e["aad"], v["id"]
+            pk = x25519_public(bytes.fromhex(i["seal_private_key"]))
+            want = bytes.fromhex(e["identity_secret"])
+            assert hpke_seal(pk, b"oc-custody:v1", aad_bytes, want, bytes.fromhex(i["ephemeral_ikm"])) == (b64u(sealed["enc"]), b64u(sealed["ct"])), v["id"]
+            assert hpke_open(bytes.fromhex(i["seal_private_key"]), b64u(sealed["enc"]), b"oc-custody:v1", aad_bytes, b64u(sealed["ct"])) == want, v["id"]
+            checked += 1
+        elif cat == "custody_seal_refused":
+            for c in v["cases"]:
+                i, sealed, b = c["input"], c["input"]["sealed"], c["input"]["bound"]
+                plain = None
+                if sealed.get("v") == 1 and sorted(sealed) == ["ct", "enc", "kid", "v"]:
+                    aad_bytes = custody_seal_aad(b["did_oc"], b["address"], sealed["kid"])
+                    plain = hpke_open(bytes.fromhex(i["seal_private_key"]), b64u(sealed["enc"]), b"oc-custody:v1", aad_bytes, b64u(sealed["ct"]))
+                elif c["expected"]["reason"] != "malformed":
+                    raise AssertionError((v["id"], c["name"]))
+                if c["expected"]["reason"] == "bundle_address_mismatch":  # it opens; the address check is the curve's
+                    assert plain is not None and len(plain) == 32, (v["id"], c["name"])
+                else:
+                    assert plain is None, (v["id"], c["name"])
+                checked += 1
+        elif cat == "handover":
+            i, e = v["input"], v["expected"]
+            aad_bytes = handover_aad(i["fields"])
+            assert aad_bytes.decode() == e["aad"], v["id"]
+            sk = bytes.fromhex(i["frame_private_key"])
+            assert x25519_public(sk) == b64u(i["fields"]["frame_key"]), v["id"]
+            want = bytes.fromhex(i["identity_secret"])
+            sealed = hpke_seal(b64u(i["fields"]["frame_key"]), b"oc-keys:handover:v1", aad_bytes, want, bytes.fromhex(i["ephemeral_ikm"]))
+            assert sealed == (b64u(e["handover"]["enc"]), b64u(e["handover"]["ciphertext"])), v["id"]
+            assert hpke_open(sk, sealed[0], b"oc-keys:handover:v1", aad_bytes, sealed[1]).hex() == e["identity_secret"], v["id"]
+            checked += 1
+        elif cat == "handover_refused":
+            for c in v["cases"]:
+                i, h = c["input"], c["input"]["handover"]
+                if sorted(h) != ["ciphertext", "enc"]:
+                    assert c["expected"]["reason"] == "malformed", (v["id"], c["name"])
+                    checked += 1
+                    continue
+                plain = hpke_open(bytes.fromhex(i["frame_private_key"]), b64u(h["enc"]), b"oc-keys:handover:v1", handover_aad(i["fields"]), b64u(h["ciphertext"]))
+                if c["expected"]["reason"] == "bundle_address_mismatch":
+                    assert plain is not None and len(plain) == 32, (v["id"], c["name"])
+                else:
+                    assert c["expected"]["reason"] == "open_failed" and plain is None, (v["id"], c["name"])
+                checked += 1
+        elif cat == "authorize":
+            for c in v["cases"]:
+                assert authorize_text(c["input"]) == c["expected"]["text"], (v["id"], c["name"])
+                checked += 1
+        elif cat == "takeover_request":
+            # kr03's envelope, less the issuer's signature.
+            kr03 = dict(by_id["kr03"]["input"]["envelope"])
+            kr03.pop("issuer_sig")
+            assert kr03 == v["expected"], v["id"]
+            checked += 1
     print(f"keys-v1: {checked} checks passed in Python")
 
 

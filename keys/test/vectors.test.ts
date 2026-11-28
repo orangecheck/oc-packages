@@ -6,8 +6,15 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { fromB64url, fromHex, toHex } from '../src/bytes';
-import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, secretToMnemonic } from '../src/derive';
+import { schnorr } from '@noble/curves/secp256k1';
+import { sha256 } from '@noble/hashes/sha2';
+import { verifySignature } from '@orangecheck/bip322';
+
+import { authorizeText } from '../src/authorize';
+import { fromB64url, fromHex, toHex, utf8 } from '../src/bytes';
+import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, identityKeys, secretToMnemonic } from '../src/derive';
+import { custodySealAad, handoverAad, openCustodySeal, openHandover, sealHandover, type HandoverFields } from '../src/handover';
+import { signTakeover } from '../src/issue';
 import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
 import {
     judgeSignature,
@@ -27,7 +34,7 @@ import {
 import { buildVectors } from './vectors.build';
 
 const FILE = join(__dirname, '..', 'test-vectors', 'keys-v1.json');
-const built = JSON.stringify(buildVectors(), null, 2) + '\n';
+const built = JSON.stringify(await buildVectors(), null, 2) + '\n';
 if (process.env.OC_KEYS_WRITE_VECTORS === '1') writeFileSync(FILE, built);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -226,5 +233,80 @@ describe('publication vectors', () => {
         const addresses = [r.address, r.wallet, r.old, r.new].filter(Boolean);
         const bare = publicationTags(c.input).filter(([k, v]) => k === 't' && addresses.includes(v));
         expect({ bare_address_tags: bare }).toEqual(c.expected);
+    });
+});
+
+describe('handover vectors', () => {
+    const fieldsOf = (f: Any): HandoverFields => ({
+        didOc: f.did_oc,
+        address: f.address,
+        binding: f.binding,
+        takeoverId: f.takeover_id,
+        frameKey: f.frame_key,
+    });
+    const boundOf = (b: Any) => ({ didOc: b.did_oc, address: b.address });
+
+    it.each<Case>(flat('custody_seal'))('$label', async (c: Any) => {
+        const { sealed, bound } = c.input;
+        expect(toHex(custodySealAad({ ...boundOf(bound), kid: sealed.kid }))).toBe(c.expected.aad);
+        const r = await openCustodySeal(sealed, hex(c.input.seal_private_key), boundOf(bound));
+        expect(r.ok && toHex(r.identitySecret)).toBe(c.expected.identity_secret);
+    });
+
+    it.each<Case>(flat('custody_seal_refused'))('$label', async (c: Any) => {
+        expect(await openCustodySeal(c.input.sealed, hex(c.input.seal_private_key), boundOf(c.input.bound))).toEqual(c.expected);
+    });
+
+    it.each<Case>(flat('handover'))('$label', async (c: Any) => {
+        const f = fieldsOf(c.input.fields);
+        expect(new TextDecoder().decode(handoverAad(f))).toBe(c.expected.aad);
+        // The opener's seal, rebuilt with the vector's fixed ephemeral key, is the committed blob.
+        expect(await sealHandover(hex(c.input.identity_secret), f, hex(c.input.ephemeral_ikm))).toEqual(c.expected.handover);
+        const r = await openHandover(c.input.handover, hex(c.input.frame_private_key), f);
+        expect(r.ok && toHex(r.identitySecret)).toBe(c.expected.identity_secret);
+        expect(c.input.fields.frame_key).toBe(file.burn_keys.frame.public_key);
+    });
+
+    it.each<Case>(flat('handover_refused'))('$label', async (c: Any) => {
+        const r = await openHandover(c.input.handover, hex(c.input.frame_private_key), fieldsOf(c.input.fields));
+        expect(r).toEqual(c.expected);
+    });
+
+    it.each<Case>(flat('authorize'))('$label', (c: Any) => {
+        const i = c.input;
+        const text = authorizeText({
+            didOc: i.did_oc,
+            address: i.address,
+            operation: i.operation,
+            ...(i.credential_id === undefined ? {} : { credentialId: i.credential_id }),
+            nonce: i.nonce,
+        });
+        expect(text).toBe(c.expected.text);
+        expect(verifySignature(i.address, text, c.expected.address_sig)).toBe(true);
+    });
+
+    it.each<Case>(flat('takeover_request'))('$label', (c: Any) => {
+        const i = c.input;
+        const request = signTakeover({ binding: i.binding, keys: identityKeys(hex(i.identity_secret)), issuer: i.issuer, since: i.since });
+        // The record and the BIP-322 signature are deterministic; BIP-340 is not, so both Nostr signatures verify.
+        expect({ record: request.record, address_sig: request.address_sig }).toEqual({
+            record: c.expected.record,
+            address_sig: c.expected.address_sig,
+        });
+        const nostr = parseRecord(c.expected.record) as Any;
+        for (const sig of [request.nostr_sig, c.expected.nostr_sig]) {
+            expect(schnorr.verify(sig, sha256(utf8(c.expected.record)), nostr.nostr)).toBe(true);
+        }
+        expect(verifySignature(nostr.address, c.expected.record, c.expected.address_sig)).toBe(true);
+        // kr03's takeover: the same record and signatures, and only the issuer's added.
+        const { issuer_sig: _issuer, ...kr03 } = byId('kr03').input.envelope;
+        expect(kr03).toEqual(c.expected);
+    });
+
+    it('holds every handover category, so none silently stops being read', () => {
+        const count = (cat: string) => flat(cat).length;
+        expect(
+            ['custody_seal', 'custody_seal_refused', 'handover', 'handover_refused', 'authorize', 'takeover_request'].map(count)
+        ).toEqual([1, 6, 1, 9, 2, 1]);
     });
 });
