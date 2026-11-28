@@ -353,6 +353,55 @@ describe('resolveIssuers', () => {
             expect(resolve({ envelope: env, anchoredAt: 305 }, { envelope: early, anchoredAt })).toEqual({ ok: true, terms: rotated(305) });
         }
     });
+
+    // End to end: ISSUER's custodial binding since 100, anchored 150, and a signature anchored 400.
+    const holderUnder = (issuerRecords: Anchored[], bindingAnchor = 150) => {
+        const terms = resolve(...issuerRecords);
+        const issuers = terms.ok ? terms.terms : [];
+        const read = { complete: true, records: [{ envelope: envB, anchoredAt: bindingAnchor }] };
+        const state = resolveKeyHolder(KEYS.address, read, { ...ctx, issuers });
+        return { terms, state, verdict: judgeSignature(state, { anchoredAt: 400 }) };
+    };
+    const held = { accept: false, reason: 'orangecheck_held' };
+
+    it('keeps a binding held when a hand-over into the first issuer names a later since block', () => {
+        const into = handOver([THIRD, THIRD_KEY], [ISSUER, ISSUER_KEY], 200);
+        const out = holderUnder([
+            { envelope: env, anchoredAt: 305 },
+            { envelope: into, anchoredAt: 250 },
+        ]);
+        expect(out).toEqual(holderUnder([{ envelope: env, anchoredAt: 305 }]));
+        expect(out.state).toMatchObject({ status: 'bound', holder: 'orangecheck' });
+        expect(out.verdict).toEqual(held);
+    });
+
+    it('reads a bound address as unread, never plain, while the hand-over out of its issuer has no anchor', () => {
+        const out = holderUnder([{ envelope: handOver([ISSUER, ISSUER_KEY], [THIRD, THIRD_KEY], 100), anchoredAt: null }]);
+        expect(out.terms).toEqual({ ok: false, reason: 'handover_unanchored' });
+        expect(out.state).toEqual({ status: 'refused', reason: 'unavailable' });
+        expect(out.verdict).toEqual({ accept: false, reason: 'unread' });
+    });
+
+    it('ends the term at the hand-over anchor: a binding anchored at or below it stays held, one above it is noise', () => {
+        const anchored = [{ envelope: second, anchoredAt: 305 }];
+        expect(holderUnder(anchored).verdict).toEqual(held);
+        expect(holderUnder(anchored, 305).verdict).toEqual(held);
+        expect(holderUnder(anchored, 310)).toMatchObject({ state: { status: 'unbound' }, verdict: { accept: true, reason: 'unbound' } });
+    });
+
+    it('keeps a binding held when a second hand-over out of the first issuer is anchored after the first', () => {
+        const out = holderUnder([
+            { envelope: env, anchoredAt: 305 },
+            { envelope: second, anchoredAt: 400 },
+        ]);
+        expect(out).toEqual(holderUnder([{ envelope: env, anchoredAt: 305 }]));
+        expect(out.verdict).toEqual(held);
+        const records = [
+            { envelope: env, anchoredAt: 305 },
+            { envelope: second, anchoredAt: 400 },
+        ];
+        expect(resolveIssuers(NEXT, { complete: true, records }, blockHash)).toEqual({ ok: true, terms: namedIssuer(NEXT) });
+    });
 });
 
 describe('resolveKeyHolder', () => {

@@ -259,7 +259,9 @@ on the chain, since no proof that verifies can put it there (`ki08`); off the
 chain a since block can name any height (`ki06`). A hand-over out
 of the last issuer with no anchor yet resolves nothing
 (`handover_unanchored`): until it has one, no one can say where the term ends
-(`ki10`). The read of the issuer tag
+(`ki10`). Anyone can anchor a published hand-over, since OpenTimestamps takes
+any digest from anyone, so that unread ends within hours, and its signer
+cannot hold it open. The read of the issuer tag
 must be complete, as an address read must (below), else `unavailable`: a
 hand-over it missed would leave every binding of the issuer handed to
 unknown, and those addresses would read as plain Bitcoin (`ki09`). Without
