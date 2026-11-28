@@ -7,7 +7,14 @@
     "phrase_kek_info": "oc-keys/v1 phrase kek",
     "identity_path": "m/84'/0'/0'/0/0",
     "nostr_path": "m/44'/1237'/0'/0/0",
-    "fedimint_client_salt": "Fedimint Client Salt"
+    "fedimint_client_salt": "Fedimint Client Salt",
+    "hpke_suite": {
+      "kem_id": 32,
+      "kdf_id": 1,
+      "aead_id": 2
+    },
+    "custody_seal_info": "oc-custody:v1",
+    "handover_info": "oc-keys:handover:v1"
   },
   "chain": {
     "headers": {
@@ -47,7 +54,23 @@
       "private_key": "c274257937385c0505e1a1d83fc9356a2a031c2404382f0e94788b311ad94742",
       "address": "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
     },
-    "bip340_aux": "efd5697e1d9a05d5661c9e71569df845e9e49ac0f7babaa8373a36c08a32af50"
+    "bip340_aux": "efd5697e1d9a05d5661c9e71569df845e9e49ac0f7babaa8373a36c08a32af50",
+    "custody_seal": {
+      "kid": "kx-1",
+      "ikm": "9d2c79db8cd55f4e243cd858e52a6ae1cd901370ad9af58988eacbb691525ccf",
+      "private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8",
+      "public_key": "Bp7TYCNaQur8GRMrMvOD_QAh9ki8W4E3u_1B0tFVNXk"
+    },
+    "frame": {
+      "ikm": "81a7b29260df7ba54127da0e2482fd2f221775b2a5f00cc25e1c3057081d3511",
+      "private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb",
+      "public_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+    },
+    "other_frame": {
+      "ikm": "17c92f4810b84ec140ca6b018c9c57d4168337590915d91f08037461d1de740c",
+      "private_key": "85fe662de6890e5de99b61b00469e63e8cbb326a0a7bac7bcbbef373e1a4840e",
+      "public_key": "4VhUrMXZeapUr4vxQOnIHA11-tjF6qz-x0lcDjKYaDE"
+    }
   },
   "vectors": [
     {
@@ -6528,6 +6551,442 @@
           }
         }
       ]
+    },
+    {
+      "id": "kx01",
+      "category": "custody_seal",
+      "description": "ochk.io's custody seal of A's identity secret opens, with the private key its kid names, to that secret",
+      "input": {
+        "sealed": {
+          "v": 1,
+          "kid": "kx-1",
+          "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+          "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+        },
+        "bound": {
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+        },
+        "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8",
+        "ephemeral_ikm": "76ea3b30ae488ae9a3de65ee755b9f3523af2138fd0a3e21c66f4da306a4f9de"
+      },
+      "expected": {
+        "aad": "000000126f632d637573746f64792d7365616c3a7631000000276469643a6f633a30313233343536373839616263646566303132333435363738396162636465660000002a62633171327437686877727177763873327971716c667374726c6a79336567376a397379366c6b776478000000046b782d31",
+        "ok": true,
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2"
+      }
+    },
+    {
+      "id": "kx02",
+      "category": "custody_seal_refused",
+      "description": "a custody seal opens only for the account, address and kid it is bound to, and only to their key",
+      "cases": [
+        {
+          "name": "another account",
+          "input": {
+            "sealed": {
+              "v": 1,
+              "kid": "kx-1",
+              "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+              "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+            },
+            "bound": {
+              "did_oc": "did:oc:fedcba9876543210fedcba9876543210",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "another address",
+          "input": {
+            "sealed": {
+              "v": 1,
+              "kid": "kx-1",
+              "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+              "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+            },
+            "bound": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "another kid",
+          "input": {
+            "sealed": {
+              "v": 1,
+              "kid": "kx-2",
+              "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+              "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+            },
+            "bound": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "ciphertext bit flipped",
+          "input": {
+            "sealed": {
+              "v": 1,
+              "kid": "kx-1",
+              "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+              "ct": "fonYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+            },
+            "bound": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "B's identity secret beside A's address",
+          "input": {
+            "sealed": {
+              "v": 1,
+              "kid": "kx-1",
+              "enc": "4rEFeXCLaYpHPKZnKF9dBfMk1WzRuRvdoQCSAf05my4",
+              "ct": "8UAWaW6jjFlnNyOaky0tMaCr5cAxrOXEN-KI9BDW_4WkUZdei5kTAsVgJapnt-cf"
+            },
+            "bound": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bundle_address_mismatch"
+          }
+        },
+        {
+          "name": "not a seal of this version",
+          "input": {
+            "sealed": {
+              "v": 2,
+              "kid": "kx-1",
+              "enc": "f-76jLrFm775WcRppgqw-5FFBpyHRuUyI3QESZFZmkk",
+              "ct": "f4nYkOKypYya8zYKAZnd2Cd-9xlN39axjzgbmjuIIooWDjJavAD8VWhmsN-CUNQU"
+            },
+            "bound": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx"
+            },
+            "seal_private_key": "bdd7378541a7d9dcd4d95bbe6921c2ef75e2a0113e47fa83cbcf5530fb1557a8"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kx03",
+      "category": "handover",
+      "description": "the opener hands A's identity secret to the frame for one takeover of A's binding; the frame's key opens it",
+      "input": {
+        "handover": {
+          "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+          "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+        },
+        "fields": {
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+          "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+          "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+        },
+        "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "ephemeral_ikm": "f60e97d2e59f9e5d7a0e55a54f9b31bbf38c8ced3bc083787c101680a2f28752"
+      },
+      "expected": {
+        "aad": "oc-keys:handover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\ntakeover_id: 6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0\nframe_key: KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc\n",
+        "handover": {
+          "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+          "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+        },
+        "ok": true,
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2"
+      }
+    },
+    {
+      "id": "kx04",
+      "category": "handover_refused",
+      "description": "a handover opens only under every line it is bound to, with the frame key it was sealed to",
+      "cases": [
+        {
+          "name": "did_oc changed",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:fedcba9876543210fedcba9876543210",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "address changed",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "binding changed",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "takeover_id changed",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "frame_key changed",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "4VhUrMXZeapUr4vxQOnIHA11-tjF6qz-x0lcDjKYaDE"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "another frame's private key",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "85fe662de6890e5de99b61b00469e63e8cbb326a0a7bac7bcbbef373e1a4840e"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "ciphertext bit flipped",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mF-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "open_failed"
+          }
+        },
+        {
+          "name": "B's identity secret under A's fields",
+          "input": {
+            "handover": {
+              "enc": "xe716HIf4iON94nOgXlyId1wiiHnJXFCQEy99jdbGhg",
+              "ciphertext": "27EV7adBnRQOfIXlK3qk2BXd159yqvppip9sU_usBpf8-RFgzd-EsETmZqTOaqQ4"
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bundle_address_mismatch"
+          }
+        },
+        {
+          "name": "not a handover",
+          "input": {
+            "handover": {
+              "enc": "rPiv6H-a-rFy9zw3bBsdbXt7APd-0KO-OHqwyBaTdF4",
+              "ciphertext": "mV-xlRH-uatootqE18sfjwXHHhVm8Ozp0u-cmfF0cuFNHj86XPq_TOf23UjFtKgn",
+              "v": 1
+            },
+            "fields": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+              "takeover_id": "6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0",
+              "frame_key": "KsD_NJrWtvWES-9EKGrCNXypJYEvU12tcphWE4lfXyc"
+            },
+            "frame_private_key": "2ad7e7da7d73aead2baf6927c90bce0546db41917467e55cc3d2ac2667b29bdb"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kx05",
+      "category": "authorize",
+      "description": "the text A's identity address signs to change A's lock credentials after takeover, with that signature",
+      "cases": [
+        {
+          "name": "add_passkey",
+          "input": {
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "operation": "add_passkey",
+            "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+            "nonce": "af3c62fb379610badcf5c370b4e84d23737eac72816d4719f765fdb549e4b171"
+          },
+          "expected": {
+            "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: add_passkey\ncredential_id: wwqc33JT8jl3Si4y_RUjjg\nnonce: af3c62fb379610badcf5c370b4e84d23737eac72816d4719f765fdb549e4b171\naudience: ochk.io\n",
+            "address_sig": "AkcwRAIgUHIRCRZGcNUy/IfipPqxpH/9bFD6prwNKluXhsB4rrECIAVW3fYPSMQT5wpXdJUBh0GebRVnzoaSLCTWurM3mBvzASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
+          }
+        },
+        {
+          "name": "phrase_copy",
+          "input": {
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "operation": "phrase_copy",
+            "nonce": "d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb"
+          },
+          "expected": {
+            "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: phrase_copy\ncredential_id: -\nnonce: d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb\naudience: ochk.io\n",
+            "address_sig": "AkgwRQIhAKSK3+mAACjUKDJ2zSnPFbDkuaE2xJ5KrkXngMlOYMFiAiAIqWn7WIGefLE5dI/ga01VZi/Bc3GXXZTnwPzhS/9LswEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kx06",
+      "category": "takeover_request",
+      "description": "what the frame sends once it holds A's identity secret: kr03's takeover and A's two signatures, before the issuer's. BIP-340 draws fresh aux bytes, so another nostr_sig that verifies is as good",
+      "input": {
+        "binding": {
+          "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+          "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+          "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+          "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+        },
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "issuer": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+        "since": {
+          "height": 977100,
+          "block": "00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783"
+        }
+      },
+      "expected": {
+        "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+        "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+        "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+      }
     }
   ]
 }

@@ -425,12 +425,69 @@ The wallet can still sign as itself, so its coins weigh for both addresses:
 a verifier that counts people rather than addresses treats a linked pair as
 one.
 
-## §7 Vectors
+## §7 The handover
 
-`test-vectors/keys-v1.json`: 92 vectors (derivation `kd`, lock and open `kl`,
+At takeover, orangecheck's sealed copy of I goes to the key frame without any
+party in between being able to read it, ochk.io included.
+
+- **The custody seal.** ochk.io seals each custodial I with HPKE base mode
+  (RFC 9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, `info`
+  `oc-custody:v1`, to a public key whose private key orangecheck holds off
+  ochk.io. The seal is `{ v: 1, kid, enc, ct }`. Its additional data is four
+  fields, each with a 4-byte big-endian length in front:
+  `oc-custody-seal:v1`, did_oc, address, kid.
+- **The opener** holds that private key. For one takeover attempt it opens the
+  seal, requires I to derive the bound address, and at once seals I again to
+  the frame's key: the same suite, `info` `oc-keys:handover:v1`. The
+  handover is `{ enc, ciphertext }`, and its additional data is these lines,
+  with one final LF:
+
+  ```
+  oc-keys:handover:v1
+  did_oc: did:oc:<32 hex>
+  address: <the identity address>
+  binding: <the custodial binding's record id>
+  takeover_id: <uuid, lowercase>
+  frame_key: <the frame's X25519 public key, unpadded base64url>
+  ```
+- **The frame** makes a fresh X25519 key pair for the attempt
+  (`newFrameKey`), keeps the private key in memory, and opens the handover
+  with it. The plaintext must be 32 bytes and derive the bound address; the
+  frame then checks I's Nostr key against the binding before it locks
+  anything.
+
+`openCustodySeal` and `openHandover` answer `{ ok: true, identitySecret }` or
+`{ ok: false, reason }`: `malformed`, `open_failed` (wrong key, or a changed
+ciphertext or field), or `bundle_address_mismatch`. `sealHandover` refuses a
+key that does not derive the fields' address. Both ends need WebCrypto's
+X25519.
+
+## §8 Authorizing a lock change
+
+After takeover, adding a passkey or making the phrase copy needs a live
+BIP-322 signature by the identity address, made in the frame, over this text,
+with one final LF. ochk.io issues the nonce once and checks the signature
+beside the session.
+
+```
+oc-keys:authorize:v1
+did_oc: did:oc:<32 hex>
+address: <the identity address>
+operation: add_passkey | phrase_copy
+credential_id: <the new passkey's credential id, unpadded base64url, or - for phrase_copy>
+nonce: <32 bytes, 64 lowercase hex>
+audience: ochk.io
+```
+
+The audience is `ochk.io` on every stack; each stack's one-time nonce is what
+keeps a signature to the stack that asked for it.
+
+## §9 Vectors
+
+`test-vectors/keys-v1.json`: 98 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
-`kw`, wallet link `kb` and its copies `kc`, publication `kn`), positive and
-negative, each with `id`, `category`, `description`, `input` and `expected`
+`kw`, wallet link `kb` and its copies `kc`, publication `kn`, and the
+handover and authorization `kx`), positive and negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
 - Every secret and private key in it is a **disclosed burn key**, derived from
@@ -458,9 +515,13 @@ Two cross-checks outside the TypeScript:
   the key-holder and signature rules over the records the vectors call good,
   and over each `unbound` case whose records are noise by their shape alone;
   and the wallet-link rule over every
-  `wallet_link` vector. It does no curve
-  math, so it takes signatures as given, and `wallet_link_copies` (copies
-  with bad signatures) is for a checker that can verify BIP-322.
+  `wallet_link` vector; and the handover, with its own HPKE written from
+  RFC 9180 and checked first against the CFRG vector in
+  `test/hpke-cfrg-vector.json`: every `kx` key pair from its seed, every
+  custody seal and handover rebuilt byte for byte and opened, every refusal,
+  and the authorization texts. Its only curve math is X25519, so it takes
+  signatures as given, and `wallet_link_copies` (copies with bad signatures)
+  is for a checker that can verify BIP-322.
 - `test/fedimint-xcheck/`: Fedimint's own HKDF crate and rust-bip39 print
   the root and client secrets `test/derive.test.ts` pins.
 
@@ -505,6 +566,23 @@ issueRetire({ didOc, address: keys.address, binding: bound.id, reason: 'withdraw
 // copy of the key only after `ok: true`. A fresh Nostr key publishes it, as every record.
 const request = signTakeover({ binding: bound.envelope, keys, issuer: issuer.address, since });
 const done = countersignTakeover(request, { binding: bound.envelope, issuer, ctx });
+```
+
+Between the two phases, the opener hands I to the frame (§7):
+
+```ts
+import { newFrameKey, openCustodySeal, openHandover, sealHandover } from '@orangecheck/keys';
+
+// In the frame: one key pair per attempt; its public half goes to ochk.io as frame_key.
+const frame = await newFrameKey();
+const fields = { didOc, address, binding: bindingId, takeoverId, frameKey: frame.publicKey };
+
+// In the opener, from the job ochk.io signed:
+const opened = await openCustodySeal(sealed, sealPrivateKey, { didOc, address });
+const handover = opened.ok ? await sealHandover(opened.identitySecret, fields) : null;
+
+// Back in the frame:
+const got = await openHandover(handover, frame.privateKey, fields); // { ok: true, identitySecret } or { ok: false, reason }
 ```
 
 `issuer` is `{ address, addressKey }`; an issue call refuses a key that is

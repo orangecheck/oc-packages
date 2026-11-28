@@ -1,0 +1,188 @@
+// The handover (README §7). The opener opens orangecheck's sealed copy of I and at once seals I
+// again to a key the key frame made for one takeover attempt, so nothing between them, ochk.io
+// included, ever holds I. HPKE base mode (RFC 9180), the suite of ochk.io's custody seal.
+import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core';
+
+import { fromB64url, toB64url, utf8 } from './bytes';
+import { deriveIdentity } from './derive';
+import { isDidOc, isMainnetP2wpkh } from './records';
+
+/** DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. */
+const SUITE = new CipherSuite({ kem: new DhkemX25519HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
+
+/** HPKE info of ochk.io's custody seal. */
+export const CUSTODY_SEAL_INFO = 'oc-custody:v1';
+/** HPKE info of the handover. */
+export const HANDOVER_INFO = 'oc-keys:handover:v1';
+
+const SEAL_AAD_HEADER = 'oc-custody-seal:v1';
+const KID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const RECORD_ID = /^[0-9a-f]{64}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type HandoverFailure =
+    | 'malformed' // not a seal or handover of this version, or a field is not well formed
+    | 'open_failed' // wrong key, or the ciphertext or a field it is bound to was changed
+    | 'bundle_address_mismatch'; // it opened, but I does not derive the address it is bound to
+
+export type HandoverOpened = { ok: true; identitySecret: Uint8Array } | { ok: false; reason: HandoverFailure };
+
+/** ochk.io's custody seal of I, as stored on the key row. */
+export interface CustodySeal {
+    v: 1;
+    kid: string;
+    /** The encapsulated key and the ciphertext, unpadded base64url. */
+    enc: string;
+    ct: string;
+}
+
+/** What a custody seal is bound to. Each field is length-prefixed (u32, big-endian). */
+export function custodySealAad(a: { didOc: string; address: string; kid: string }): Uint8Array {
+    const fields = [SEAL_AAD_HEADER, a.didOc, a.address, a.kid].map(utf8);
+    const out = new Uint8Array(fields.reduce((n, f) => n + 4 + f.length, 0));
+    const view = new DataView(out.buffer);
+    let at = 0;
+    for (const f of fields) {
+        view.setUint32(at, f.length);
+        out.set(f, at + 4);
+        at += 4 + f.length;
+    }
+    return out;
+}
+
+/** The fields a handover is bound to. */
+export interface HandoverFields {
+    didOc: string;
+    address: string;
+    /** The id of the custodial binding being taken over. */
+    binding: string;
+    takeoverId: string;
+    /** The frame's X25519 public key, 32 bytes, unpadded base64url: the handover's recipient. */
+    frameKey: string;
+}
+
+function fieldsOk(f: HandoverFields): boolean {
+    return (
+        !!f &&
+        isDidOc(f.didOc) &&
+        isMainnetP2wpkh(f.address) &&
+        typeof f.binding === 'string' &&
+        RECORD_ID.test(f.binding) &&
+        typeof f.takeoverId === 'string' &&
+        UUID.test(f.takeoverId) &&
+        fromB64url(f.frameKey)?.length === 32
+    );
+}
+
+/** The additional data a handover is sealed under: LF-separated lines with one final LF. */
+export function handoverAad(f: HandoverFields): Uint8Array {
+    const lines = [
+        HANDOVER_INFO,
+        `did_oc: ${f.didOc}`,
+        `address: ${f.address}`,
+        `binding: ${f.binding}`,
+        `takeover_id: ${f.takeoverId}`,
+        `frame_key: ${f.frameKey}`,
+    ];
+    return utf8(lines.join('\n') + '\n');
+}
+
+/** A handover as ochk.io relays it. */
+export interface Handover {
+    enc: string;
+    ciphertext: string;
+}
+
+function exactKeys(o: unknown, keys: string[]): o is Record<string, unknown> {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+    return Object.keys(o).sort().join() === [...keys].sort().join();
+}
+
+async function privateKey(k: Uint8Array | CryptoKey): Promise<CryptoKey | null> {
+    if (!(k instanceof Uint8Array)) return k;
+    if (k.length !== 32) return null;
+    try {
+        return await SUITE.kem.deserializePrivateKey(k);
+    } catch {
+        return null;
+    }
+}
+
+async function open(
+    key: Uint8Array | CryptoKey,
+    info: string,
+    enc: string,
+    ct: string,
+    aad: Uint8Array,
+    address: string
+): Promise<HandoverOpened> {
+    const encBytes = fromB64url(enc);
+    const ctBytes = fromB64url(ct);
+    const recipientKey = await privateKey(key);
+    if (!encBytes || encBytes.length !== 32 || !ctBytes || !recipientKey) return { ok: false, reason: 'malformed' };
+    let plain: Uint8Array;
+    try {
+        plain = new Uint8Array(await SUITE.open({ recipientKey, enc: encBytes, info: utf8(info) }, ctBytes, aad));
+    } catch {
+        return { ok: false, reason: 'open_failed' };
+    }
+    if (plain.length !== 32) return { ok: false, reason: 'malformed' };
+    if (deriveIdentity(plain).address !== address) return { ok: false, reason: 'bundle_address_mismatch' };
+    return { ok: true, identitySecret: plain };
+}
+
+/** In the opener: opens the custody seal of the account and address with the private key its kid names. */
+export async function openCustodySeal(
+    sealed: CustodySeal,
+    sealPrivateKey: Uint8Array | CryptoKey,
+    bound: { didOc: string; address: string }
+): Promise<HandoverOpened> {
+    if (!exactKeys(sealed, ['v', 'kid', 'enc', 'ct']) || sealed.v !== 1) return { ok: false, reason: 'malformed' };
+    if (typeof sealed.kid !== 'string' || !KID.test(sealed.kid)) return { ok: false, reason: 'malformed' };
+    if (!isDidOc(bound?.didOc) || !isMainnetP2wpkh(bound?.address)) return { ok: false, reason: 'malformed' };
+    const aad = custodySealAad({ ...bound, kid: sealed.kid });
+    return open(sealPrivateKey, CUSTODY_SEAL_INFO, sealed.enc, sealed.ct, aad, bound.address);
+}
+
+/** In the opener: seals I to the frame's key, bound to the attempt. I must derive the fields' address. */
+export async function sealHandover(
+    identitySecret: Uint8Array,
+    fields: HandoverFields,
+    /** Only for reproducible vectors; leave it out. */
+    ephemeralIkm?: Uint8Array
+): Promise<Handover> {
+    if (!fieldsOk(fields)) throw new TypeError('the handover fields are not well formed');
+    if (!(identitySecret instanceof Uint8Array) || identitySecret.length !== 32) {
+        throw new TypeError('identity secret must be 32 bytes');
+    }
+    if (deriveIdentity(identitySecret).address !== fields.address) {
+        throw new Error('the identity secret does not derive this address');
+    }
+    const recipientPublicKey = await SUITE.kem.deserializePublicKey(fromB64url(fields.frameKey)!);
+    const { enc, ct } = await SUITE.seal(
+        { recipientPublicKey, info: utf8(HANDOVER_INFO), ...(ephemeralIkm ? { ekm: ephemeralIkm } : {}) },
+        identitySecret,
+        handoverAad(fields)
+    );
+    return { enc: toB64url(new Uint8Array(enc)), ciphertext: toB64url(new Uint8Array(ct)) };
+}
+
+/** In the frame: opens the handover with the attempt's private key; the frame then checks I's Nostr key itself. */
+export async function openHandover(
+    handover: Handover,
+    framePrivateKey: Uint8Array | CryptoKey,
+    fields: HandoverFields
+): Promise<HandoverOpened> {
+    if (!exactKeys(handover, ['enc', 'ciphertext']) || !fieldsOk(fields)) return { ok: false, reason: 'malformed' };
+    if (typeof handover.enc !== 'string' || typeof handover.ciphertext !== 'string') {
+        return { ok: false, reason: 'malformed' };
+    }
+    return open(framePrivateKey, HANDOVER_INFO, handover.enc, handover.ciphertext, handoverAad(fields), fields.address);
+}
+
+/** In the frame: a fresh X25519 key pair for one attempt. `publicKey` is the frame_key; `privateKey` stays in memory. */
+export async function newFrameKey(): Promise<{ privateKey: CryptoKey; publicKey: string }> {
+    const pair = await SUITE.kem.generateKeyPair();
+    const publicKey = toB64url(new Uint8Array(await SUITE.kem.serializePublicKey(pair.publicKey)));
+    return { privateKey: pair.privateKey, publicKey };
+}
