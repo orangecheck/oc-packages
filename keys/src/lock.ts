@@ -7,7 +7,7 @@ import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha2';
 
 import { concat, equal, fromB64url, toB64url, utf8 } from './bytes';
-import { deriveIdentity, mnemonicToSecret } from './derive';
+import { addressOfSecret, mnemonicToSecret } from './derive';
 import { isDidOc } from './records';
 
 /** The one PRF eval input every lock passkey is asked for: SHA-256("oc-keys/v1 prf"). */
@@ -75,7 +75,7 @@ function checkContext(didOc: string, identitySecret: Uint8Array, walletSecret: U
     check32(walletSecret, 'wallet secret');
     // Two draws, never one: W under I's bytes would put money on a key orangecheck may have held.
     if (equal(identitySecret, walletSecret)) throw new TypeError('the wallet secret must not be the identity secret');
-    return deriveIdentity(identitySecret).address;
+    return addressOfSecret(identitySecret);
 }
 
 /** Lock {I, W} under one passkey. Every passkey of the account locks the same pair. */
@@ -159,10 +159,19 @@ export function openWithPasskey(copy: unknown, prfOutput: Uint8Array): Opened {
     const read = readCopy(copy, 'passkey');
     if (!read || !(prfOutput instanceof Uint8Array) || prfOutput.length !== 32) return { ok: false, reason: 'malformed' };
     const plain = decrypt(passkeyKek(prfOutput), read.nonce, lockAad(read.c), read.ct);
-    if (!plain || plain.length !== 64) return { ok: false, reason: 'lock_open_failed' };
+    if (!plain || plain.length !== 64) {
+        plain?.fill(0);
+        return { ok: false, reason: 'lock_open_failed' };
+    }
     const identitySecret = plain.slice(0, 32);
-    if (deriveIdentity(identitySecret).address !== read.c.address) return { ok: false, reason: 'bundle_address_mismatch' };
-    return { ok: true, identitySecret, walletSecret: plain.slice(32) };
+    const walletSecret = plain.slice(32);
+    plain.fill(0);
+    if (addressOfSecret(identitySecret) !== read.c.address) {
+        identitySecret.fill(0);
+        walletSecret.fill(0);
+        return { ok: false, reason: 'bundle_address_mismatch' };
+    }
+    return { ok: true, identitySecret, walletSecret };
 }
 
 /** Open the phrase copy with the 24 words, which are W. Never throws on a bad copy or phrase. */
@@ -172,7 +181,15 @@ export function openWithPhrase(copy: unknown, mnemonic: string): Opened {
     const walletSecret = mnemonicToSecret(mnemonic);
     if (!walletSecret) return { ok: false, reason: 'phrase_invalid' };
     const plain = decrypt(phraseKek(walletSecret), read.nonce, lockAad(read.c), read.ct);
-    if (!plain || plain.length !== 32) return { ok: false, reason: 'lock_open_failed' };
-    if (deriveIdentity(plain).address !== read.c.address) return { ok: false, reason: 'bundle_address_mismatch' };
+    if (!plain || plain.length !== 32) {
+        plain?.fill(0);
+        walletSecret.fill(0);
+        return { ok: false, reason: 'lock_open_failed' };
+    }
+    if (addressOfSecret(plain) !== read.c.address) {
+        plain.fill(0);
+        walletSecret.fill(0);
+        return { ok: false, reason: 'bundle_address_mismatch' };
+    }
     return { ok: true, identitySecret: plain, walletSecret };
 }

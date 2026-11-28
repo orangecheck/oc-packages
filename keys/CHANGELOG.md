@@ -16,6 +16,7 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - The handover (README §7): `openCustodySeal` for the opener, `sealHandover`,
   and `newFrameKey` and `openHandover` for the key frame, on HPKE base mode
   with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. Its X25519
-  does not need WebCrypto's.
+  does not need WebCrypto's. A private key is its 32 bytes, or the frame's as
+  `newFrameKey` made it; any other key object is `malformed`.
 - `test-vectors/keys-v1.json`: 97 vectors, the `kx` handover vectors
   among them.

@@ -6,7 +6,7 @@ import { Aes256Gcm, CipherSuite, HkdfSha256 } from '@hpke/core';
 import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
 
 import { fromB64url, toB64url, utf8 } from './bytes';
-import { identityKeys } from './derive';
+import { addressOfSecret } from './derive';
 import { isDidOc, isMainnetP2wpkh } from './records';
 
 /** DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. */
@@ -100,8 +100,13 @@ function exactKeys(o: unknown, keys: string[]): o is Record<string, unknown> {
     return Object.keys(o).sort().join() === [...keys].sort().join();
 }
 
-async function privateKey(k: Uint8Array | CryptoKey): Promise<CryptoKey | null> {
-    if (!(k instanceof Uint8Array)) return k;
+declare const FRAME_KEY: unique symbol;
+/** The frame's private key for one attempt, as newFrameKey makes it. No other key object stands in for it. */
+export type FramePrivateKey = { readonly [FRAME_KEY]: true };
+const FRAME_KEYS = new WeakSet<object>();
+
+async function privateKey(k: Uint8Array | FramePrivateKey): Promise<CryptoKey | null> {
+    if (!(k instanceof Uint8Array)) return FRAME_KEYS.has(k) ? (k as unknown as CryptoKey) : null;
     if (k.length !== 32) return null;
     try {
         return await SUITE.kem.deserializePrivateKey(k);
@@ -110,16 +115,8 @@ async function privateKey(k: Uint8Array | CryptoKey): Promise<CryptoKey | null> 
     }
 }
 
-/** The address I derives; the private keys found on the way are zeroed. */
-function addressOf(identitySecret: Uint8Array): string {
-    const keys = identityKeys(identitySecret);
-    keys.addressKey.fill(0);
-    keys.nostrKey.fill(0);
-    return keys.address;
-}
-
 async function open(
-    key: Uint8Array | CryptoKey,
+    key: Uint8Array | FramePrivateKey,
     info: string,
     enc: string,
     ct: string,
@@ -140,7 +137,7 @@ async function open(
         plain.fill(0);
         return { ok: false, reason: 'malformed' };
     }
-    if (addressOf(plain) !== address) {
+    if (addressOfSecret(plain) !== address) {
         plain.fill(0);
         return { ok: false, reason: 'bundle_address_mismatch' };
     }
@@ -150,9 +147,10 @@ async function open(
 /** In the opener: opens the custody seal of the account and address with the private key its kid names. */
 export async function openCustodySeal(
     sealed: CustodySeal,
-    sealPrivateKey: Uint8Array | CryptoKey,
+    sealPrivateKey: Uint8Array,
     bound: { didOc: string; address: string }
 ): Promise<HandoverOpened> {
+    if (!(sealPrivateKey instanceof Uint8Array)) return { ok: false, reason: 'malformed' };
     if (!exactKeys(sealed, ['v', 'kid', 'enc', 'ct']) || sealed.v !== 1) return { ok: false, reason: 'malformed' };
     if (typeof sealed.kid !== 'string' || !KID.test(sealed.kid)) return { ok: false, reason: 'malformed' };
     if (!isDidOc(bound?.didOc) || !isMainnetP2wpkh(bound?.address)) return { ok: false, reason: 'malformed' };
@@ -171,7 +169,7 @@ export async function sealHandover(
     if (!(identitySecret instanceof Uint8Array) || identitySecret.length !== 32) {
         throw new TypeError('identity secret must be 32 bytes');
     }
-    if (addressOf(identitySecret) !== fields.address) {
+    if (addressOfSecret(identitySecret) !== fields.address) {
         throw new Error('the identity secret does not derive this address');
     }
     const recipientPublicKey = await SUITE.kem.deserializePublicKey(fromB64url(fields.frameKey)!);
@@ -186,7 +184,7 @@ export async function sealHandover(
 /** In the frame: opens the handover with the attempt's private key; the frame then checks I's Nostr key itself. */
 export async function openHandover(
     handover: Handover,
-    framePrivateKey: Uint8Array | CryptoKey,
+    framePrivateKey: Uint8Array | FramePrivateKey,
     fields: HandoverFields
 ): Promise<HandoverOpened> {
     if (!exactKeys(handover, ['enc', 'ciphertext']) || !fieldsOk(fields)) return { ok: false, reason: 'malformed' };
@@ -197,8 +195,9 @@ export async function openHandover(
 }
 
 /** In the frame: a fresh X25519 key pair for one attempt. `publicKey` is the frame_key; `privateKey` stays in memory. */
-export async function newFrameKey(): Promise<{ privateKey: CryptoKey; publicKey: string }> {
+export async function newFrameKey(): Promise<{ privateKey: FramePrivateKey; publicKey: string }> {
     const pair = await SUITE.kem.generateKeyPair();
     const publicKey = toB64url(new Uint8Array(await SUITE.kem.serializePublicKey(pair.publicKey)));
-    return { privateKey: pair.privateKey, publicKey };
+    FRAME_KEYS.add(pair.privateKey);
+    return { privateKey: pair.privateKey as unknown as FramePrivateKey, publicKey };
 }

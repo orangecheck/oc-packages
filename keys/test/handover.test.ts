@@ -228,7 +228,35 @@ describe('the handover', () => {
         expect(c).toEqual(d);
     });
 
-    it("opens with the frame's own CryptoKey from newFrameKey", async () => {
+    it('takes a private key as its 32 bytes or as newFrameKey made it; any other key object is malformed', async () => {
+        const f = await fields();
+        const h = await sealHandover(I, f);
+        const raw = (await frame).privateKey;
+        const recipientPublicKey = await SUITE.kem.deserializePublicKey(fromB64url((await frame).publicKey)!);
+        const aad = custodySealAad({ didOc: DID, address: ADDRESS, kid: 'kx-1' });
+        const sealed = await SUITE.seal({ recipientPublicKey, info: utf8(CUSTODY_SEAL_INFO) }, I, aad);
+        const [enc, ct] = [toB64url(bytes(sealed.enc)), toB64url(bytes(sealed.ct))];
+        const seal: CustodySeal = { v: 1, kid: 'kx-1', enc, ct };
+        const bound = { didOc: DID, address: ADDRESS };
+        expect((await openHandover(h, raw, f)).ok).toBe(true);
+        expect((await openCustodySeal(seal, raw, bound)).ok).toBe(true);
+        const pkcs8 = new Uint8Array([...fromHex('302e020100300506032b656e04220420')!, ...raw]);
+        const others: unknown[] = [
+            await NATIVE.kem.deserializePrivateKey(raw),
+            await globalThis.crypto.subtle.importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits']),
+            await SUITE.kem.deserializePrivateKey(raw),
+            {},
+            'key',
+        ];
+        const malformed = { ok: false, reason: 'malformed' };
+        for (const k of others) {
+            expect(await openHandover(h, k as never, f)).toEqual(malformed);
+            expect(await openCustodySeal(seal, k as never, bound)).toEqual(malformed);
+        }
+        expect(await openCustodySeal(seal, (await newFrameKey()).privateKey as never, bound)).toEqual(malformed);
+    });
+
+    it("opens with the frame's own key from newFrameKey", async () => {
         const k = await newFrameKey();
         expect(fromB64url(k.publicKey)!.length).toBe(32);
         const f = { ...(await fields()), frameKey: k.publicKey };

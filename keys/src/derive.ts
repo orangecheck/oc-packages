@@ -94,6 +94,14 @@ export function identityKeysFromMnemonic(mnemonic: string): IdentityKeys {
     };
 }
 
+/** The address I derives, with the private keys found on the way zeroed. Not exported from the package. */
+export function addressOfSecret(identitySecret: Uint8Array): string {
+    const keys = identityKeys(identitySecret);
+    keys.addressKey.fill(0);
+    keys.nostrKey.fill(0);
+    return keys.address;
+}
+
 /** The public half of identityKeys. */
 export function deriveIdentity(identitySecret: Uint8Array): Identity {
     const { address, nostr, npub } = identityKeys(identitySecret);
