@@ -8,6 +8,7 @@ import { Aes256Gcm, CipherSuite, HkdfSha256 } from '@hpke/core';
 import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
 import { addressFromPrivateKey, signMessage } from '@orangecheck/bip322';
 import { gcm } from '@noble/ciphers/aes';
+import { ed25519 } from '@noble/curves/ed25519';
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 
@@ -23,6 +24,7 @@ import {
 } from '../src/derive';
 import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandover } from '../src/handover';
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
+import { jobText, requestText, type OpenerJobFields } from '../src/opener';
 import {
     bindingRecord,
     CUSTODIAL_TRUST,
@@ -540,6 +542,65 @@ export async function buildVectors(): Promise<unknown> {
         fields: lines(f),
         frame_private_key: toHex(key),
     });
+    // ── the opener's texts ──
+    // The job ochk.io signs for kx03's handover, and the opener's calls, each by its own Ed25519 key.
+    const HANDOVER_SIGNER = { kid: 'ko-handover-1', seed: label('handover signing key') };
+    const OPENER_SIGNER = { kid: 'ko-opener-1', seed: label('opener signing key') };
+    const edPublic = (k: { seed: Uint8Array }) => toB64url(ed25519.getPublicKey(k.seed));
+    const edSign = (text: string, k: { seed: Uint8Array }) => toB64url(ed25519.sign(utf8(text), k.seed));
+    const HANDOVER_ID = '3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+    const jobA: OpenerJobFields = {
+        handover_id: HANDOVER_ID,
+        takeover_id: TAKEOVER_ID,
+        did_oc: DID_A,
+        address: idA.address,
+        binding: JSON.stringify(envBindingA),
+        binding_id: recordId(bindingA),
+        sealed: custodySealA,
+        frame_key: toB64url(frameKey.publicKey),
+        not_after: '2026-11-28T12:15:00.000Z',
+    };
+    const jobTextA = jobText(HANDOVER_SIGNER.kid, jobA);
+    const jobSigA = edSign(jobTextA, HANDOVER_SIGNER);
+    const jobCase = (name: string, kid: string, job: OpenerJobFields, sig = jobSigA) => ({
+        name,
+        input: { kid, job, sig },
+        expected: { verifies: false },
+    });
+    const POLL_PATH = '/api/internal/keys/handovers';
+    const ANSWER_PATH = `/api/internal/keys/handovers/${HANDOVER_ID}`;
+    const requestCase = (name: string, method: string, path: string, ts: string, body: string) => {
+        const text = requestText(OPENER_SIGNER.kid, method, path, ts, utf8(body));
+        return {
+            name,
+            input: { kid: OPENER_SIGNER.kid, method, path, ts, body },
+            expected: { body_sha256: toHex(sha256(utf8(body))), text, sig: edSign(text, OPENER_SIGNER) },
+        };
+    };
+    const requests = [
+        requestCase("the opener's poll", 'GET', POLL_PATH, '1795867200', ''),
+        requestCase(
+            'its answer, the handover',
+            'POST',
+            ANSWER_PATH,
+            '1795867203',
+            JSON.stringify({ takeover_id: TAKEOVER_ID, handover: handoverA })
+        ),
+        requestCase(
+            'its answer, a refusal',
+            'POST',
+            ANSWER_PATH,
+            '1795867204',
+            JSON.stringify({ takeover_id: TAKEOVER_ID, refused: 'not_custodial' })
+        ),
+    ];
+    const answer = requests[1]!;
+    const requestRefused = (name: string, change: Partial<typeof answer.input>, sig = answer.expected.sig) => ({
+        name,
+        input: { ...answer.input, ...change, sig },
+        expected: { verifies: false },
+    });
+
     // kr03's envelope before the issuer signs it: what signTakeover gives, with fixed BIP-340 aux bytes.
     const { issuer_sig: _issuerSig, ...takeoverRequestA } = envTakeoverA;
 
@@ -618,6 +679,8 @@ export async function buildVectors(): Promise<unknown> {
                 private_key: toHex(otherFrameKey.privateKey),
                 public_key: toB64url(otherFrameKey.publicKey),
             },
+            handover_signer: { kid: HANDOVER_SIGNER.kid, seed: toHex(HANDOVER_SIGNER.seed), public_key: edPublic(HANDOVER_SIGNER) },
+            opener: { kid: OPENER_SIGNER.kid, seed: toHex(OPENER_SIGNER.seed), public_key: edPublic(OPENER_SIGNER) },
         },
         vectors: [
             derivation('kd01', I_A, W_A, 'account A: identity address, Nostr key, wallet and Fedimint root'),
@@ -2371,6 +2434,55 @@ export async function buildVectors(): Promise<unknown> {
                     since: at(977100),
                 },
                 expected: takeoverRequestA,
+            },
+
+            {
+                id: 'ko01',
+                category: 'opener_job',
+                description:
+                    "the job ochk.io signs with its handover key for kx03's handover: its text, the stored binding by its SHA-256, and the Ed25519 signature the opener checks against its pin",
+                input: { kid: HANDOVER_SIGNER.kid, job: jobA },
+                expected: { binding_sha256: toHex(sha256(utf8(jobA.binding))), text: jobTextA, sig: jobSigA },
+            },
+            {
+                id: 'ko02',
+                category: 'opener_job_refused',
+                description: "ko01's signature verifies over no other job: every line is bound, and only the handover key signs one",
+                cases: [
+                    jobCase('another kid', 'ko-handover-2', jobA),
+                    jobCase('another handover_id', HANDOVER_SIGNER.kid, { ...jobA, handover_id: '3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e' }),
+                    jobCase('another takeover_id', HANDOVER_SIGNER.kid, { ...jobA, takeover_id: OTHER_TAKEOVER_ID }),
+                    jobCase('another did_oc', HANDOVER_SIGNER.kid, { ...jobA, did_oc: DID_B }),
+                    jobCase('another address', HANDOVER_SIGNER.kid, { ...jobA, address: idB.address }),
+                    jobCase('the binding with one more space', HANDOVER_SIGNER.kid, { ...jobA, binding: `${jobA.binding} ` }),
+                    jobCase('another binding_id', HANDOVER_SIGNER.kid, { ...jobA, binding_id: recordId(bindingB) }),
+                    jobCase('another seal kid', HANDOVER_SIGNER.kid, { ...jobA, sealed: { ...custodySealA, kid: 'kx-2' } }),
+                    jobCase('another enc', HANDOVER_SIGNER.kid, { ...jobA, sealed: { ...custodySealA, enc: custodySealMismatch.enc } }),
+                    jobCase('another ct', HANDOVER_SIGNER.kid, { ...jobA, sealed: { ...custodySealA, ct: flipBit(custodySealA.ct) } }),
+                    jobCase('another frame_key', HANDOVER_SIGNER.kid, { ...jobA, frame_key: toB64url(otherFrameKey.publicKey) }),
+                    jobCase('a later not_after', HANDOVER_SIGNER.kid, { ...jobA, not_after: '2026-11-28T12:15:01.000Z' }),
+                    jobCase("signed by the opener's key", HANDOVER_SIGNER.kid, jobA, edSign(jobTextA, OPENER_SIGNER)),
+                ],
+            },
+            {
+                id: 'ko03',
+                category: 'opener_request',
+                description:
+                    "the opener's calls to ochk.io: each text, the body by the SHA-256 of its exact bytes, and the Ed25519 signature ochk.io checks against its pin",
+                cases: requests,
+            },
+            {
+                id: 'ko04',
+                category: 'opener_request_refused',
+                description: "ko03's answer signature verifies over no other call: every line is bound, and only the opener's key signs one",
+                cases: [
+                    requestRefused('another kid', { kid: 'ko-opener-2' }),
+                    requestRefused('another method', { method: 'PUT' }),
+                    requestRefused('another path', { path: POLL_PATH }),
+                    requestRefused('a later time', { ts: '1795867205' }),
+                    requestRefused('the body with one more space', { body: `${answer.input.body} ` }),
+                    requestRefused("signed by the handover key", {}, edSign(answer.expected.text, HANDOVER_SIGNER)),
+                ],
             },
         ],
     };

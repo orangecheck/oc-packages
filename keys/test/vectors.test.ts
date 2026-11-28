@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { ed25519 } from '@noble/curves/ed25519';
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 import { verifySignature } from '@orangecheck/bip322';
@@ -14,6 +15,7 @@ import { fromB64url, fromHex, toHex, utf8 } from '../src/bytes';
 import { deriveIdentity, deriveWallet, fedimintClientSecret, fedimintRootSecret, identityKeys, secretToMnemonic } from '../src/derive';
 import { custodySealAad, handoverAad, openCustodySeal, openHandover, sealHandover, type HandoverFields } from '../src/handover';
 import { signTakeover } from '../src/issue';
+import { jobText, requestText } from '../src/opener';
 import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
 import {
     judgeSignature,
@@ -294,5 +296,55 @@ describe('handover vectors', () => {
         expect(
             ['custody_seal', 'custody_seal_refused', 'handover', 'handover_refused', 'takeover_request'].map(count)
         ).toEqual([1, 6, 1, 9, 1]);
+    });
+});
+
+describe('opener text vectors', () => {
+    const pinned = (name: string) => fromB64url(file.burn_keys[name].public_key)!;
+    const verifies = (sig: string, text: string, name: string) => ed25519.verify(fromB64url(sig)!, utf8(text), pinned(name));
+
+    it('holds burn keys whose public keys are their seeds', () => {
+        for (const name of ['handover_signer', 'opener']) {
+            const k = file.burn_keys[name];
+            expect(fromB64url(k.public_key)).toEqual(ed25519.getPublicKey(hex(k.seed)));
+        }
+    });
+
+    it.each<Case>(flat('opener_job'))('$label', (c: Any) => {
+        const text = jobText(c.input.kid, c.input.job);
+        expect(text).toBe(c.expected.text);
+        expect(text).toContain(`binding_sha256: ${c.expected.binding_sha256}\n`);
+        expect(toHex(sha256(utf8(c.input.job.binding)))).toBe(c.expected.binding_sha256);
+        expect(c.input.kid).toBe(file.burn_keys.handover_signer.kid);
+        expect(verifies(c.expected.sig, text, 'handover_signer')).toBe(true);
+        expect(verifies(c.expected.sig, text, 'opener')).toBe(false);
+    });
+
+    it.each<Case>(flat('opener_job_refused'))('$label', (c: Any) => {
+        const text = jobText(c.input.kid, c.input.job);
+        expect({ verifies: verifies(c.input.sig, text, 'handover_signer') }).toEqual(c.expected);
+    });
+
+    it.each<Case>(flat('opener_request'))('$label', (c: Any) => {
+        const i = c.input;
+        const text = requestText(i.kid, i.method, i.path, i.ts, utf8(i.body));
+        expect(text).toBe(c.expected.text);
+        expect(toHex(sha256(utf8(i.body)))).toBe(c.expected.body_sha256);
+        expect(i.kid).toBe(file.burn_keys.opener.kid);
+        expect(verifies(c.expected.sig, text, 'opener')).toBe(true);
+        expect(verifies(c.expected.sig, text, 'handover_signer')).toBe(false);
+    });
+
+    it.each<Case>(flat('opener_request_refused'))('$label', (c: Any) => {
+        const i = c.input;
+        const text = requestText(i.kid, i.method, i.path, i.ts, utf8(i.body));
+        expect({ verifies: verifies(i.sig, text, 'opener') }).toEqual(c.expected);
+    });
+
+    it('holds every opener category, so none silently stops being read', () => {
+        const count = (cat: string) => flat(cat).length;
+        expect(['opener_job', 'opener_job_refused', 'opener_request', 'opener_request_refused'].map(count)).toEqual([
+            1, 13, 3, 6,
+        ]);
     });
 });
