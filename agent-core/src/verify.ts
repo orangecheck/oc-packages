@@ -6,6 +6,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import {
     actionCanonicalBytes,
     actionCanonicalMessage,
+    anchorDigestOf,
     canonicalizeScopes,
     computeSubdelegationId,
     delegationCanonicalBytes,
@@ -344,16 +345,18 @@ export interface VerifyActionInput extends VerifyBase {
     maxChainDepth?: number;
     content?: Uint8Array;
     /**
-     * Verify an OTS proof commits `envelopeId` into the block at `blockHeight`.
-     * Same shape as @orangecheck/stamp-core. An anchor is used for revocation
-     * priority (SPEC §9.3) only when this returns true; without it every
-     * anchor is treated as absent.
+     * Verify an OTS proof commits `digest` into the block at `blockHeight`.
+     * `digest` is the envelope's anchor_digest (SPEC §5.6: its canonical
+     * message and its signature), never its id: a proof over the id anchors
+     * nothing. Same shape as @orangecheck/stamp-core. An anchor counts for
+     * revocation order (SPEC §9.3) only when this returns true; without it
+     * every anchor is absent.
      */
     verifyOtsAnchor?: (
         proofB64: string,
         blockHeight: number,
         blockHash: string,
-        envelopeId: string
+        digest: string
     ) => Promise<boolean>;
     /** If action and revocation are both OTS-anchored, pass a function that returns the comparable block height of each via proof parsing. Defaults: use envelope.ots.block_height. The height is still checked by verifyOtsAnchor. */
     resolveAnchorBlockHeight?: (env: ActionEnvelope | RevocationEnvelope) => number | null;
@@ -401,9 +404,13 @@ export async function verifyAction(input: VerifyActionInput): Promise<VerifyActi
 
 /**
  * Verify a past action as of its own `signed_at`, for an audit (SPEC §8.6).
- * The agent chose that time, so the verdict holds only if the claim is true:
- * `asOf.anchored` is false unless a verified OTS anchor fixes it. Never use
- * this to decide whether to act on an action now.
+ * The agent chose that time, so the verdict holds only if the claim is true;
+ * `asOf.anchor` is the block its signature existed by, if one verified, and
+ * never fixes `signed_at`. Revocations are ordered by SPEC §9.3: only an
+ * anchored one revokes, and an unanchored one dated at or before the action
+ * gives E_REVOCATION_UNPLACED, neither accepted nor refused. With several
+ * copies of one action, audit each: the lowest anchor gives the verdict.
+ * Never use this to decide whether to act on an action now.
  */
 export async function verifyActionAsOfSignedAt(
     input: VerifyActionAsOfSignedAtInput
@@ -581,10 +588,10 @@ async function verifyActionAt(
         );
     }
     // Anchor heights only count once the proof is verified against the
-    // envelope's own id; `ots` is outside the signature.
+    // envelope's anchor_digest (SPEC §5.6); `ots` is outside the signature.
     let actionAnchor: number | null;
     try {
-        actionAnchor = await verifiedAnchorHeight(a, a.id, input);
+        actionAnchor = await verifiedAnchorHeight(a, anchorDigestOf(reconstructedMessage, a.sig.value), input);
     } catch (e) {
         return err('E_MALFORMED', `anchor verifier threw: ${(e as Error).message}`);
     }
@@ -592,6 +599,9 @@ async function verifyActionAt(
     // check, affects nothing; it is skipped and counted.
     const revocations = (input.revocations ?? []).filter(isPlainObject) as RevocationEnvelope[];
     let revocationsSkipped = (input.revocations ?? []).length - revocations.length;
+    // Audit: each revocation (copies share its computed id) at its lowest
+    // verified anchor, or none (SPEC §9.3).
+    const auditOrder = new Map<string, { link: string; anchored: boolean }>();
     if (revocations.length > 0) {
         const allLinks: ChainLink[] = [rootHydrated, ...hydratedChain];
         for (const link of allLinks) {
@@ -612,17 +622,37 @@ async function verifyActionAt(
                 }
                 let revAnchor: number | null;
                 try {
-                    revAnchor = await verifiedAnchorHeight(rev, rr.id, input);
+                    revAnchor = await verifiedAnchorHeight(rev, anchorDigestOf(rr.canonicalMessage, rev.sig.value), input);
                 } catch (e) {
                     return err('E_MALFORMED', `anchor verifier threw: ${(e as Error).message}`);
                 }
-                if (revocationPrecedes(rev, revAnchor, a, actionAnchor)) {
-                    return err('E_REVOKED', `chain link ${link.id} was revoked by ${rr.id} before action was signed`);
+                if (now) {
+                    if (liveRevocationPrecedes(rev, revAnchor, a, actionAnchor)) {
+                        return err('E_REVOKED', `chain link ${link.id} was revoked by ${rr.id} before action was signed`);
+                    }
+                    // Live: a revocation already in effect refuses the action, however
+                    // early its signed_at claims to be.
+                    if (revAnchor !== null || new Date(rev.signed_at).getTime() <= now.getTime()) {
+                        return err('E_REVOKED', `chain link ${link.id} was revoked by ${rr.id}`);
+                    }
+                    continue;
                 }
-                // Live: a revocation already in effect refuses the action, however
-                // early its signed_at claims to be.
-                if (now && (revAnchor !== null || new Date(rev.signed_at).getTime() <= now.getTime())) {
-                    return err('E_REVOKED', `chain link ${link.id} was revoked by ${rr.id}`);
+                if (revAnchor !== null) {
+                    // An anchored revocation places itself: at or before the
+                    // action's block, or before an action with no anchor.
+                    if (actionAnchor === null || revAnchor <= actionAnchor) {
+                        return err(
+                            'E_REVOKED',
+                            `chain link ${link.id} was revoked by ${rr.id}, anchored at block ${revAnchor}` +
+                                (actionAnchor === null ? ', and the action has no verified anchor' : `, at or before the action's ${actionAnchor}`)
+                        );
+                    }
+                    auditOrder.set(rr.id, { link: link.id, anchored: true });
+                } else if (
+                    !auditOrder.has(rr.id) &&
+                    new Date(rev.signed_at).getTime() <= new Date(a.signed_at).getTime()
+                ) {
+                    auditOrder.set(rr.id, { link: link.id, anchored: false });
                 }
             }
         }
@@ -667,6 +697,17 @@ async function verifyActionAt(
         ) as typeof anchor;
     }
 
+    // Audit: a revocation no copy anchors, dated at or before the action, is
+    // placed by nothing (SPEC §9.3): neither accepted nor refused.
+    const unplaced = [...auditOrder].filter(([, v]) => !v.anchored);
+    if (unplaced.length > 0) {
+        const [rid, v] = unplaced[0]!;
+        return err(
+            'E_REVOCATION_UNPLACED',
+            `chain link ${v.link} has revocation ${rid}, not anchored and dated at or before the action: revocation time unknown`
+        );
+    }
+
     return {
         ok: true,
         envelope: a,
@@ -678,7 +719,7 @@ async function verifyActionAt(
         anchor,
         asOf: now
             ? { basis: 'now', now: now.toISOString() }
-            : { basis: 'signed_at', signedAt: a.signed_at, anchored: actionAnchor !== null },
+            : { basis: 'signed_at', signedAt: a.signed_at, anchor: actionAnchor === null ? null : { height: actionAnchor } },
         revocationsSkipped,
     };
 }
@@ -1184,23 +1225,23 @@ export async function verifySubdelegation(
  */
 async function verifiedAnchorHeight(
     env: ActionEnvelope | RevocationEnvelope,
-    id: string,
+    digest: string | null,
     input: Pick<VerifyActionInput, 'verifyOtsAnchor' | 'resolveAnchorBlockHeight'>
 ): Promise<number | null> {
-    if (env.ots?.status !== 'confirmed' || !input.verifyOtsAnchor) return null;
+    if (digest === null || env.ots?.status !== 'confirmed' || !input.verifyOtsAnchor) return null;
     const h = input.resolveAnchorBlockHeight ? input.resolveAnchorBlockHeight(env) : env.ots.block_height;
     const hash = env.ots.block_hash;
     if (h === null || h === undefined || !Number.isInteger(h) || !hash) return null;
-    return (await input.verifyOtsAnchor(env.ots.proof, h, hash, id)) ? h : null;
+    return (await input.verifyOtsAnchor(env.ots.proof, h, hash, digest)) ? h : null;
 }
 
 /**
- * True when the revocation takes effect at or before the action (SPEC §9.3).
- * Only verified anchors count for priority, on either side. An action without
- * one cannot prove priority over a revocation whose anchor verified; an anchor
- * that is only claimed is absent; anything else falls back to the signed times.
+ * Live only: true when the revocation takes effect at or before the action.
+ * Only verified anchors count, on either side; without both, the signed times
+ * decide, and the live check at `now` refuses whatever they say. An audit
+ * orders by SPEC §9.3's table instead.
  */
-function revocationPrecedes(
+function liveRevocationPrecedes(
     rev: RevocationEnvelope,
     revAnchor: number | null,
     action: ActionEnvelope,

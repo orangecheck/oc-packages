@@ -1,7 +1,8 @@
 // Verify every committed test vector in oc-agent-protocol/test-vectors/.
 // Most vectors' signatures are placeholders and are checked with signature
 // verification skipped; a vector with a signature_check (v67-v75) carries a real
-// one and is also verified with the real BIP-322 verifier.
+// one and is also verified with the real BIP-322 verifier. A vector with an
+// anchor_check (v81-v93) fixes SPEC §5.6's anchor digest and §9.3's audit order.
 
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -11,6 +12,8 @@ import { verifySignature } from '@orangecheck/bip322';
 import { describe, expect, it } from 'vitest';
 
 import {
+    actionAnchorDigest,
+    actionAnchorMessage,
     actionCanonicalMessage,
     canonicalizeScopes,
     computeActionId,
@@ -18,6 +21,8 @@ import {
     computeRevocationId,
     computeSubdelegationId,
     delegationCanonicalMessage,
+    revocationAnchorDigest,
+    revocationAnchorMessage,
     revocationCanonicalMessage,
     subdelegationCanonicalMessage,
 } from './canonical.js';
@@ -445,6 +450,83 @@ describe('oc-agent-protocol signed vectors, through the real BIP-322 verifier', 
         expect(accepted('action')).toEqual(all);
         expect(signed.some((v) => v.data.signature_check.expected.outcome === 'REJECT')).toBe(true);
     });
+});
+
+interface AnchorCheck {
+    anchor_message: string;
+    anchor_message_bytes_len: number;
+    anchor_digest: string;
+    revocations?: {
+        envelope: RevocationEnvelope;
+        canonical_message: string;
+        id: string;
+        anchor_message: string;
+        anchor_digest: string;
+    }[];
+    /** The proofs a verifier has checked: digest (or id) to block height. */
+    anchors: Record<string, number>;
+    expected?: { outcome: 'ok' | AgentErrorCode; action_anchor: number | null; revocation_anchor: number | null };
+    copies?: { sig_value: string; canonical_sig: string; anchor_digest: string }[];
+}
+
+type AnchorVector = ActionVector & { anchor_check: AnchorCheck; cross_refs: { delegation_vector: string } };
+
+describe('oc-agent-protocol anchor vectors (SPEC §5.6, §9.3), through the real BIP-322 verifier', () => {
+    const anchored = vectors.filter(
+        (v): v is { name: string; data: AnchorVector } => !!(v.data as { anchor_check?: unknown }).anchor_check
+    );
+    const byName = new Map(vectors.map((v) => [v.name, v.data]));
+
+    it('cover the digest, its re-encodings and every row of the order', () => {
+        if (vectors.length === 0) return;
+        expect(anchored.length).toBeGreaterThanOrEqual(13);
+        const outcomes = new Set(anchored.map((v) => v.data.anchor_check.expected?.outcome).filter(Boolean));
+        expect(outcomes).toEqual(new Set(['ok', 'E_REVOKED', 'E_REVOCATION_UNPLACED']));
+        expect(anchored.some((v) => (v.data.anchor_check.copies ?? []).length > 0)).toBe(true);
+    });
+
+    for (const { name, data } of anchored) {
+        const ac = data.anchor_check;
+        const env = data.expected.envelope;
+
+        it(`${name} — anchor message and digest from the signed fields and signature`, () => {
+            expect(actionAnchorMessage(env)).toBe(ac.anchor_message);
+            expect(new TextEncoder().encode(ac.anchor_message).length).toBe(ac.anchor_message_bytes_len);
+            expect(actionAnchorDigest(env)).toBe(ac.anchor_digest);
+            expect(ac.anchor_digest).not.toBe(env.id);
+            for (const r of ac.revocations ?? []) {
+                expect(revocationAnchorMessage(r.envelope)).toBe(r.anchor_message);
+                expect(revocationAnchorDigest(r.envelope)).toBe(r.anchor_digest);
+            }
+            for (const c of ac.copies ?? []) {
+                const copy = { ...env, sig: { ...env.sig, value: c.sig_value } };
+                expect(actionAnchorDigest(copy)).toBe(ac.anchor_digest);
+                expect(c.anchor_digest).toBe(ac.anchor_digest);
+            }
+        });
+
+        const exp = ac.expected;
+        if (!exp) continue;
+        it(`${name} — an audit gives ${exp.outcome}, the action anchored at ${exp.action_anchor ?? 'none'}`, async () => {
+            const cited = byName.get(data.cross_refs.delegation_vector) as DelegationVector | undefined;
+            if (cited?.kind !== 'delegation') throw new Error(`${name} cites no delegation vector`);
+            const base = {
+                action: env,
+                delegation: cited.expected.envelope,
+                verifyBip322: realBip322,
+                // Accepts exactly the proofs the vector lists, by the key it lists them under.
+                verifyOtsAnchor: async (_p: string, h: number, _b: string, digest: string) => ac.anchors[digest] === h,
+            };
+            const r = await verifyActionAsOfSignedAt({ ...base, revocations: (ac.revocations ?? []).map((x) => x.envelope) });
+            expect(r.ok ? 'ok' : r.code).toBe(exp.outcome);
+            const alone = await verifyActionAsOfSignedAt({ ...base, skipRevocationCheck: true });
+            expect(alone.ok && alone.asOf).toEqual({
+                basis: 'signed_at',
+                signedAt: env.signed_at,
+                anchor: exp.action_anchor === null ? null : { height: exp.action_anchor },
+            });
+        });
+    }
 });
 
 type PositiveVector =

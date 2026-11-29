@@ -9,6 +9,7 @@
 // identical bytes for identical structural inputs.
 
 import { sha256 } from '@noble/hashes/sha256';
+import { canonicalSignature } from '@orangecheck/bip322';
 import { canonicalize, hexEncode } from '@orangecheck/stamp-core/canonical';
 
 import { canonicalizeScope, parseScope, type Scope } from './scope.js';
@@ -175,4 +176,74 @@ export function canonicalRevocationBytes(env: RevocationEnvelope): Uint8Array {
 
 export function sha256Hex(bytes: Uint8Array): string {
     return hexEncode(sha256(bytes));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Anchor digest (SPEC §5.6)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The anchor message of a signed envelope (SPEC §5.6): its canonical message,
+ * an LF, and a `sig: ` line with the signature in standard padded base64, as
+ * `canonicalSignature` of `@orangecheck/bip322` decodes it. Null when the
+ * signature does not decode.
+ */
+export function anchorMessage(canonicalMessage: string, sigValue: unknown): string | null {
+    if (typeof sigValue !== 'string') return null;
+    const sig = canonicalSignature(sigValue);
+    return sig === null ? null : `${canonicalMessage}\nsig: ${sig}`;
+}
+
+function digestOf(message: string | null): string | null {
+    return message === null ? null : hexEncode(sha256(new TextEncoder().encode(message)));
+}
+
+function actionInput(env: ActionEnvelope): ActionCanonicalInput {
+    return {
+        address: env.signer.address,
+        content_hash: env.content.hash,
+        content_length: env.content.length,
+        content_mime: env.content.mime,
+        signed_at: env.signed_at,
+        delegation_id: env.delegation_id,
+        scope_exercised: env.scope_exercised,
+    };
+}
+
+function revocationInput(env: RevocationEnvelope): RevocationCanonicalInput {
+    return {
+        address: env.signer.address,
+        delegation_id: env.delegation_id,
+        reason: env.reason ?? '',
+        signed_at: env.signed_at,
+    };
+}
+
+/** SPEC §5.6 for an action, from its signed fields, never its stated `id`. */
+export function actionAnchorMessage(env: ActionEnvelope): string | null {
+    return anchorMessage(actionCanonicalMessage(actionInput(env)), env.sig?.value);
+}
+
+/** SPEC §5.6 for a revocation, from its signed fields, never its stated `id`. */
+export function revocationAnchorMessage(env: RevocationEnvelope): string | null {
+    return anchorMessage(revocationCanonicalMessage(revocationInput(env)), env.sig?.value);
+}
+
+/**
+ * The hex SHA-256 an OTS proof over this action must commit (SPEC §5.5): a
+ * proof over its `id` anchors nothing. Count it only for a copy whose
+ * signature verified.
+ */
+export function actionAnchorDigest(env: ActionEnvelope): string | null {
+    return digestOf(actionAnchorMessage(env));
+}
+
+/** As actionAnchorDigest, for a revocation (SPEC §9.2). */
+export function revocationAnchorDigest(env: RevocationEnvelope): string | null {
+    return digestOf(revocationAnchorMessage(env));
+}
+
+/** The digest of an anchor message already built. */
+export function anchorDigestOf(canonicalMessage: string, sigValue: unknown): string | null {
+    return digestOf(anchorMessage(canonicalMessage, sigValue));
 }
