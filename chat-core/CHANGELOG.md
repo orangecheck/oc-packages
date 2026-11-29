@@ -8,6 +8,19 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `resolveChannelChain` counts every version, the genesis
+  included, only by an authorized copy whose binding is live (OC Chat 0.6.0
+  SPEC §8.3.1). A version without one does not count, nor does any version
+  built on it, so a channel can resolve to an earlier version, or to none,
+  than it did in 0.2.8. The fork rank has two tiers: a version the founder
+  signed, then any other. `versions`, `chain[].signers` and `chain[].copies`
+  list only copies whose binding is live, and `authorizedCopy` answers null
+  for any other copy. A liveness read with no answer for any authorized
+  copy, not only the tip's, throws `UnansweredReadError`.
+- Runs `vc20` from OC Chat 0.6.0: 37 cases, six of them restated and six new.
+
 ## [0.2.8] — 2026-11-24
 
 ### Changed
