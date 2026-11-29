@@ -7,7 +7,7 @@ import { AUDIENCE, EMAIL, IDENTITY_KEY, keyed, plain, withoutIdentityKey } from 
 import { ISSUER, jwksFetch, mint, publicJwkB64 } from '../src/mint';
 
 /**
- * Plan §2, auth-core 2.35.0 and 2.22.0: an account carrying an identity key reads, through every
+ * Plan §2, auth-core 2.36.0, 2.35.0 and 2.22.0: an account carrying an identity key reads, through every
  * session reader, exactly as it read before, and never as a Bitcoin sign-in.
  */
 
@@ -75,27 +75,30 @@ describe.each([
     });
 });
 
-describe('auth-core 2.35.0 sign-in rules', () => {
+describe.each([
+    ['auth-core 2.36.0', latest as unknown as typeof current],
+    ['auth-core 2.35.0', current],
+] as const)('%s sign-in rules', (_name, ac) => {
     const cfg = { publicJwk: publicJwkB64, issuer: ISSUER };
-    const read = async (token: string) => (await current.verifySessionToken(token, cfg))!;
+    const read = async (token: string) => (await ac.verifySessionToken(token, cfg))!;
 
     it('reads the same sign-in facts: email, nothing else', async () => {
-        const before = current.readSignInFacts(await read(session.plain));
+        const before = ac.readSignInFacts(await read(session.plain));
         expect(before.amr).toEqual(['email']);
         expect(typeof before.auth_time).toBe('number');
-        expect(current.readSignInFacts(await read(session.keyed))).toEqual(before);
+        expect(ac.readSignInFacts(await read(session.keyed))).toEqual(before);
     });
 
     it('a site asking for an email sign-in still admits it', async () => {
         const rule = { audience: AUDIENCE, requireSignIn: { amr: ['email'] as const } };
-        expect((await current.checkOcToken(bound.plain, rule)).status).toBe('valid');
-        expect((await current.checkOcToken(bound.keyed, rule)).status).toBe('valid');
+        expect((await ac.checkOcToken(bound.plain, rule)).status).toBe('valid');
+        expect((await ac.checkOcToken(bound.keyed, rule)).status).toBe('valid');
     });
 
     it('a site asking for a Bitcoin sign-in admits neither', async () => {
         const rule = { audience: AUDIENCE, requireSignIn: { amr: ['bip322'] as const } };
         for (const t of [bound.plain, bound.keyed]) {
-            expect(await current.checkOcToken(t, rule)).toEqual({
+            expect(await ac.checkOcToken(t, rule)).toEqual({
                 status: 'invalid',
                 reason: 'insufficient_authentication',
             });
@@ -107,7 +110,7 @@ describe('auth-core 2.35.0 sign-in rules', () => {
         const tapped = (claims: Record<string, unknown>) => mint(claims, { step_up_at: at });
         const before = await read(await tapped(plain.token_claims));
         const after = await read(await tapped(keyed.token_claims));
-        expect(current.reproofFresh(before, { max_age_secs: 300 })).toBe(true);
-        expect(current.reproofFresh(after, { max_age_secs: 300 })).toBe(true);
+        expect(ac.reproofFresh(before, { max_age_secs: 300 })).toBe(true);
+        expect(ac.reproofFresh(after, { max_age_secs: 300 })).toBe(true);
     });
 });
