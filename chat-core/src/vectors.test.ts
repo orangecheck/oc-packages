@@ -318,6 +318,25 @@ describeVector('vc20 — every version counts only by a copy whose binding is li
         expect(one?.closedTips.map((t) => t.descriptorId)).toEqual([idOf('FC2_close_by_K2')]);
     });
 
+    it("names the founder's copies of each version, and the versions the fork rule overrules", async () => {
+        const keyOf = (name: string) => versions[name]!.pubkey;
+        const at = (r: Awaited<ReturnType<typeof resolveWith>>, name: string) =>
+            r?.versions.find((x) => x.descriptorId === idOf(name));
+        const live = ['bind_Q_KQ0', 'bind_O_KO', 'bind_O_KO2'];
+        const fork = ['QG_by_KQ0', 'QE1_by_O_KO', 'QV_removes_O_by_KQ0', 'QF1_by_O_KO2', 'QF2_by_O_KO2', 'QF3_by_O_KO2'];
+        const bare = await resolveWith(fork, live);
+        expect(at(bare, 'QE1_by_O_KO')?.founderSigners).toEqual([]);
+        expect(at(bare, 'QV_removes_O_by_KQ0')?.founderSigners).toEqual([keyOf('QV_removes_O_by_KQ0')]);
+        for (const n of fork) expect(at(bare, n)?.overruled).toBe(false);
+        const copied = await resolveWith([...fork, 'QE1_copy_by_founder_KQ0'], live);
+        expect(at(copied, 'QE1_by_O_KO')?.signers).toEqual([keyOf('QE1_copy_by_founder_KQ0'), keyOf('QE1_by_O_KO')]);
+        expect(at(copied, 'QE1_by_O_KO')?.founderSigners).toEqual([keyOf('QE1_copy_by_founder_KQ0')]);
+        for (const n of ['QF1_by_O_KO2', 'QF2_by_O_KO2', 'QF3_by_O_KO2']) expect(at(copied, n)?.overruled).toBe(true);
+        for (const n of ['QG_by_KQ0', 'QE1_by_O_KO', 'QV_removes_O_by_KQ0']) expect(at(copied, n)?.overruled).toBe(false);
+        expect(copied?.chain.map((x) => x.overruled)).toEqual([false, false, false]);
+        expect(copied?.chain[1]?.founderSigners).toEqual([keyOf('QE1_copy_by_founder_KQ0')]);
+    });
+
     for (const c of (v?.cases ?? []) as {
         name: string;
         versions: string[];

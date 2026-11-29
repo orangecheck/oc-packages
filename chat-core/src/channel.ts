@@ -602,9 +602,15 @@ export interface ResolvedVersion {
     descriptor: DescriptorContent;
     /** The keys of its authorized copies, the founder's first. */
     signers: string[];
+    /** The keys among `signers` whose copy the founder signed: while there is one,
+     *  the version ranks as the founder's at its fork. */
+    founderSigners: string[];
     /** The event ids of its authorized copies. A copy of the same content under any
      *  other key or event is not one: the id covers the content, not the signer. */
     copies: string[];
+    /** At some fork on its path a version ranks below a sibling, so the fork rule
+     *  overrules every branch through it, however long it grows. */
+    overruled: boolean;
 }
 
 export interface ResolvedChannel {
@@ -771,38 +777,40 @@ export async function resolveChannelChain(
     // founder's latest decision (e.g. before being removed) and outgrow it. So at
     // a fork, and among geneses, every branch through a version ranked below the
     // best is overruled, however long it grows.
+    // Siblings at a fork share a parent; the geneses of one channel are siblings
+    // under a virtual root (null). The best rank among each parent's resolving children:
+    const bestAt = new Map<string | null, number>();
+    for (const id of resolving) {
+        const parentId = nodes.get(id)!.content.supersedes;
+        bestAt.set(parentId, Math.min(bestAt.get(parentId) ?? 2, rank.get(id)!));
+    }
+    // Every version resolving has a resolving parent, so this walks resolving versions only.
+    const overruledMemo = new Map<string, boolean>();
     const overruled = (id: string): boolean => {
-        // Siblings at a fork share a parent; the geneses of one channel are
-        // siblings under a virtual root (null).
-        const beaten = (curId: string, parentId: string | null): boolean => {
-            let best = 2;
-            for (const [otherId, other] of nodes) {
-                if (other.content.supersedes === parentId && resolving.has(otherId)) {
-                    best = Math.min(best, rank.get(otherId)!);
-                }
-            }
-            return rank.get(curId)! > best;
-        };
-        let curId = id;
-        for (let cur = nodes.get(id); cur; cur = nodes.get(curId)) {
-            const parentId = cur.content.supersedes;
-            if (beaten(curId, parentId)) return true;
-            if (parentId === null) return false;
-            curId = parentId;
+        let o = overruledMemo.get(id);
+        if (o === undefined) {
+            const parentId = nodes.get(id)!.content.supersedes;
+            o = rank.get(id)! > bestAt.get(parentId)! || (parentId !== null && overruled(parentId));
+            overruledMemo.set(id, o);
         }
-        return false;
+        return o;
     };
 
+    const entry = (id: string): ResolvedVersion => {
+        const cs = copies.get(id)!;
+        return {
+            descriptorId: id,
+            descriptor: nodes.get(id)!.content,
+            signers: cs.map((c) => c.ev.pubkey),
+            founderSigners: cs.filter((c) => c.founder).map((c) => c.ev.pubkey),
+            copies: cs.map((c) => c.ev.id),
+            overruled: overruled(id),
+        };
+    };
     const chainTo = (id: string): ResolvedChannel['chain'] => {
         const out: ResolvedChannel['chain'] = [];
         for (let cur: string | null = id; cur; cur = nodes.get(cur)!.content.supersedes) {
-            const cs = copies.get(cur) ?? [];
-            out.unshift({
-                descriptorId: cur,
-                descriptor: nodes.get(cur)!.content,
-                signers: cs.map((c) => c.ev.pubkey),
-                copies: cs.map((c) => c.ev.id),
-            });
+            out.unshift(entry(cur));
         }
         return out;
     };
@@ -830,30 +838,21 @@ export async function resolveChannelChain(
     const closedTips = [...copies.keys()]
         .filter((id) => !superseded.has(id) && nodes.get(id)!.content.status === 'closed')
         .map((id) => ({ descriptorId: id, descriptor: nodes.get(id)!.content }));
-    let best: ResolvedChannel | null = null;
     let bestId: string | null = null;
-    for (const [id, cs] of copies) {
+    for (const id of copies.keys()) {
         if (superseded.has(id) || overruled(id)) continue;
-        const depth = depthCache.get(id)!;
-        if (bestId === null || beats(id, bestId)) {
-            best = {
-                descriptor: nodes.get(id)!.content,
-                descriptorId: id,
-                epochs: depth,
-                tipPubkey: cs[0]!.ev.pubkey,
-                chain: chainTo(id),
-                versions: [...copies].map(([vid, cs]) => ({
-                    descriptorId: vid,
-                    descriptor: nodes.get(vid)!.content,
-                    signers: cs.map((c) => c.ev.pubkey),
-                    copies: cs.map((c) => c.ev.id),
-                })),
-                closedTips,
-            };
-            bestId = id;
-        }
+        if (bestId === null || beats(id, bestId)) bestId = id;
     }
-    return best;
+    if (bestId === null) return null;
+    return {
+        descriptor: nodes.get(bestId)!.content,
+        descriptorId: bestId,
+        epochs: depthCache.get(bestId)!,
+        tipPubkey: copies.get(bestId)![0]!.ev.pubkey,
+        chain: chainTo(bestId),
+        versions: [...copies.keys()].map(entry),
+        closedTips,
+    };
 }
 
 /** Where one version event stands in a resolved channel. */

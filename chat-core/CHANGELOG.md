@@ -10,6 +10,14 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [0.3.0] — 2026-11-29
 
+### Added
+
+- `ResolvedVersion.founderSigners`, the keys among `signers` whose copy the
+  founder signed, and `ResolvedVersion.overruled`, whether the fork rule
+  overrules every branch through the version. A founder's client reads them to
+  find the versions its copies must carry, and the branches they must not
+  (OC Chat 0.6.0 SPEC §8.3.1).
+
 ### Changed
 
 - **Breaking:** `resolveChannelChain` counts every version, the genesis
@@ -21,8 +29,8 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
   list only copies whose binding is live, and `authorizedCopy` answers null
   for any other copy. A liveness read with no answer for any authorized
   copy, not only the tip's, throws `UnansweredReadError`.
-- Runs `vc20` from OC Chat 0.6.0: 43 cases, six of them restated and twelve new,
-  and checks that every closed tip it reports counts by a live copy.
+- Runs `vc20` from OC Chat 0.6.0: 45 cases, six of them restated and fourteen
+  new, and checks that every closed tip it reports counts by a live copy.
 
 ## [0.2.8] — 2026-11-24
 
