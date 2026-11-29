@@ -7,6 +7,32 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.0.0] — 2026-11-29
+
+OC Vote 0.3.0 (SPEC §4.6, §7.4): an anchored poll's ballot is anchored by a
+stamp over the signed ballot. A stamp over a `ballot_id` anchors nothing.
+
+### Changed (breaking)
+
+- `tally` takes `anchorOf(anchorDigest)` in place of `anchorHeight(ballotId)`.
+  It asks for each copy of a ballot whose signature verified, by that copy's
+  `anchor_digest`, and a ballot takes the lowest answer over its copies. A
+  2.x caller that still passes `anchorHeight` gets a thrown error for an
+  anchored poll, not a tally.
+- `ballotStampContent(ballot)` names the signed ballot: `content.hash` is
+  `sha256:<anchor_digest>` and `content.length` the length of the canonical
+  bytes it hashes, the signature in canonical text. It throws for a ballot
+  that is not signed yet.
+- `anchorHeightFromStamps(anchorDigest, stamps, verifyAnchor)` matches stamps
+  over that digest; a stamp over a `ballot_id` never matches.
+- `@orangecheck/bip322` 1.3.0 is now a dependency, for `canonicalSignature`.
+
+### Added
+
+- `ballotAnchorDigest(ballot)`: the SHA-256 of the ballot's canonical bytes
+  with its signature in canonical text (SPEC §7.4), so every base64 text of
+  one signature has one digest; `null` when `sig.value` does not decode.
+
 ## [2.2.1] — 2026-11-05
 
 ### Fixed

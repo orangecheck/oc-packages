@@ -3,7 +3,7 @@
 // Conformance gate: canonical bytes, content-addressed ids, tally output.
 // Any failure means this implementation has drifted from the spec. Most vectors'
 // signatures are placeholders and tally with signatures skipped; a vector with a
-// signature_check (v19-v24) carries real ones and tallies under the real verifier.
+// signature_check (v19-v24, v26, v27) carries real ones and tallies under the real verifier.
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { verifySignature } from '@orangecheck/bip322';
 import { describe, expect, it } from 'vitest';
 
+import { ballotAnchorDigest } from './anchor.js';
 import { canonicalBytes } from './canonical.js';
 import { pollId, ballotId, revealId } from './ids.js';
 import { commit } from './commit.js';
@@ -44,7 +45,7 @@ interface Vector {
         revealed_options?: Record<string, string>;
         /** Anchored polls (SPEC §4.6): the chain tip and H_close. */
         chain?: { tip_height: number; close_height: number | null };
-        /** Anchored polls: the verified anchor height per ballot_id. */
+        /** Anchored polls: the lowest verified anchor per stamped digest, the tally's anchorOf (SPEC §4.6). */
         anchors?: Record<string, number>;
     };
     expected: {
@@ -52,6 +53,8 @@ interface Vector {
         poll_canonical: string;
         ballot_ids: string[];
         ballot_canonicals: string[];
+        /** Anchored vectors: each ballot's anchor_digest (SPEC §7.4). */
+        anchor_digests?: string[];
         reveal_id?: string;
         reveal_canonical?: string;
         commits?: Record<string, string>;
@@ -65,18 +68,26 @@ interface Vector {
             expected_error?: string;
         };
     };
-    /** v19-v24: real signatures from a disclosed burn key, and the verdict each must get. */
+    /** v19-v24, v26, v27: real signatures from a disclosed burn key, and the verdict each must get. */
     signature_check?: {
         address_type: 'p2pkh' | 'p2sh_p2wpkh' | 'p2wpkh' | 'p2tr';
         format: 'bip137' | 'bip322-simple';
         poll: SignedCheck;
-        ballot: SignedCheck;
+        /** One ballot (v19-v24), or one check per input copy in order (v26, v27). */
+        ballot?: SignedCheck;
+        ballots?: SignedCheck[];
     };
 }
 
 interface SignedCheck {
     signed_message: string;
     expected: { outcome: 'ACCEPT' } | { outcome: 'REJECT'; error_code: 'E_BAD_SIG' };
+}
+
+/** A vector's ballot checks: its one `ballot`, or one per input copy. */
+function ballotChecksOf(sc: NonNullable<Vector['signature_check']>): SignedCheck[] {
+    if (sc.ballots && sc.ballot) throw new Error('signature_check gives both ballot and ballots');
+    return sc.ballots ?? (sc.ballot ? [sc.ballot] : []);
 }
 
 /** The real BIP-322 verifier, never a stub that answers true. */
@@ -104,7 +115,7 @@ describe('oc-vote-protocol conformance', () => {
                 ? {
                       closeHeight: chain.close_height,
                       tipHeight: chain.tip_height,
-                      anchorHeight: (id: string) => anchors?.[id] ?? null,
+                      anchorOf: (digest: string) => anchors?.[digest] ?? null,
                   }
                 : {};
             const exp = vector.expected;
@@ -124,6 +135,12 @@ describe('oc-vote-protocol conformance', () => {
             it('computes ballot_ids', () => {
                 expect(ballots.map(ballotId)).toEqual(exp.ballot_ids);
             });
+
+            if (exp.anchor_digests) {
+                it('computes anchor_digests over the signed ballots', () => {
+                    expect(ballots.map(ballotAnchorDigest)).toEqual(exp.anchor_digests);
+                });
+            }
 
             it('produces canonical ballot bytes', () => {
                 const actual = ballots.map((b) => {
@@ -169,14 +186,18 @@ describe('oc-vote-protocol conformance', () => {
 
             if (sc) {
                 const verdict = (c: SignedCheck) => (c.expected.outcome === 'ACCEPT' ? 'takes' : 'refuses');
-                it(`the real BIP-322 verifier ${verdict(sc.poll)} the ${sc.address_type} poll and ${verdict(sc.ballot)} the ballot`, async () => {
+                const ballotChecks = ballotChecksOf(sc);
+                it(`the real BIP-322 verifier ${verdict(sc.poll)} the ${sc.address_type} poll and ${ballotChecks.map(verdict).join(', ')} the ballot copies`, async () => {
                     expect(sc.poll.signed_message).toBe(exp.poll_id);
-                    expect(sc.ballot.signed_message).toBe(exp.ballot_ids[0]);
-                    const [ballot] = ballots;
-                    for (const [check, r] of [
+                    expect(ballotChecks).toHaveLength(ballots.length);
+                    const verdicts: [SignedCheck, Awaited<ReturnType<typeof verifyPoll>>][] = [
                         [sc.poll, await verifyPoll(poll, realBip322)],
-                        [sc.ballot, await verifyBallot(ballot!, realBip322)],
-                    ] as const) {
+                    ];
+                    for (const [i, check] of ballotChecks.entries()) {
+                        expect(check.signed_message).toBe(exp.ballot_ids[i]);
+                        verdicts.push([check, await verifyBallot(ballots[i]!, realBip322)]);
+                    }
+                    for (const [check, r] of verdicts) {
                         if (check.expected.outcome === 'ACCEPT') expect(r).toEqual({ ok: true });
                         else expect(r).toMatchObject({ ok: false, code: check.expected.error_code });
                     }
@@ -228,13 +249,14 @@ describe('oc-vote-protocol conformance', () => {
     it('signed vectors cover every address type, and refuse one tampered ballot and one tampered poll', () => {
         const checks = cases.flatMap(({ vector }) => (vector.signature_check ? [vector.signature_check] : []));
         const accepted = checks
-            .filter((c) => c.poll.expected.outcome === 'ACCEPT' && c.ballot.expected.outcome === 'ACCEPT')
+            .filter((c) => [c.poll, ...ballotChecksOf(c)].every((x) => x.expected.outcome === 'ACCEPT'))
             .map((c) => c.address_type);
         expect(new Set(accepted)).toEqual(new Set(['p2pkh', 'p2sh_p2wpkh', 'p2wpkh', 'p2tr']));
-        const refused = checks.flatMap((c) =>
-            (['poll', 'ballot'] as const).filter((part) => c[part].expected.outcome === 'REJECT')
-        );
-        expect(refused.sort()).toEqual(['ballot', 'poll']);
+        const refused = checks.flatMap((c) => [
+            ...(c.poll.expected.outcome === 'REJECT' ? ['poll'] : []),
+            ...ballotChecksOf(c).flatMap((x) => (x.expected.outcome === 'REJECT' ? ['ballot'] : [])),
+        ]);
+        expect(new Set(refused)).toEqual(new Set(['ballot', 'poll']));
     });
 });
 
