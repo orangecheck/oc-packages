@@ -166,6 +166,16 @@ describe('anchor_digest (SPEC §5.6)', () => {
         const r = revocation(d, BEFORE);
         expect(revocationAnchorDigest({ ...r, id: 'f'.repeat(64) })).toBe(revocationAnchorDigest(r));
     });
+
+    it('reads a missing or null reason as the empty reason it was signed over (SPEC 9.1)', () => {
+        const r = revocation(d, BEFORE);
+        const signed = revocationAnchorDigest(r);
+        expect(signed).not.toBeNull();
+        const { reason: _reason, ...missing } = r;
+        expect(revocationAnchorDigest(missing as RevocationEnvelope)).toBe(signed);
+        expect(revocationAnchorDigest({ ...r, reason: null as unknown as string })).toBe(signed);
+        expect(revocationAnchorDigest({ ...r, reason: 'key lost' })).not.toBe(signed);
+    });
 });
 
 describe('the audit order (SPEC §9.3)', () => {
