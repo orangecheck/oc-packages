@@ -637,23 +637,21 @@ export interface ChainReads {
     verifyBip322: VerifyBip322;
 }
 
-/** An authorized copy of a version: whether the founder signed it, and its binding
- *  (null for a pre-0.3.0 copy, authorized by a binding read from the relays). */
+/** An authorized copy of a version whose binding is live, and whether the founder signed it. */
 interface AuthorizedCopy {
     ev: NostrEvent;
     founder: boolean;
-    binding: VersionBinding | null;
 }
 
 /**
  * Walk the governance hash-chain over every version of a channel and return the
- * tip that resolves (§8.3.1). A version with a later version after it stands on
- * the binding its event carries; the last version of a chain also needs that
- * binding to be live, else the chain ends at the version before it. Competing
- * tips: a founder-signed branch at a fork wins, then a closed tip, then the
- * longest chain, then the freshest signed created_at, then the lowest
- * descriptor_id. Null if nothing resolves; UnansweredReadError if a liveness
- * read could not be answered.
+ * tip that resolves (§8.3.1). Every version, the genesis included, counts only
+ * by an authorized copy whose binding is live now (0.6.0); a chain ends at the
+ * version before the first one without such a copy. Competing tips: a
+ * founder-signed branch at a fork wins, then a closed tip, then the longest
+ * chain, then the freshest signed created_at, then the lowest descriptor_id.
+ * Null if nothing resolves; UnansweredReadError if a liveness read could not be
+ * answered.
  */
 export async function resolveChannelChain(
     events: NostrEvent[],
@@ -689,9 +687,24 @@ export async function resolveChannelChain(
         return bindings.get(ev.id)!;
     };
 
-    // Every authorized copy of a version, the founder's first. A version with a
-    // `binding` tag is signed by the principal its record names; one without
-    // (pre-0.3.0) only by a key a record on the relays binds now.
+    // A copy counts only while its binding is live: a revocation withdraws every
+    // version the key signed, however it is dated. A pre-0.3.0 copy was authorized
+    // by a binding read just now, so it is live by that read.
+    const liveCache = new Map<string, Promise<Liveness>>();
+    const isLive = async (b: VersionBinding | null): Promise<boolean> => {
+        if (!b) return true;
+        // Per binding, not per key: the same key under a later vouch can be live
+        // while its earlier one is revoked.
+        const key = `${b.principal}:${b.pubkey}:${b.kind === 'session' ? b.issuedAt : b.record.eventId}`;
+        if (!liveCache.has(key)) liveCache.set(key, opts.liveness(b));
+        const l = await liveCache.get(key)!;
+        if (l === 'unknown') throw new UnansweredReadError();
+        return l === 'live';
+    };
+
+    // Every authorized copy of a version whose binding is live, the founder's
+    // first. A version with a `binding` tag is signed by the principal its record
+    // names; one without (pre-0.3.0) only by a key a record on the relays binds now.
     const authorize = async (
         node: { content: DescriptorContent; events: NostrEvent[] },
         priorEpoch?: DescriptorContent
@@ -707,9 +720,9 @@ export async function resolveChannelChain(
                 ...(priorEpoch ? { priorEpoch } : {}),
                 isBound,
             });
-            if (!v.ok) continue;
+            if (!v.ok || !(await isLive(binding))) continue;
             const founder = !priorEpoch || v.signerAddress === priorEpoch.founder_address;
-            out.push({ ev, founder, binding });
+            out.push({ ev, founder });
         }
         return out.sort((a, b) => Number(b.founder) - Number(a.founder));
     };
@@ -746,63 +759,23 @@ export async function resolveChannelChain(
     };
     for (const id of nodes.keys()) await validateChain(id, new Set());
 
-    // The copy a version counts by as the last of its chain: an authorized copy
-    // whose binding is live, the founder's first. A pre-0.3.0 copy was authorized
-    // by a binding read just now, so it is live by that read.
-    const liveness = opts.liveness;
-    const liveCache = new Map<string, Promise<Liveness>>();
-    const isLive = async (c: AuthorizedCopy): Promise<boolean> => {
-        if (!c.binding) return true;
-        // Per binding, not per key: the same key under a later vouch can be live
-        // while its earlier one is revoked.
-        const b = c.binding;
-        const key = `${b.principal}:${b.pubkey}:${b.kind === 'session' ? b.issuedAt : b.record.eventId}`;
-        if (!liveCache.has(key)) liveCache.set(key, liveness(c.binding));
-        const l = await liveCache.get(key)!;
-        if (l === 'unknown') throw new UnansweredReadError();
-        return l === 'live';
-    };
-    const tipCopy = async (id: string): Promise<AuthorizedCopy | null> => {
-        for (const c of copies.get(id) ?? []) if (await isLive(c)) return c;
-        return null;
-    };
-    const tips = new Map<string, AuthorizedCopy>();
-    for (const id of copies.keys()) {
-        const c = await tipCopy(id);
-        if (c) tips.set(id, c);
-    }
-
-    // Only versions on a chain that resolves count at a fork: a revoked key's
-    // dead branch must not overrule a live one.
-    const resolving = new Set<string>();
-    for (const tip of tips.keys()) {
-        let cur: string | null = tip;
-        while (cur && !resolving.has(cur)) {
-            resolving.add(cur);
-            cur = nodes.get(cur)?.content.supersedes ?? null;
-        }
-    }
-    // A version's rank at a fork: 1 the founder signed it with a live binding,
-    // 2 the founder signed it with a binding since revoked, 3 anything else.
+    // Every version with a live copy is on a chain that resolves, since its
+    // parent had one too. Only these count at a fork: a revoked key's dead branch
+    // must not overrule a live one.
+    const resolving = new Set(copies.keys());
+    // A version's rank at a fork: 1 the founder signed a live copy, 2 anything else.
     const rank = new Map<string, number>();
-    for (const id of resolving) {
-        const founderCopies = (copies.get(id) ?? []).filter((c) => c.founder);
-        let r = founderCopies.length ? 2 : 3;
-        for (const c of founderCopies) if (await isLive(c)) r = 1;
-        rank.set(id, r);
-    }
+    for (const id of resolving) rank.set(id, copies.get(id)!.some((c) => c.founder) ? 1 : 2);
 
     // Longest chain alone would let an admin fork from a version before the
-    // founder's latest decision (e.g. before being removed) and outgrow it, and
-    // a stolen founder key, once revoked, outgrow the founder's live device, by
-    // a fork or by a genesis of its own. So at a fork, and among geneses, every
-    // branch through a version ranked below the best is overruled, however long
-    // it grows.
+    // founder's latest decision (e.g. before being removed) and outgrow it. So at
+    // a fork, and among geneses, every branch through a version ranked below the
+    // best is overruled, however long it grows.
     const overruled = (id: string): boolean => {
         // Siblings at a fork share a parent; the geneses of one channel are
         // siblings under a virtual root (null).
         const beaten = (curId: string, parentId: string | null): boolean => {
-            let best = 3;
+            let best = 2;
             for (const [otherId, other] of nodes) {
                 if (other.content.supersedes === parentId && resolving.has(otherId)) {
                     best = Math.min(best, rank.get(otherId)!);
@@ -854,12 +827,12 @@ export async function resolveChannelChain(
         const parent = nodes.get(id)?.content.supersedes;
         if (parent) superseded.add(parent);
     }
-    const closedTips = [...tips.keys()]
+    const closedTips = [...copies.keys()]
         .filter((id) => !superseded.has(id) && nodes.get(id)!.content.status === 'closed')
         .map((id) => ({ descriptorId: id, descriptor: nodes.get(id)!.content }));
     let best: ResolvedChannel | null = null;
     let bestId: string | null = null;
-    for (const [id, c] of tips) {
+    for (const [id, cs] of copies) {
         if (superseded.has(id) || overruled(id)) continue;
         const depth = depthCache.get(id)!;
         if (bestId === null || beats(id, bestId)) {
@@ -867,7 +840,7 @@ export async function resolveChannelChain(
                 descriptor: nodes.get(id)!.content,
                 descriptorId: id,
                 epochs: depth,
-                tipPubkey: c.ev.pubkey,
+                tipPubkey: cs[0]!.ev.pubkey,
                 chain: chainTo(id),
                 versions: [...copies].map(([vid, cs]) => ({
                     descriptorId: vid,

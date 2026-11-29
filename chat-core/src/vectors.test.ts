@@ -285,7 +285,7 @@ describeVector('vc19 flood — every key the role holders bound, one per read, r
     }, 60_000);
 });
 
-describeVector('vc20 — earlier versions stand on their binding; the last needs a live key (SPEC §8.3.1, §8.6)', () => {
+describeVector('vc20 — every version counts only by a copy whose binding is live (SPEC §8.3.1, §8.6, 0.6.0)', () => {
     const v = DIR ? load('vc20-channel-version-binding.json') : null;
     const now = new Date(v?.inputs.reader_now ?? 0);
     const records = (v?.inputs.records ?? {}) as Record<string, NostrEvent>;

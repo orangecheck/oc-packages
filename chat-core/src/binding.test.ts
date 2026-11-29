@@ -125,9 +125,11 @@ const resolve = (events: NostrEvent[], liveness: (b: VersionBinding) => Promise<
         verifyBip322: never,
     });
 
-describe('the fork rank of a founder key since revoked (§8.3.1)', () => {
-    // G by the founder; F1 the founder's edit; F2 the admin's on top of it.
-    // A1..A3 an admin's longer branch from G. The founder's key is then revoked.
+describe('a founder key since revoked counts at a fork only through a live copy (§8.3.1, 0.6.0)', () => {
+    // G by the founder's inbox key; F1 the founder's edit from a second device; F2
+    // the admin's on top of it. A1..A3 an admin's longer branch from G. The
+    // founder's second device is then revoked.
+    const founderKey2 = sessionDevice(FOUNDER);
     const f1 = next(genesis, 'founder edit', 1780000200);
     const f2 = next(f1, 'admin on the founder branch', 1780000300);
     const a1 = next(genesis, 'admin fork 1', 1780000210);
@@ -135,22 +137,43 @@ describe('the fork rank of a founder key since revoked (§8.3.1)', () => {
     const a3 = next(a2, 'admin fork 3', 1780000230);
     const events = [
         version(founderKey, genesis),
-        version(founderKey, f1),
+        version(founderKey2, f1),
         version(adminKey, f2),
         version(adminKey, a1),
         version(adminKey, a2),
         version(adminKey, a3),
     ];
+    const secondRevoked = async (b: VersionBinding) => (b.pubkey === founderKey2.nostrPk ? 'revoked' : 'live') as const;
 
-    it("keeps the founder's earlier decision ahead of an admin's longer fork", async () => {
-        const r = await resolve(events, async (b) => (b.pubkey === founderKey.nostrPk ? 'revoked' : 'live'));
-        expect(r?.descriptorId).toBe(descriptorId(f2));
-        expect(r?.epochs).toBe(3);
+    it("without a copy, the founder's edit and the admin's version on it stop counting, and the admin's fork is the tip", async () => {
+        const r = await resolve(events, secondRevoked);
+        expect(r?.descriptorId).toBe(descriptorId(a3));
+        expect(r?.epochs).toBe(4);
+        expect(r?.versions.map((v) => v.descriptorId)).not.toContain(descriptorId(f1));
     });
 
-    it('with every key live, the founder branch still wins at the fork', async () => {
+    it("the founder's live device copies the edit: the founder branch wins at the fork again", async () => {
+        const r = await resolve([...events, version(founderKey, f1)], secondRevoked);
+        expect(r?.descriptorId).toBe(descriptorId(f2));
+        expect(r?.epochs).toBe(3);
+        expect(r?.chain[1]?.signers).toEqual([founderKey.nostrPk]);
+    });
+
+    it('with every key live, the founder branch wins at the fork', async () => {
         const r = await resolve(events, async () => 'live');
         expect(r?.descriptorId).toBe(descriptorId(f2));
+    });
+
+    it("a tip both the admin and the founder carry resolves by the founder's copy", async () => {
+        const r = await resolve([...events, version(founderKey, f2)], async () => 'live');
+        expect(r?.descriptorId).toBe(descriptorId(f2));
+        expect(r?.tipPubkey).toBe(founderKey.nostrPk);
+        expect(r?.chain[2]?.signers).toEqual([founderKey.nostrPk, adminKey.nostrPk]);
+    });
+
+    it('a revoked inbox key drops the genesis it signed, and nothing resolves', async () => {
+        const r = await resolve(events, async (b) => (b.pubkey === founderKey.nostrPk ? 'revoked' : 'live'));
+        expect(r).toBeNull();
     });
 });
 
