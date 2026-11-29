@@ -532,16 +532,19 @@ const ROTATION_KEYS = new Set(['record', 'old_sig', 'new_sig', 'ots']);
  * the read floor. Hand-overs signed by both sides are followed forward only,
  * out of each issuer reached; a record into an issuer is never followed, and
  * any other record is ignored, since anyone can publish one. A term ends at
- * the earliest anchor of a hand-over out of it, and a later one is noise like
- * any record outside its issuer's term. A since block off the chain refuses
- * the set only on the hand-over that ends a term; an anchor at or below a
- * since block on the chain refuses it on any hand-over out of an issuer reached.
+ * the earliest anchor of a hand-over out of it, and a later one moves no term,
+ * like any record outside its issuer's term. A since block off the chain
+ * refuses the set only on the hand-over that ends a term; an anchor at or
+ * below a since block on the chain refuses it on any hand-over the walk counts.
+ * An anchored hand-over the walk sets aside, out of an issuer it reaches, names
+ * a suspect, and so does each anchored hand-over out of a suspect: no record a
+ * suspect signs is ever in a term, nor ever noise (README §4).
  */
 export function resolveIssuers(
     first: string,
     lookup: RecordLookup,
     blockHash: (height: number) => string | undefined
-): { ok: true; terms: IssuerTerm[] } | { ok: false; reason: IssuerFailure } {
+): { ok: true; terms: IssuerTerm[]; suspects: string[] } | { ok: false; reason: IssuerFailure } {
     if (!anchorsChecked(lookup)) return { ok: false, reason: 'anchor_unchecked' };
     // A hand-over the read missed would leave a term's bindings unknown, so short of the floor nothing resolves.
     if (!lookup.complete) return { ok: false, reason: 'unavailable' };
@@ -568,10 +571,18 @@ export function resolveIssuers(
     const all = [...valid.values()];
     const terms: IssuerTerm[] = [{ address: first, from: 0 }];
     const seen = new Set([first]);
+    const named: string[] = [];
     for (let last = terms[0]!; ; last = terms[terms.length - 1]!) {
+        const from = all.filter((x) => x.r.old === last.address);
         // A hand-over naming a block below its issuer's term is outside it, like any record (issuer_not_yet).
-        const out = all.filter((x) => x.r.old === last.address && x.r.since.height >= last.from);
-        if (out.length === 0) break;
+        const out = from.filter((x) => x.r.since.height >= last.from);
+        const setAside = (end?: (typeof all)[number]) => {
+            for (const x of from) if (x !== end && x.anchoredAt !== undefined) named.push(x.r.new);
+        };
+        if (out.length === 0) {
+            setAside();
+            break;
+        }
         if (out.some((x) => x.bad === 'bad_anchor')) return { ok: false, reason: 'bad_anchor' };
         const anchors = out.flatMap((x) => (x.anchoredAt === undefined ? [] : [x.anchoredAt]));
         if (anchors.length === 0) return { ok: false, reason: 'handover_unanchored' };
@@ -583,10 +594,18 @@ export function resolveIssuers(
         if (bad) return { ok: false, reason: bad };
         if (seen.has(r.new)) return { ok: false, reason: 'issuer_loop' };
         seen.add(r.new);
+        setAside(ends[0]);
         last.until = { since: r.since.height, anchoredAt: end };
         terms.push({ address: r.new, from: r.since.height });
     }
-    return { ok: true, terms };
+    const suspects = new Set<string>();
+    for (let i = 0; i < named.length; i++) {
+        const a = named[i]!;
+        if (seen.has(a) || suspects.has(a)) continue;
+        suspects.add(a);
+        for (const x of all) if (x.r.old === a && x.anchoredAt !== undefined) named.push(x.r.new);
+    }
+    return { ok: true, terms, suspects: [...suspects].sort() };
 }
 
 /**
@@ -600,6 +619,8 @@ export function namedIssuer(address: string): IssuerTerm[] {
 export interface VerifyContext {
     /** The issuer terms, from resolveIssuers over a complete read of the issuer tag. */
     issuers: readonly IssuerTerm[];
+    /** The suspects the same walk gives: a record one signs is in no term, and a binding or takeover is never noise. */
+    suspects: readonly string[];
     /** The hash of the block at `height` on the verifier's own header chain, or undefined. */
     blockHash: (height: number) => string | undefined;
 }
@@ -609,6 +630,7 @@ export type RecordFailure =
     | 'malformed' // not an object with a record and string signatures, or an unknown key
     | 'not_canonical' // the text is not an address record in canonical form
     | 'issuer_unknown' // the issuer is in no term the verifier holds
+    | 'issuer_suspect' // the issuer is a suspect the walk gave (README §4)
     | 'issuer_sig_invalid'
     | 'issuer_not_yet' // its since block is below the start of the issuer's term
     | 'issuer_retired' // the issuer's term ended, and no anchor shows the record was there before the end
@@ -620,7 +642,7 @@ export type RecordFailure =
     | 'nostr_sig_invalid'
     | 'since_unverified' // the verifier's chain has no block at that height
     | 'since_not_on_chain' // the block named is not the chain's block at that height
-    | 'bad_anchor' // an anchor that is not a height above the since block
+    | 'bad_anchor' // an anchor that is not a height, or not above a since block on the chain
     | 'anchor_unchecked'; // no anchor and no null: the caller did not check the copy's proof
 
 /** Whose signatures on the copy verify, whatever else is wrong with it: a trusted issuer's, the address's own. */
@@ -641,6 +663,11 @@ const ENVELOPE_KEYS = new Set(['record', 'issuer_sig', 'address_sig', 'nostr_sig
  * this text, so a reader can tell a broken copy of a real record from noise.
  */
 export function verifyRecord(env: unknown, ctx: VerifyContext, anchor: Anchor | null): VerifiedRecord {
+    return verifyCopy(env, ctx, anchor, true);
+}
+
+/** verifyRecord, or with `place` false every check but whether an issuer's term holds the record. */
+function verifyCopy(env: unknown, ctx: VerifyContext, anchor: Anchor | null, place: boolean): VerifiedRecord {
     const none: AddressSigners = { issuer: false, address: false };
     if (!env || typeof env !== 'object' || Array.isArray(env)) return { ok: false, reason: 'malformed', signed: none };
     const e = env as Record<string, unknown>;
@@ -660,18 +687,19 @@ export function verifyRecord(env: unknown, ctx: VerifyContext, anchor: Anchor | 
         signed: { issuer, address },
     });
     const term = ctx.issuers.find((t) => t.address === record.issuer);
-    if (!term) return fail('issuer_unknown');
+    const suspect = !term && Array.isArray(ctx.suspects) && ctx.suspects.includes(record.issuer);
+    if (!term && (place || !suspect)) return fail(suspect ? 'issuer_suspect' : 'issuer_unknown');
     if (!verifySignature(record.issuer, text, e.issuer_sig)) return fail('issuer_sig_invalid');
     if (anchor !== null && !isAnchor(anchor)) return fail('anchor_unchecked', true);
     const anchoredAt = covered(env, anchor) ?? undefined;
-    if (anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= record.since.height)) {
-        return fail('bad_anchor', true);
-    }
-    if (record.since.height < term.from) return fail('issuer_not_yet');
-    if (term.until) {
-        // Accepted only where an anchor puts it no later than the hand-over that ended the term.
-        if (anchoredAt === undefined || anchoredAt > term.until.anchoredAt) return fail('issuer_retired');
-    }
+    if (anchoredAt !== undefined && !isHeight(anchoredAt)) return fail('bad_anchor', true);
+    // Placement comes first: a record outside its issuer's term is placed as outside it, whatever its anchor.
+    if (place && term && record.since.height < term.from) return fail('issuer_not_yet');
+    // Accepted only where an anchor puts it no later than the hand-over that ended the term.
+    if (place && term?.until && (anchoredAt === undefined || anchoredAt > term.until.anchoredAt)) return fail('issuer_retired');
+    const chain = chainHas(ctx.blockHash, record.since);
+    // No proof that verifies puts a record at or below a since block on the chain; one off it may name any height.
+    if (chain === 'yes' && anchoredAt !== undefined && anchoredAt <= record.since.height) return fail('bad_anchor', true);
     if (identitySigns(record)) {
         if (typeof e.address_sig !== 'string') return fail('address_sig_missing', true);
         if (!address) return fail('address_sig_invalid', true);
@@ -688,7 +716,6 @@ export function verifyRecord(env: unknown, ctx: VerifyContext, anchor: Anchor | 
     } else if ('address_sig' in e || 'nostr_sig' in e) {
         return fail('custodial_key_signed', true);
     }
-    const chain = chainHas(ctx.blockHash, record.since);
     if (chain === 'unknown') return fail('since_unverified', true);
     if (chain === 'no') return fail('since_not_on_chain', true);
     return { ok: true, id, record, signed: { issuer: true, address } };
@@ -712,6 +739,7 @@ export interface ResolveContext extends VerifyContext {
 export type ResolveFailure =
     | 'unavailable' // the read was not complete, or it holds records and there are no issuer terms to read them under
     | 'anchor_unchecked' // a copy came without an anchor or null: the caller did not check its proof
+    | 'suspects_unchecked' // the context has no suspect list: the caller did not take it from resolveIssuers
     | 'record_unverified' // a record the issuer signed, of which no copy verifies here
     | 'named_binding_missing'
     | 'conflicting_bindings'
@@ -748,33 +776,70 @@ export interface BoundState {
     retire?: Step & { reason: RetireReason };
     /** From a read short of the floor: only ever the user's key, from the records in hand. */
     read?: 'partial';
+    /** A custodial binding of the address that no term holds: a signature not anchored below it is unread (README §4). */
+    unplaced?: Step;
+    /** A takeover of this binding that no term holds: a signature not anchored at or below its since block is unread. */
+    unplacedTakeover?: Step;
+}
+
+/** The record a refusal comes from: a signature anchored below its anchor reads as `without` it (README §5). */
+export interface RefusalCause {
+    id: string;
+    /** Absent while no proof covers it: then it makes an anchored signature at most unread. */
+    anchoredAt?: number;
+    without: KeyHolderState;
 }
 
 export type KeyHolderState =
     | { status: 'unbound' } // ochk.io has no record for the address: plain Bitcoin
     | BoundState
-    | { status: 'refused'; reason: ResolveFailure | RecordFailure };
+    | { status: 'unplaced'; unplaced: Step } // only custodial bindings that no term holds
+    | { status: 'refused'; reason: ResolveFailure | RecordFailure; cause?: RefusalCause };
+
+type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
+type Entry = [string, Held];
+
+// A copy outside its issuer's term, or by a suspect, may still be a binding or takeover that verifies in full.
+const UNPLACED = new Set<RecordFailure>(['issuer_not_yet', 'issuer_retired', 'issuer_suspect']);
+
+const rank = ([id, h]: Entry): [number, string] => [h.anchoredAt ?? Infinity, id];
+
+/** Of records that refuse together, the one that appeared last: the highest anchor, any unanchored one above all. */
+const latest = (es: Entry[]): Entry =>
+    es.reduce((a, b) => {
+        const [x, i] = rank(a);
+        const [y, j] = rank(b);
+        return y > x || (y === x && j > i) ? b : a;
+    });
+
+const step = ([id, h]: Entry): Step => (h.anchoredAt === undefined ? { id, since: h.record.since } : { id, since: h.record.since, anchoredAt: h.anchoredAt });
 
 /**
  * Who holds an address's identity key, from every record copy the verifier
  * read for it. A binding or takeover counts only where the issuer and the
  * address's own key both signed it, so an issuer alone can neither bind an
- * address nor refuse one. A record outside its issuer's term is noise,
- * whoever signed it (README §4). Short of the read floor only the user's key
- * resolves, from the records in hand (`read: 'partial'`): what the read
- * missed could only be a conflict the issuer made. With no issuer terms, a
+ * address nor refuse one. A retire, which only the issuer signs, counts only
+ * against the custodial binding it names, before any takeover; any issuer in
+ * term may sign it, not only the binding's. A retire outside its issuer's term
+ * is noise. A custodial binding or a takeover that verifies in full outside
+ * every term, or by a suspect, is never noise and never refuses: it holds
+ * signatures it reaches unread (README §4). Short of the read floor only the
+ * user's key resolves, from the records in hand (`read: 'partial'`): what the
+ * read missed could only be a conflict the issuer made. With no issuer terms, a
  * binding or takeover the address's own key signed leaves it unresolved, and
- * a read without one is plain Bitcoin. A retire, which only the issuer signs,
- * counts only against the custodial binding it names, before any takeover. A
- * record that counts is held once any copy of it verifies; if none does, the
- * address is refused, not read as unbound. Holding no takeover is not proof there is
- * none, so `holder: 'orangecheck'` means "as far as these records show",
- * which only ever refuses more.
+ * a read without one is plain Bitcoin. A record that counts is held once any
+ * copy of it verifies; if none does, the address is refused, not read as
+ * unbound. A refusal names the record it comes from, so a signature anchored
+ * below that record reads as without it (README §5). Holding no takeover is
+ * not proof there is none, so `holder: 'orangecheck'` means "as far as these
+ * records show", which only ever refuses more.
  */
 export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: ResolveContext): KeyHolderState {
     const refuse = (reason: ResolveFailure | RecordFailure): KeyHolderState => ({ status: 'refused', reason });
     // Out-of-term records are noise only by their anchors, so a read whose anchors were not checked decides nothing.
     if (!anchorsChecked(lookup)) return refuse('anchor_unchecked');
+    // Without the walk's suspects a binding by one would read as noise.
+    if (!Array.isArray(ctx.suspects)) return refuse('suspects_unchecked');
     if (!lookup.complete) {
         const inHand = resolveKeyHolder(address, { complete: true, records: lookup.records }, ctx);
         return inHand.status === 'bound' && inHand.holder === 'user' ? { ...inHand, read: 'partial' } : refuse('unavailable');
@@ -788,12 +853,20 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
         });
         return own || ctx.namedBinding !== undefined ? refuse('unavailable') : { status: 'unbound' };
     }
-    type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
     const valid = new Map<string, Held>();
     const broken = new Map<string, Held>();
+    const outside = new Map<string, Held>();
     for (const { envelope, anchor } of lookup.records) {
         const anchoredAt = covered(envelope, anchor) ?? undefined;
         const v = verifyRecord(envelope, ctx, anchor);
+        if (!v.ok && UNPLACED.has(v.reason)) {
+            const u = verifyCopy(envelope, ctx, anchor, false);
+            const r = u.ok ? u.record : undefined;
+            if (u.ok && r && r.address === address && (r.type === 'takeover' || (r.type === 'binding' && r.keyHolder === 'orangecheck'))) {
+                outside.set(u.id, { record: r, anchoredAt: earliest(outside.get(u.id)?.anchoredAt, anchoredAt) });
+            }
+            continue;
+        }
         // Noise unless a trusted issuer signed it inside that issuer's term.
         if (!v.ok && !v.signed.issuer) continue;
         const r = v.ok ? v.record : (parseRecord((envelope as SignedRecord).record) as AddressRecord | null);
@@ -807,24 +880,57 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
         into.set(id, { record: r, anchoredAt: earliest(seen?.anchoredAt, anchoredAt), reason });
     }
     for (const id of valid.keys()) broken.delete(id);
-    const unverified = (held: Held[]) =>
-        held.length ? refuse(held.some((h) => h.reason === 'bad_anchor') ? 'bad_anchor' : 'record_unverified') : null;
-    const holding = unverified([...broken.values()].filter((h) => h.record.type !== 'retire'));
+    // A copy outside a term is a later copy of a record that counts, not another record.
+    for (const id of [...valid.keys(), ...broken.keys()]) outside.delete(id);
+    const unplaced = [...outside.entries()].filter(([, h]) => h.record.type === 'binding');
+    // The one that reaches the most signatures: one no proof covers yet, else the earliest anchored.
+    const reach = ([id, h]: Entry): [number, string] => [h.anchoredAt ?? -1, id];
+    const first = unplaced.length
+        ? step(
+              unplaced.reduce((a, b) => {
+                  const [x, i] = reach(a);
+                  const [y, j] = reach(b);
+                  return y < x || (y === x && j < i) ? b : a;
+              })
+          )
+        : undefined;
+    const takeovers = [...outside.entries()].filter(([, h]) => h.record.type === 'takeover');
+    const ids = new Set(unplaced.map(([id]) => id));
+    return settle({ named: ctx.namedBinding, unplaced: first, ids, takeovers }, valid, broken);
+}
+
+type Outside = { named?: string; unplaced?: Step; ids: Set<string>; takeovers: Entry[] };
+
+function settle(u: Outside, valid: Map<string, Held>, broken: Map<string, Held>): KeyHolderState {
+    const refuse = (reason: ResolveFailure | RecordFailure): KeyHolderState => ({ status: 'refused', reason });
+    // A refusal reaches only signatures not anchored below the record it comes from (README §5).
+    const refuseBy = (reason: ResolveFailure, [id, h]: Entry): KeyHolderState => {
+        const v = new Map(valid);
+        const b = new Map(broken);
+        v.delete(id);
+        b.delete(id);
+        const without = settle(u, v, b);
+        return { status: 'refused', reason, cause: h.anchoredAt === undefined ? { id, without } : { id, anchoredAt: h.anchoredAt, without } };
+    };
+    // A bad anchor shows the caller's own proof check failed, which no key can make: it refuses every signature.
+    const unverified = (es: Entry[]) =>
+        !es.length ? null : es.some(([, h]) => h.reason === 'bad_anchor') ? refuse('bad_anchor') : refuseBy('record_unverified', latest(es));
+    const holding = unverified([...broken.entries()].filter(([, h]) => h.record.type !== 'retire'));
     if (holding) return holding;
 
-    type Of<T extends AddressRecord['type']> = [string, Extract<AddressRecord, { type: T }>, number | undefined];
-    const all = [...valid.entries()].map(([id, v]) => [id, v.record, v.anchoredAt] as const);
-    const bindings = all.filter(([, r]) => r.type === 'binding') as Of<'binding'>[];
-    const takeovers = all.filter(([, r]) => r.type === 'takeover') as Of<'takeover'>[];
-
-    if (bindings.length > 1) return refuse('conflicting_bindings');
+    const all = [...valid.entries()];
+    const bindings = all.filter(([, h]) => h.record.type === 'binding');
+    const takeovers = all.filter(([, h]) => h.record.type === 'takeover');
+    if (bindings.length > 1) return refuseBy('conflicting_bindings', latest(bindings));
     if (bindings.length === 0) {
-        if (takeovers.length) return refuse('takeover_without_binding');
-        if (ctx.namedBinding !== undefined) return refuse('named_binding_missing');
+        if (takeovers.length) return refuseBy('takeover_without_binding', latest(takeovers));
+        if (u.unplaced && (u.named === undefined || u.ids.has(u.named))) return { status: 'unplaced', unplaced: u.unplaced };
+        if (u.named !== undefined) return refuse('named_binding_missing');
         return { status: 'unbound' };
     }
-    const [bindingId, binding, bindingAnchor] = bindings[0]!;
-    if (ctx.namedBinding !== undefined && ctx.namedBinding !== bindingId) return refuse('named_binding_missing');
+    const [bindingId, { record: b, anchoredAt: bindingAnchor }] = bindings[0]!;
+    const binding = b as Extract<AddressRecord, { type: 'binding' }>;
+    if (u.named !== undefined && u.named !== bindingId) return refuse('named_binding_missing');
     const state: BoundState = {
         status: 'bound',
         didOc: binding.didOc,
@@ -835,43 +941,63 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
         binding: { id: bindingId, since: binding.since, anchoredAt: bindingAnchor },
     };
 
-    if (takeovers.some(([, t]) => t.binding !== bindingId)) return refuse('takeover_without_binding');
-    if (takeovers.length > 1) return refuse('conflicting_takeovers');
+    const strays = takeovers.filter(([, h]) => (h.record as Extract<AddressRecord, { type: 'takeover' }>).binding !== bindingId);
+    if (strays.length) return refuseBy('takeover_without_binding', latest(strays));
+    if (takeovers.length > 1) return refuseBy('conflicting_takeovers', latest(takeovers));
     const takeover = takeovers[0];
+    const fits = (t: Extract<AddressRecord, { type: 'takeover' }>) => t.didOc === binding.didOc && t.nostr === binding.nostr;
     if (takeover) {
-        const [id, t, anchoredAt] = takeover;
-        if (binding.keyHolder !== 'orangecheck') return refuse('takeover_of_user_binding');
-        if (t.didOc !== binding.didOc || t.nostr !== binding.nostr) return refuse('takeover_mismatch');
-        if (t.since.height < binding.since.height) return refuse('takeover_before_binding');
+        const [id, h] = takeover;
+        const t = h.record as Extract<AddressRecord, { type: 'takeover' }>;
+        if (binding.keyHolder !== 'orangecheck') return refuseBy('takeover_of_user_binding', takeover);
+        if (!fits(t)) return refuseBy('takeover_mismatch', takeover);
+        if (t.since.height < binding.since.height) return refuseBy('takeover_before_binding', takeover);
         state.holder = 'user';
-        state.takeover = { id, since: t.since, anchoredAt };
+        state.takeover = { id, since: t.since, anchoredAt: h.anchoredAt };
     }
 
     // A retire names a custodial binding; one naming another binding, or a user's, is no record of this key.
     const retiring = (m: Map<string, Held>) =>
         [...m.entries()].filter(
             ([, h]) => h.record.type === 'retire' && h.record.binding === bindingId && binding.keyHolder === 'orangecheck'
-        ) as [string, Held & { record: Extract<AddressRecord, { type: 'retire' }> }][];
+        );
     let retires = retiring(valid);
     let brokenRetires = retiring(broken);
-    if (takeover) {
+    const before = (since: number) => ([, h]: Entry) => h.anchoredAt !== undefined && h.anchoredAt <= since;
+    // A takeover no term holds, of this binding while orangecheck holds it: the earliest since block reaches the most.
+    const outsideTakeover =
+        !takeover && binding.keyHolder === 'orangecheck'
+            ? u.takeovers
+                  .filter(([, h]) => {
+                      const t = h.record as Extract<AddressRecord, { type: 'takeover' }>;
+                      return t.binding === bindingId && fits(t) && t.since.height >= binding.since.height;
+                  })
+                  .sort(([i, x], [j, y]) => x.record.since.height - y.record.since.height || (i < j ? -1 : 1))[0]
+            : undefined;
+    // A retire anchored before that takeover could be made stands; any other gives way to it, as to a takeover.
+    const unplacedTakeover =
+        outsideTakeover && !retires.some(before(outsideTakeover[1].record.since.height)) ? step(outsideTakeover) : undefined;
+    const line = takeover ? takeover[1].record.since.height : unplacedTakeover?.since.height;
+    if (line !== undefined) {
         // After the takeover only a retire anchored before it could be made counts; that one refuses the address.
-        const before = ([, h]: [string, Held]) => h.anchoredAt !== undefined && h.anchoredAt <= takeover[1].since.height;
-        if (retires.some(before)) return refuse('takeover_after_retire');
-        brokenRetires = brokenRetires.filter(before);
+        if (takeover && retires.some(before(line))) return refuseBy('takeover_after_retire', takeover);
+        brokenRetires = brokenRetires.filter(before(line));
         retires = [];
     }
-    const retireHeld = unverified(brokenRetires.map(([, h]) => h));
+    const retireHeld = unverified(brokenRetires);
     if (retireHeld) return retireHeld;
-    if (retires.length > 1) return refuse('conflicting_retires');
+    if (retires.length > 1) return refuseBy('conflicting_retires', latest(retires));
     const retire = retires[0];
     if (retire) {
-        const [id, { record: r, anchoredAt }] = retire;
-        if (r.didOc !== binding.didOc) return refuse('retire_mismatch');
-        if (r.since.height < binding.since.height) return refuse('retire_before_binding');
+        const [id, { record, anchoredAt }] = retire;
+        const r = record as Extract<AddressRecord, { type: 'retire' }>;
+        if (r.didOc !== binding.didOc) return refuseBy('retire_mismatch', retire);
+        if (r.since.height < binding.since.height) return refuseBy('retire_before_binding', retire);
         state.holder = 'retired';
         state.retire = { id, since: r.since, anchoredAt, reason: r.reason };
     }
+    if (unplacedTakeover) state.unplacedTakeover = unplacedTakeover;
+    if (u.unplaced) state.unplaced = u.unplaced;
     return state;
 }
 
@@ -903,36 +1029,59 @@ export type SignatureVerdict =
           reason: 'unread' | 'unresolved' | 'orangecheck_held' | 'retired' | 'before_takeover' | 'bad_evidence';
       };
 
+const UNREAD: SignatureVerdict = { accept: false, reason: 'unread' };
+
+function badEvidence({ anchoredAt, madeAfter, live }: SignatureEvidence): boolean {
+    if ([anchoredAt, madeAfter].some((h) => h !== undefined && !isHeight(h))) return true;
+    if (live !== undefined && typeof live !== 'boolean') return true;
+    // An artifact made after the block it was anchored in cannot be.
+    return anchoredAt !== undefined && madeAfter !== undefined && madeAfter >= anchoredAt;
+}
+
+/** Whether a custodial binding no term holds reaches a signature: one not anchored below it, and every one while none covers it. */
+const reaches = (unplaced: Step, anchoredAt?: number) =>
+    unplaced.anchoredAt === undefined || anchoredAt === undefined || anchoredAt >= unplaced.anchoredAt;
+
 /**
  * The key-holder rule (README §5), for a signature that already verifies for
  * the address. No ochk.io record: plain Bitcoin. A read short of the floor,
  * or one with no issuer terms to check it under: unread, which is never
  * final and never plain Bitcoin. A record that could not be checked, or two
- * that conflict: refused. A signature anchored below the binding's own anchor
- * existed before any record: plain Bitcoin. While orangecheck holds the key every signature
- * is refused, since that key signs nothing. After a takeover, one anchored at
- * or below the takeover's since block existed before the takeover could be
- * made: refused. One made after the takeover was anchored, or a live answer
- * to the verifier's own challenge, is the user's. Anything between is the
- * ambiguous window and is accepted: a leaked custodial key could sign anew
- * after the takeover anyway, so refusing it would add nothing. From a partial
+ * that conflict: refused, but a signature anchored below the record the
+ * refusal comes from reads as without it, and while no proof covers that
+ * record it makes an anchored signature at most unread. A signature anchored
+ * below the binding's own anchor existed before any record: plain Bitcoin.
+ * While orangecheck holds the key every signature is refused, since that key
+ * signs nothing. After a takeover, one anchored at or below the takeover's
+ * since block existed before the takeover could be made: refused. One made
+ * after the takeover was anchored, or a live answer to the verifier's own
+ * challenge, is the user's. Anything between is the ambiguous window and is
+ * accepted: a leaked custodial key could sign anew after the takeover anyway,
+ * so refusing it would add nothing. A binding or takeover that no term holds
+ * makes what it reaches unread, never accepted (README §4). From a partial
  * read only an acceptance or impossible evidence stands; anything else is unread.
  */
 export function judgeSignature(state: KeyHolderState, evidence: SignatureEvidence = {}): SignatureVerdict {
-    if (state.status === 'refused') return { accept: false, reason: state.reason === 'unavailable' ? 'unread' : 'unresolved' };
+    if (state.status === 'refused') {
+        const { cause } = state;
+        if (cause && evidence.anchoredAt !== undefined) {
+            if (badEvidence(evidence)) return { accept: false, reason: 'bad_evidence' };
+            if (cause.anchoredAt === undefined) {
+                const v = judgeSignature(cause.without, evidence);
+                return v.accept ? UNREAD : v;
+            }
+            if (evidence.anchoredAt < cause.anchoredAt) return judgeSignature(cause.without, evidence);
+        }
+        return { accept: false, reason: state.reason === 'unavailable' ? 'unread' : 'unresolved' };
+    }
     if (state.status === 'unbound') return { accept: true, reason: 'unbound' };
+    if (badEvidence(evidence)) return { accept: false, reason: 'bad_evidence' };
     const { anchoredAt, madeAfter, live } = evidence;
-    for (const h of [anchoredAt, madeAfter]) {
-        if (h !== undefined && !isHeight(h)) return { accept: false, reason: 'bad_evidence' };
-    }
-    if (live !== undefined && typeof live !== 'boolean') return { accept: false, reason: 'bad_evidence' };
-    // An artifact made after the block it was anchored in cannot be.
-    if (anchoredAt !== undefined && madeAfter !== undefined && madeAfter >= anchoredAt) {
-        return { accept: false, reason: 'bad_evidence' };
-    }
-    const v = judgeBound(state, anchoredAt, madeAfter, live);
+    if (state.status === 'unplaced') return reaches(state.unplaced, anchoredAt) ? UNREAD : { accept: true, reason: 'before_binding' };
+    const bound = judgeBound(state, anchoredAt, madeAfter, live);
+    const v = bound.accept && state.unplaced && reaches(state.unplaced, anchoredAt) ? UNREAD : bound;
     if (state.read !== 'partial') return v;
-    return v.accept ? { ...v, read: 'partial' } : { accept: false, reason: 'unread' };
+    return v.accept ? { ...v, read: 'partial' } : UNREAD;
 }
 
 function judgeBound(state: BoundState, anchoredAt?: number, madeAfter?: number, live?: boolean): SignatureVerdict {
@@ -941,6 +1090,9 @@ function judgeBound(state: BoundState, anchoredAt?: number, madeAfter?: number, 
     if (state.born === 'orangecheck' && anchoredAt !== undefined && bound !== undefined && anchoredAt < bound) {
         return { accept: true, reason: 'before_binding' };
     }
+    // A takeover that no term holds may be the user's: above its since block nothing is known.
+    const out = state.unplacedTakeover;
+    if (out && (anchoredAt === undefined || anchoredAt > out.since.height)) return UNREAD;
     if (state.holder === 'retired') return { accept: false, reason: 'retired' };
     if (state.holder === 'orangecheck') return { accept: false, reason: 'orangecheck_held' };
     if (state.born === 'user') return { accept: true, reason: 'user_born' };
@@ -1207,6 +1359,17 @@ export function judgeWalletLink(args: {
 }): WalletLinkVerdict {
     const { address, identity, link, wallet } = args;
     const no = (reason: Exclude<WalletLinkVerdict['reason'], 'linked'>): WalletLinkVerdict => ({ accept: false, reason });
+    // A refusal from a record anchored above the link reads as without that record, as for any signature (README §5).
+    for (const key of ['identity', 'wallet'] as const) {
+        const s = args[key];
+        if (link.status !== 'linked' || s.status !== 'refused' || !s.cause) continue;
+        const { anchoredAt, without } = s.cause;
+        if (anchoredAt === undefined) {
+            const v = judgeWalletLink({ ...args, [key]: without });
+            return v.accept ? no('unread') : v;
+        }
+        if (link.link.anchoredAt < anchoredAt) return judgeWalletLink({ ...args, [key]: without });
+    }
     if (link.status === 'refused' || identity.status === 'refused' || wallet.status === 'refused') {
         const reasons = [link, identity, wallet].flatMap((s) => (s.status === 'refused' ? [s.reason] : []));
         return no(reasons.every((r) => r === 'unavailable') ? 'unread' : 'unresolved');
@@ -1215,6 +1378,7 @@ export function judgeWalletLink(args: {
     if (link.address !== address) return no('linked_elsewhere');
     // The link names a binding for this address: a complete read that holds none is not plain Bitcoin.
     if (identity.status === 'unbound') return no('unresolved');
+    if (identity.status === 'unplaced') return no('unread');
     if (identity.address !== address || identity.didOc !== link.didOc || identity.binding.id !== link.binding) {
         return no('link_mismatch');
     }

@@ -28,7 +28,7 @@ const STRANGER = identityKeys(new Uint8Array(32).fill(2));
 const DID = 'did:oc:0123456789abcdef0123456789abcdef';
 const H = 'ab'.repeat(32);
 const blockHash = (h: number) => (h === 100 || h === 200 || h === 300 ? H : undefined);
-const ctx: VerifyContext = { issuers: namedIssuer(ISSUER.address), blockHash };
+const ctx: VerifyContext = { issuers: namedIssuer(ISSUER.address), suspects: [], blockHash };
 const at = (height: number) => ({ height, block: H });
 
 const bound = issueCustodialBinding({ didOc: DID, keys: KEYS, issuer: ISSUER, since: at(100), ctx });

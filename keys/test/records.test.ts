@@ -43,7 +43,7 @@ const KEYS = identityKeys(new Uint8Array(32).fill(1));
 const DID = 'did:oc:0123456789abcdef0123456789abcdef';
 const H = 'ab'.repeat(32);
 const blockHash = (h: number) => (h === 100 || h === 200 || h === 300 ? H : undefined);
-const ctx: VerifyContext = { issuers: namedIssuer(ISSUER), blockHash };
+const ctx: VerifyContext = { issuers: namedIssuer(ISSUER), suspects: [], blockHash };
 
 const binding = bindingRecord({
     didOc: DID,
@@ -237,6 +237,7 @@ describe('resolveIssuers', () => {
                 { address: ISSUER, from: 0, until: { since: 300, anchoredAt: 305 } },
                 { address: NEXT, from: 300 },
             ],
+            suspects: [],
         });
     });
 
@@ -245,6 +246,7 @@ describe('resolveIssuers', () => {
             expect(resolveIssuers(ISSUER, { complete: true, records: [copy(noise, null)] }, blockHash)).toEqual({
                 ok: true,
                 terms: namedIssuer(ISSUER),
+                suspects: [],
             });
         }
     });
@@ -294,8 +296,9 @@ describe('resolveIssuers', () => {
         expect(resolve(copy(env, 305), copy(into, 205))).toEqual({
             ok: true,
             terms: rotated(305),
+            suspects: [],
         });
-        expect(resolve(copy(into, 205))).toEqual({ ok: true, terms: namedIssuer(ISSUER) });
+        expect(resolve(copy(into, 205))).toEqual({ ok: true, terms: namedIssuer(ISSUER), suspects: [] });
     });
 
     it('resolves nothing while the hand-over out of the last issuer has no anchor', () => {
@@ -307,17 +310,16 @@ describe('resolveIssuers', () => {
         });
     });
 
-    it('ends a term at its earliest anchored hand-over, and reads a later or unanchored one as noise', () => {
-        for (const later of [306, null]) {
-            const terms = resolve(copy(second, later), copy(env, 305));
-            expect(terms).toEqual({ ok: true, terms: rotated(305) });
-        }
+    it('ends a term at its earliest anchored hand-over, and names the key a later one hands to a suspect', () => {
+        expect(resolve(copy(second, 306), copy(env, 305))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
+        expect(resolve(copy(second, null), copy(env, 305))).toEqual({ ok: true, terms: rotated(305), suspects: [] });
         expect(resolve(copy(env, 305), copy(second, 304))).toEqual({
             ok: true,
             terms: [
                 { address: ISSUER, from: 0, until: { since: 300, anchoredAt: 304 } },
                 { address: THIRD, from: 300 },
             ],
+            suspects: [NEXT],
         });
         expect(resolve(copy(env, 305), copy(second, 305))).toEqual({
             ok: false,
@@ -334,6 +336,7 @@ describe('resolveIssuers', () => {
         expect(resolve(copy(env, 305), copy(offChain, 400))).toEqual({
             ok: true,
             terms: rotated(305),
+            suspects: [THIRD],
         });
         expect(resolve(copy(env, 305), copy(offChain, 260))).toEqual({
             ok: false,
@@ -356,17 +359,16 @@ describe('resolveIssuers', () => {
 
     it('reads a hand-over naming a block below its issuer\'s term as outside it', () => {
         const early = handOver([NEXT, NEXT_KEY], [THIRD, THIRD_KEY], 200);
-        for (const anchoredAt of [306, null]) {
-            expect(resolve(copy(env, 305), copy(early, anchoredAt))).toEqual({ ok: true, terms: rotated(305) });
-        }
+        expect(resolve(copy(env, 305), copy(early, 306))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
+        expect(resolve(copy(env, 305), copy(early, null))).toEqual({ ok: true, terms: rotated(305), suspects: [] });
     });
 
     // End to end: ISSUER's custodial binding since 100, anchored 150, and a signature anchored 400.
     const holderUnder = (issuerRecords: Anchored[], bindingAnchor = 150) => {
         const terms = resolve(...issuerRecords);
-        const issuers = terms.ok ? terms.terms : [];
+        const [issuers, suspects] = terms.ok ? [terms.terms, terms.suspects] : [[], []];
         const read = { complete: true, records: [copy(envB, bindingAnchor)] };
-        const state = resolveKeyHolder(KEYS.address, read, { ...ctx, issuers });
+        const state = resolveKeyHolder(KEYS.address, read, { ...ctx, issuers, suspects });
         return { terms, state, verdict: judgeSignature(state, { anchoredAt: 400 }) };
     };
     const held = { accept: false, reason: 'orangecheck_held' };
@@ -389,11 +391,14 @@ describe('resolveIssuers', () => {
         expect(out.verdict).toEqual({ accept: false, reason: 'unread' });
     });
 
-    it('ends the term at the hand-over anchor: a binding anchored at or below it stays held, one above it is noise', () => {
+    it('ends the term at the hand-over anchor: a binding anchored at or below it stays held, one above it holds unread what it reaches', () => {
         const anchored = [copy(second, 305)];
         expect(holderUnder(anchored).verdict).toEqual(held);
         expect(holderUnder(anchored, 305).verdict).toEqual(held);
-        expect(holderUnder(anchored, 310)).toMatchObject({ state: { status: 'unbound' }, verdict: { accept: true, reason: 'unbound' } });
+        const late = holderUnder(anchored, 310);
+        expect(late).toMatchObject({ state: { status: 'unplaced', unplaced: { anchoredAt: 310 } }, verdict: { accept: false, reason: 'unread' } });
+        expect(judgeSignature(late.state, { anchoredAt: 309 })).toEqual({ accept: true, reason: 'before_binding' });
+        expect(judgeSignature(late.state, { anchoredAt: 310 })).toEqual({ accept: false, reason: 'unread' });
     });
 
     it('keeps a binding held when a second hand-over out of the first issuer is anchored after the first', () => {
@@ -401,13 +406,14 @@ describe('resolveIssuers', () => {
             copy(env, 305),
             copy(second, 400),
         ]);
-        expect(out).toEqual(holderUnder([copy(env, 305)]));
+        const { terms: _t, ...read } = holderUnder([copy(env, 305)]);
+        expect(out).toEqual({ terms: { ok: true, terms: rotated(305), suspects: [THIRD] }, ...read });
         expect(out.verdict).toEqual(held);
         const records = [
             copy(env, 305),
             copy(second, 400),
         ];
-        expect(resolveIssuers(NEXT, { complete: true, records }, blockHash)).toEqual({ ok: true, terms: namedIssuer(NEXT) });
+        expect(resolveIssuers(NEXT, { complete: true, records }, blockHash)).toEqual({ ok: true, terms: namedIssuer(NEXT), suspects: [] });
     });
 });
 
@@ -435,24 +441,33 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(...noise), ctx)).toEqual({ status: 'unbound' });
     });
 
-    it('ignores a custodial binding outside its issuer\'s term, its own key\'s signature or not', () => {
+    it('holds unread what a custodial binding outside its issuer\'s term reaches, and ignores one its own key did not sign', () => {
         const notYet = { ...ctx, issuers: [{ address: ISSUER, from: 150 }] };
         const ended = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 50, anchoredAt: 55 } }] };
-        expect(resolveKeyHolder(KEYS.address, all(envB), notYet)).toEqual({ status: 'unbound' });
-        expect(resolveKeyHolder(KEYS.address, all(envB), ended)).toEqual({ status: 'unbound' });
-        expect(resolveKeyHolder(KEYS.address, all(envB, envT), ended)).toEqual({ status: 'unbound' });
+        const unplaced = (anchoredAt?: number) => ({
+            status: 'unplaced',
+            unplaced: { id: recordId(binding), since: { height: 100, block: H }, ...(anchoredAt === undefined ? {} : { anchoredAt }) },
+        });
+        expect(resolveKeyHolder(KEYS.address, all(envB), notYet)).toEqual(unplaced());
+        expect(resolveKeyHolder(KEYS.address, all(envB), ended)).toEqual(unplaced());
+        expect(resolveKeyHolder(KEYS.address, all(envB, envT), ended)).toEqual(unplaced());
+        const { address_sig: _oa, nostr_sig: _on, ...issuerAlone } = envB;
+        expect(resolveKeyHolder(KEYS.address, all(issuerAlone), ended)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, all({ ...envB, nostr_sig: '00'.repeat(64) }), ended)).toEqual({ status: 'unbound' });
         // Inside the term the same binding is held; anchored inside a term that ended, too.
         expect(resolveKeyHolder(KEYS.address, all(envB), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
         const endedLater = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 200, anchoredAt: 205 } }] };
         const anchored = (anchoredAt: number) => ({ complete: true, records: [copy(envB, anchoredAt)] });
         expect(resolveKeyHolder(KEYS.address, anchored(150), endedLater)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
-        expect(resolveKeyHolder(KEYS.address, anchored(206), endedLater)).toEqual({ status: 'unbound' });
+        expect(resolveKeyHolder(KEYS.address, anchored(206), endedLater)).toEqual(unplaced(206));
         // No trusted issuer's signature: noise, since the owner of any plain address can make one.
         const badIssuerSig = { ...envB, issuer_sig: envT.address_sig };
         expect(resolveKeyHolder(KEYS.address, all(badIssuerSig, envB), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
         expect(resolveKeyHolder(KEYS.address, all(badIssuerSig), ctx)).toEqual({ status: 'unbound' });
         const stranger = { ...ctx, issuers: [{ address: NEXT, from: 0 }] };
         expect(resolveKeyHolder(KEYS.address, all(envB), stranger)).toEqual({ status: 'unbound' });
+        // A suspect's is never noise.
+        expect(resolveKeyHolder(KEYS.address, all(envB), { ...stranger, suspects: [ISSUER] })).toEqual(unplaced());
         // With no issuer terms only a binding or takeover the address's own key signed could count.
         const none = { ...ctx, issuers: [] };
         expect(resolveKeyHolder(KEYS.address, all(envB), none)).toEqual({ status: 'refused', reason: 'unavailable' });
@@ -472,6 +487,19 @@ describe('resolveKeyHolder', () => {
         const user = binding.replace('key_holder: orangecheck', 'key_holder: user').replace(/trust: .*\n/, '');
         const envU = { record: user, issuer_sig: issuerSign(user, ISSUER_KEY), ...identitySign(user, KEYS) };
         expect(resolveKeyHolder(KEYS.address, all(envU, envR), stranger)).toEqual({ status: 'unbound' });
+        // So does a user binding outside the term: only a custodial one could hold the key.
+        expect(resolveKeyHolder(KEYS.address, all(envU), ended)).toEqual({ status: 'unbound' });
+    });
+
+    it('decides nothing without the suspects the issuer walk gives', () => {
+        const { suspects: _s, ...bare } = ctx;
+        const missing = bare as unknown as VerifyContext;
+        expect(resolveKeyHolder(KEYS.address, all(envB), missing)).toEqual({ status: 'refused', reason: 'suspects_unchecked' });
+        expect(resolveKeyHolder(KEYS.address, all(), missing)).toEqual({ status: 'refused', reason: 'suspects_unchecked' });
+        expect(resolveKeyHolder(KEYS.address, all(envB), { ...ctx, suspects: 'x' } as unknown as VerifyContext)).toEqual({
+            status: 'refused',
+            reason: 'suspects_unchecked',
+        });
     });
 
     it('decides nothing from a read whose anchors were not checked, noise and short reads included', () => {
@@ -500,10 +528,11 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(envB, envT), ctx)).not.toHaveProperty('read');
     });
 
-    it('refuses where an issuer-signed copy is broken and none other verifies', () => {
+    it('refuses where an issuer-signed copy is broken and none other verifies, naming that record', () => {
         expect(resolveKeyHolder(KEYS.address, all(envB, { ...envT, nostr_sig: '00'.repeat(64) }), ctx)).toEqual({
             status: 'refused',
             reason: 'record_unverified',
+            cause: { id: recordId(takeover), without: resolveKeyHolder(KEYS.address, all(envB), ctx) },
         });
     });
 
@@ -515,7 +544,11 @@ describe('resolveKeyHolder', () => {
         const { address_sig: _ta, nostr_sig: _tn, ...takeoverIssuerOnly } = envT;
         expect(resolveKeyHolder(KEYS.address, all(envB, takeoverIssuerOnly), ctx)).toMatchObject({ holder: 'orangecheck' });
         expect(resolveKeyHolder(KEYS.address, all(envR), ctx)).toEqual({ status: 'unbound' });
-        expect(resolveKeyHolder(KEYS.address, all(envT), ctx)).toEqual({ status: 'refused', reason: 'takeover_without_binding' });
+        expect(resolveKeyHolder(KEYS.address, all(envT), ctx)).toEqual({
+            status: 'refused',
+            reason: 'takeover_without_binding',
+            cause: { id: recordId(takeover), without: { status: 'unbound' } },
+        });
     });
 
     it('lets a retire count only against the custodial binding it names, before any takeover', () => {
@@ -531,21 +564,33 @@ describe('resolveKeyHolder', () => {
         });
         const late = retire.replace('since_height: 200', 'since_height: 250');
         const envLate = { record: late, issuer_sig: issuerSign(late, ISSUER_KEY) };
-        expect(resolveKeyHolder(KEYS.address, all(envB, envLate), ctx)).toEqual({ status: 'refused', reason: 'record_unverified' });
+        const heldB = resolveKeyHolder(KEYS.address, all(envB), ctx);
+        expect(resolveKeyHolder(KEYS.address, all(envB, envLate), ctx)).toEqual({
+            status: 'refused',
+            reason: 'record_unverified',
+            cause: { id: recordId(late), without: heldB },
+        });
         const at = (envelope: unknown, height: number | null = null) => copy(envelope, height);
         const read = (...records: Anchored[]) => ({ complete: true, records });
         // After the takeover: a broken retire anchored before it could be made refuses; one anchored later is no record.
-        expect(resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envLate, 205)), ctx)).toMatchObject({ holder: 'user' });
+        const takenOver = resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envLate, 205)), ctx);
+        expect(takenOver).toMatchObject({ holder: 'user' });
+        // Its since block is off this chain, so an anchor below it is no bad anchor: the chain check fails first.
         expect(resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envLate, 150)), ctx)).toEqual({
             status: 'refused',
-            reason: 'bad_anchor',
+            reason: 'record_unverified',
+            cause: { id: recordId(late), anchoredAt: 150, without: takenOver },
         });
         const other = retire.replace(`did_oc: ${DID}`, 'did_oc: did:oc:fedcba9876543210fedcba9876543210');
         const envOther = { record: other, issuer_sig: issuerSign(other, ISSUER_KEY) };
         expect(resolveKeyHolder(KEYS.address, read(at(envB, 110), at(envT, 210), at(envR, 220), at(envOther, 221)), ctx)).toMatchObject({
             holder: 'user',
         });
-        expect(resolveKeyHolder(KEYS.address, all(envB, envOther), ctx)).toEqual({ status: 'refused', reason: 'retire_mismatch' });
+        expect(resolveKeyHolder(KEYS.address, all(envB, envOther), ctx)).toEqual({
+            status: 'refused',
+            reason: 'retire_mismatch',
+            cause: { id: recordId(other), without: heldB },
+        });
     });
 
     it("gives broken copies of one record the same verdict in any order", () => {

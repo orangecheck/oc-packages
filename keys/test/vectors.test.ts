@@ -55,7 +55,7 @@ const file: Any = JSON.parse(readFileSync(FILE, 'utf8'));
 const blockHash = (h: number): string | undefined => file.chain.headers[String(h)];
 const issuers = resolveIssuers(file.issuer.named, file.issuer.lookup, blockHash);
 if (!issuers.ok) throw new Error(`the file's issuer records do not resolve: ${issuers.reason}`);
-const ctx: VerifyContext = { issuers: issuers.terms, blockHash };
+const ctx: VerifyContext = { issuers: issuers.terms, suspects: issuers.suspects, blockHash };
 const hex = (s: string) => fromHex(s)!;
 const byId = (id: string): Any => file.vectors.find((v: Any) => v.id === id);
 const opened = (r: ReturnType<typeof openWithPasskey>) =>
@@ -153,11 +153,21 @@ const flat = (category: string) =>
             }))
         );
 
-/** A bound state as the vectors write it: ids and heights, not whole records. */
-const summary = (s: KeyHolderState) =>
-    s.status !== 'bound'
-        ? s
-        : {
+const at = (key: string, step?: { anchoredAt?: number }) => (step?.anchoredAt !== undefined ? { [key]: step.anchoredAt } : {});
+
+/** A state as the vectors write it: ids and heights, not whole records. */
+const summary = (s: KeyHolderState): Any =>
+    s.status === 'refused'
+        ? {
+              status: s.status,
+              reason: s.reason,
+              ...(s.cause ? { cause: s.cause.id, ...at('cause_anchored_at', s.cause), without: summary(s.cause.without) } : {}),
+          }
+        : s.status === 'unplaced'
+          ? { status: s.status, unplaced: s.unplaced.id, ...at('unplaced_anchored_at', s.unplaced) }
+          : s.status !== 'bound'
+            ? s
+            : {
               status: s.status,
               born: s.born,
               holder: s.holder,
@@ -171,11 +181,16 @@ const summary = (s: KeyHolderState) =>
                   : {}),
               ...(s.retire ? { retire: s.retire.id, retire_reason: s.retire.reason } : {}),
               ...(s.read ? { read: s.read } : {}),
+              ...(s.unplaced ? { unplaced: s.unplaced.id, ...at('unplaced_anchored_at', s.unplaced) } : {}),
+              ...(s.unplacedTakeover
+                  ? { unplaced_takeover: s.unplacedTakeover.id, unplaced_takeover_since: s.unplacedTakeover.since.height }
+                  : {}),
           };
 
 const resolve = (input: Any) => {
     // A vector may name the verifier's issuer terms; otherwise they are the file's (ki01).
-    const base = input.issuers ? { ...ctx, issuers: input.issuers } : ctx;
+    const terms = input.issuers ? { ...ctx, issuers: input.issuers, suspects: input.suspects ?? [] } : ctx;
+    const base = input.suspects ? { ...terms, suspects: input.suspects } : terms;
     return resolveKeyHolder(input.address, input.lookup, input.namedBinding ? { ...base, namedBinding: input.namedBinding } : base);
 };
 

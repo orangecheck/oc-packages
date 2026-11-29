@@ -41,10 +41,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   `resealJobText`, the text ochk.io's handover key signs for each re-seal job.
   Neither `sealCustody` nor `sealHandover` takes an ephemeral key from its
   caller: each seal draws a fresh one.
-- A record outside its issuer's term is noise, a custodial binding the
-  address's own key signed included (README §4, KEY-HOLDER §5): a leaked old
-  issuer key, or the current one with a since block below its term, cannot
-  refuse a plain address.
+- A record outside its issuer's term counts for nothing and never refuses
+  (README §4, KEY-HOLDER §5): a leaked old issuer key, or the current one with
+  a since block below its term, cannot refuse a plain address. A custodial
+  binding or takeover outside every term, or by a suspect, that the address's
+  own key signed is held aside: never noise, never a refusal, and it holds
+  unread the signatures it reaches. `KeyHolderState` gains `unplaced`, and
+  `BoundState` gains `unplaced` and `unplacedTakeover`; `checkAuthorize`
+  refuses either as `holder_unresolved`. A record's term is checked before
+  its anchor's order, and an anchor at or below a since block counts against
+  one on the chain only.
 - A record copy's anchor has no default (README §4): `anchoredAt` is the
   height its checked proof attests, or `null` for none. A copy with neither
   refuses the read with `anchor_unchecked`, in every reader and both
@@ -65,6 +71,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   carries `anchorDigest`. A proof of the id alone anchors nothing, so records
   stamped over their ids are stamped again. `judgeSignature` takes as
   `anchoredAt` only an anchor of the signature itself (README §5).
-- `test-vectors/keys-v1.json`: 128 vectors, the `kx` handover and re-seal,
+- Suspects (README §4): `resolveIssuers` gives the key each anchored
+  hand-over it sets aside names, and onward, and `VerifyContext` carries them
+  as `suspects`, without which `resolveKeyHolder` refuses
+  (`suspects_unchecked`) and a record by one is `issuer_suspect`.
+- A refusal names its record (README §4, §5): a refused state carries
+  `cause`, the latest record that refuses, its anchor and the state without
+  it. A signature anchored below that record reads as without it, and while
+  no proof covers the record it makes an anchored signature at most unread;
+  `judgeWalletLink` reads both keys' refusals at the link's anchor the same
+  way. `bad_anchor` names no record and refuses every signature.
+- `test-vectors/keys-v1.json`: 138 vectors, the `kx` handover and re-seal,
   `ko` opener text, `ka` lock authorization, `kt` anchor digest, `kp`
   pre-stamped and `kv` covering-proof vectors among them.
