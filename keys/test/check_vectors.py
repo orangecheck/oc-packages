@@ -253,6 +253,58 @@ def earliest(a, b):
     return a if b is None else b if a is None else min(a, b)
 
 
+ANCHOR_TAG = b"oc-attest-key:anchor:v1"
+SLOTS = {
+    "binding": ("issuer_sig", "address_sig", "nostr_sig"),
+    "takeover": ("issuer_sig", "address_sig", "nostr_sig"),
+    "retire": ("issuer_sig", "address_sig", "nostr_sig"),
+    "issuer": ("old_sig", "new_sig"),
+    "wallet-link": ("address_sig", "wallet_sig"),
+    "wallet-unlink": ("address_sig", "wallet_sig"),
+}
+
+
+def sig_bytes(slot, v):
+    """A signature's bytes in its one canonical spelling, or None: padded base64, or BIP-340's 64 bytes in lowercase hex."""
+    if not isinstance(v, str):
+        return None
+    if slot == "nostr_sig":
+        return bytes.fromhex(v) if len(v) == 128 and all(c in "0123456789abcdef" for c in v) else None
+    try:
+        b = base64.b64decode(v, validate=True)
+    except ValueError:
+        return None
+    return b if base64.b64encode(b).decode() == v else None
+
+
+def anchor_preimage(env):
+    """What a copy's proof stamps, before its SHA-256 (README section 4): tag, id, each signature slot, each length-framed."""
+    if not isinstance(env, dict) or not isinstance(env.get("record"), str) or not canonical_text(env["record"]):
+        return None
+    head = fields(env["record"])[0]
+    kind = head[len("oc-attest-key:") : -len(":v1")] if head.startswith("oc-attest-key:") and head.endswith(":v1") else None
+    if kind not in SLOTS:
+        return None
+    parts = [ANCHOR_TAG, hashlib.sha256(env["record"].encode()).digest()]
+    for slot in SLOTS[kind]:
+        b = b"" if slot not in env else sig_bytes(slot, env[slot])
+        if b is None:
+            return None
+        parts.append(b)
+    return b"".join(len(p).to_bytes(4, "big") + p for p in parts)
+
+
+def anchor_digest(env):
+    pre = anchor_preimage(env)
+    return None if pre is None else hashlib.sha256(pre).hexdigest()
+
+
+def covering(r):
+    """The height a copy's checked proof gives it: only a proof of the copy's own anchor digest counts."""
+    a = r.get("anchor")
+    return a["height"] if a is not None and a["digest"] == anchor_digest(r["envelope"]) else None
+
+
 RETIRE = "oc-attest-key:retire:v1"
 
 
@@ -284,7 +336,7 @@ def resolve_issuers(named, lookup, headers):
         return {"ok": False, "reason": "unavailable"}
     valid = {}
     for r in lookup["records"]:
-        e, a = r["envelope"], r.get("anchoredAt")
+        e, a = r["envelope"], covering(r)
         if not isinstance(e, dict) or set(e) - ISSUER_KEYS or not all(isinstance(e.get(k), str) for k in ("record", "old_sig", "new_sig")):
             continue
         head, f = fields(e["record"])
@@ -340,8 +392,9 @@ def in_term(f, anchor):
 
 
 def unchecked(lookup):
-    """Whether a copy came with neither a height nor null: its anchor was not checked (README section 4)."""
-    return any("anchoredAt" not in r for r in lookup["records"])
+    """Whether a copy came with neither a proof nor null: its anchor was not checked (README section 4)."""
+    proof = lambda a: isinstance(a, dict) and isinstance(a.get("digest"), str) and type(a.get("height")) in (int, float)
+    return any("anchor" not in r or not (r["anchor"] is None or proof(r["anchor"])) for r in lookup["records"])
 
 
 def holder(address, lookup, named_binding=None, no_terms=False):
@@ -359,14 +412,14 @@ def holder(address, lookup, named_binding=None, no_terms=False):
         if f.get("address") != address:
             continue
         # A record outside its issuer's term is noise, whoever signed it.
-        if not no_terms and not in_term(f, r.get("anchoredAt")):
+        if not no_terms and not in_term(f, covering(r)):
             continue
         # A binding or takeover counts only with the address's own two signatures beside the issuer's.
         if head != RETIRE and not {"address_sig", "nostr_sig"} <= set(env):
             continue
         i = rid(env["record"])
         prev = recs.get(i)
-        recs[i] = (head, f, earliest(prev[2] if prev else None, r.get("anchoredAt")))
+        recs[i] = (head, f, earliest(prev[2] if prev else None, covering(r)))
     if no_terms:
         # Without terms only a binding or takeover the address's own key signed could count.
         own = [r for r in lookup["records"] if "address_sig" in r["envelope"] and fields(r["envelope"]["record"])[0] != RETIRE]
@@ -552,7 +605,7 @@ def wallet_link(wallet, lookup, at=None):
             continue
         i = rid(env["record"])
         prev = kind.get(i)
-        kind[i] = (f, earliest(prev[1] if prev else None, r.get("anchoredAt")), (prev[2] if prev else False) or "wallet_sig" in env)
+        kind[i] = (f, earliest(prev[1] if prev else None, covering(r)), (prev[2] if prev else False) or "wallet_sig" in env)
     ends = {}
     for f, a, by_wallet in unlinks.values():
         l = links.get(f["link"])
@@ -683,10 +736,17 @@ def main(path):
                     plain = open_copy(c["input"]["copy"], hkdf(wa, b"oc-keys/v1 phrase kek"))
                     assert plain is not None and len(plain) == 32, v["id"]
                 checked += 1
+        elif cat == "anchor_digest":
+            for c in v["cases"]:
+                pre = anchor_preimage(c["input"])
+                assert anchor_digest(c["input"]) == c["expected"]["digest"], (v["id"], c["name"])
+                if pre is not None:
+                    assert pre.hex() == c["expected"]["preimage"], (v["id"], c["name"])
+                checked += 1
         elif cat == "record":
             for c in v.get("cases", [v]):
-                # Every copy gives its anchor, a height or null, but the one that shows leaving it out.
-                assert ("anchoredAt" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
+                # Every copy gives its anchor, a proof or null, but the one that shows leaving it out.
+                assert ("anchor" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
                 if c["expected"].get("ok"):
                     env = c["input"]["envelope"]
                     text = env["record"]
@@ -700,7 +760,7 @@ def main(path):
                     checked += 1
         elif cat == "wallet_record":
             for c in v.get("cases", [v]):
-                assert ("anchoredAt" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
+                assert ("anchor" not in c["input"]) == (c["expected"].get("reason") == "anchor_unchecked"), (v["id"], c.get("name"))
                 if c["expected"].get("ok"):
                     text = c["input"]["envelope"]["record"]
                     head, f = fields(text)
@@ -757,7 +817,7 @@ def main(path):
                 elif exp["status"] == "unbound" and all(
                     noise_by_shape(r["envelope"])
                     or looks_good(r["envelope"], headers)
-                    or not in_term(fields(r["envelope"]["record"])[1], r.get("anchoredAt"))
+                    or not in_term(fields(r["envelope"]["record"])[1], covering(r))
                     for r in records
                 ):
                     assert holder(i["address"], lookup) == exp, (v["id"], c.get("name"))

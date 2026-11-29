@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { identityKeys } from '../src/derive';
 import { countersignTakeover, issueCustodialBinding, issueRetire, readBack, signTakeover } from '../src/issue';
 import {
+    anchorDigest,
     bindingRecord,
     identitySign,
     issuerSign,
@@ -37,10 +38,15 @@ const countersign = (req: unknown, over: Partial<Parameters<typeof countersignTa
 // Each copy anchored in the block after its since block.
 const complete = (...envelopes: SignedRecord[]) => ({
     complete: true,
-    records: envelopes.map((e) => ({ envelope: e, anchoredAt: parseRecord(e.record)!.since.height + 1 })),
+    records: envelopes.map((e) => ({ envelope: e, anchor: { digest: anchorDigest(e)!, height: parseRecord(e.record)!.since.height + 1 } })),
 });
 
 describe('issueCustodialBinding', () => {
+    it('gives the digest to stamp: the id and every signature, never the id alone', () => {
+        expect(bound.anchorDigest).toBe(anchorDigest(bound.envelope));
+        expect(bound.anchorDigest).not.toBe(bound.id);
+    });
+
     it("is a custodial binding the issuer and the key's proof of possession sign, and it verifies", () => {
         const r = parseRecord(bound.envelope.record);
         expect(r).toMatchObject({

@@ -57,5 +57,14 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   `IssuerTerm.until.anchoredAt` is always set. One anchored later, or not at
   all, is noise too, and one out of the last issuer with no anchor yet
   resolves nothing (`handover_unanchored`).
-- `test-vectors/keys-v1.json`: 114 vectors, the `kx` handover and re-seal,
-  `ko` opener text and `ka` lock authorization vectors among them.
+- A record's anchor covers its signatures (README §4): a copy is stamped over
+  `anchorDigest`, SHA-256 over the tag `oc-attest-key:anchor:v1`, the id and
+  the copy's signatures in a fixed order, each length-framed, and a proof
+  counts only for the copy whose digest it stamps. Each copy's `anchor` is
+  `{ digest, height }` or `null`, in place of `anchoredAt`, and `Issued`
+  carries `anchorDigest`. A proof of the id alone anchors nothing, so records
+  stamped over their ids are stamped again. `judgeSignature` takes as
+  `anchoredAt` only an anchor of the signature itself (README §5).
+- `test-vectors/keys-v1.json`: 128 vectors, the `kx` handover and re-seal,
+  `ko` opener text, `ka` lock authorization, `kt` anchor digest, `kp`
+  pre-stamped and `kv` covering-proof vectors among them.

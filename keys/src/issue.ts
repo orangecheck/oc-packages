@@ -3,6 +3,7 @@
 // signs first and ochk.io countersigns (1b), and the read-back after publishing.
 import type { IdentityKeys } from './derive';
 import {
+    anchorDigest,
     bindingRecord,
     identitySign,
     issuerSign,
@@ -34,9 +35,11 @@ export interface NostrTemplate {
     content: string;
 }
 
-/** A record ready to stamp and publish: its id, its envelope and the event that carries it. */
+/** A record ready to stamp and publish: its id, the digest to stamp, its envelope and the event that carries it. */
 export interface Issued {
     id: string;
+    /** What the OpenTimestamps proof stamps: the id and every signature (KEY-HOLDER §4). A proof of the id anchors nothing. */
+    anchorDigest: string;
     envelope: SignedRecord;
     event: NostrTemplate;
 }
@@ -44,6 +47,7 @@ export interface Issued {
 function issued(envelope: SignedRecord): Issued {
     return {
         id: recordId(envelope.record),
+        anchorDigest: anchorDigest(envelope)!,
         envelope,
         event: { kind: 30078, tags: publicationTags(envelope.record), content: JSON.stringify(envelope) },
     };

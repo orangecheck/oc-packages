@@ -1,4 +1,4 @@
-import { base64urlnopad } from '@scure/base';
+import { base64, base64urlnopad } from '@scure/base';
 
 const enc = new TextEncoder();
 
@@ -47,6 +47,17 @@ export function fromB64url(s: string): Uint8Array | null {
     try {
         const b = base64urlnopad.decode(s);
         return base64urlnopad.encode(b) === s ? b : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Padded base64 (RFC 4648 §4) in its one canonical spelling, or null. */
+export function fromB64(s: string): Uint8Array | null {
+    if (typeof s !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) return null;
+    try {
+        const b = base64.decode(s);
+        return base64.encode(b) === s ? b : null;
     } catch {
         return null;
     }
