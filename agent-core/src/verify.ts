@@ -409,7 +409,8 @@ export async function verifyAction(input: VerifyActionInput): Promise<VerifyActi
  * never fixes `signed_at`. Revocations are ordered by SPEC §9.3: only an
  * anchored one revokes, and an unanchored one dated at or before the action
  * gives E_REVOCATION_UNPLACED, neither accepted nor refused. With several
- * copies of one action, audit each: the lowest anchor gives the verdict.
+ * copies of one action, audit each: the lowest anchor gives the verdict, so keep
+ * an ok if any copy gives one, else E_REVOCATION_UNPLACED over E_REVOKED.
  * Never use this to decide whether to act on an action now.
  */
 export async function verifyActionAsOfSignedAt(
