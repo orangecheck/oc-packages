@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, Optional, Union
 
 from .._text import JS_WHITESPACE
+from ._utc import unreal_time
 
 ENVELOPE_VERSION: Final[int] = 1
 
@@ -272,6 +273,12 @@ def _r(reason: str) -> ValidateErr:
     return ValidateErr(reason=reason)
 
 
+def _real_time(field: str, iso: str) -> Optional[ValidateErr]:
+    """A refusal naming ``field`` when ``iso``, already in the §0 form, is no real UTC second."""
+    why = unreal_time(iso)
+    return None if why is None else _r(f"{field} is not a real UTC time: {why} (SPEC §0)")
+
+
 _BECH32_HRP: Final = re.compile(r"(bc|tb|bcrt)1", re.IGNORECASE | re.ASCII)
 
 
@@ -301,11 +308,21 @@ def validate_pledge_input(input: PledgeCanonicalInput) -> ValidateResult:
         return _r("resolution.query must be non-empty and a single line")
     if len(utf8_bytes(input.resolution.query)) > 1024:
         return _r("resolution.query exceeds 1024 UTF-8 bytes")
+    # SPEC §3.4: resolution.query MUST match the grammar of the named mechanism,
+    # as the TS SDK checks it. resolution imports this module, so import here.
+    from .resolution import validate_resolution_query
+
+    grammar = validate_resolution_query(input.resolution.mechanism, input.resolution.query)
+    if not grammar.ok:
+        return _r(f"{grammar.code}: {grammar.reason}")
     if isinstance(input.resolves_at, ResolvesAtTime):
         if not _ISO_UTC_STRICT.fullmatch(input.resolves_at.time):
             return _r(
                 "resolves_at.time must be ISO 8601 UTC ending in Z (no fractional seconds)"
             )
+        unreal = _real_time("resolves_at.time", input.resolves_at.time)
+        if unreal is not None:
+            return unreal
     elif isinstance(input.resolves_at, ResolvesAtBlock):
         if not _is_count(input.resolves_at.block):
             return _r("resolves_at.block must be a non-negative integer")
@@ -313,6 +330,13 @@ def validate_pledge_input(input: PledgeCanonicalInput) -> ValidateResult:
         return _r("resolves_at must contain exactly one of {time} or {block}")
     if not _ISO_UTC_STRICT.fullmatch(input.expires_at):
         return _r("expires_at must be ISO 8601 UTC ending in Z (no fractional seconds)")
+    unreal_expiry = _real_time("expires_at", input.expires_at)
+    if unreal_expiry is not None:
+        return unreal_expiry
+    # SPEC §3.6: expires_at >= resolves_at when both are time-typed. Both are real
+    # times in one fixed-width form, so their strings order as their instants.
+    if isinstance(input.resolves_at, ResolvesAtTime) and input.expires_at < input.resolves_at.time:
+        return _r(f"expires_at ({input.expires_at}) is before resolves_at ({input.resolves_at.time})")
     if not _HEX_64.fullmatch(input.bond.attestation_id):
         return _r("bond.attestation_id must be 64 lowercase hex chars")
     if not _is_count(input.bond.min_sats):
@@ -341,6 +365,9 @@ def validate_pledge_input(input: PledgeCanonicalInput) -> ValidateResult:
         return _r('remediation must equal "breach_recorded" in v0.1')
     if not _ISO_UTC_STRICT.fullmatch(input.sworn_at):
         return _r("sworn_at must be ISO 8601 UTC ending in Z (no fractional seconds)")
+    unreal_sworn = _real_time("sworn_at", input.sworn_at)
+    if unreal_sworn is not None:
+        return unreal_sworn
     if len(input.nonce) == 0:
         return _r("nonce MUST be non-empty (E_PLEDGE_MALFORMED per SPEC §3.1)")
     if not _HEX_32.fullmatch(input.nonce):
@@ -374,6 +401,9 @@ def read_outcome_input(input: OutcomeCanonicalInput) -> ValidateResult:
         return _r("outcome must be one of: kept, broken, expired_unresolved, disputed")
     if not _is_iso(input.resolved_at):
         return _r("resolved_at must be ISO 8601 UTC ending in Z")
+    unreal_resolved = _real_time("resolved_at", input.resolved_at)
+    if unreal_resolved is not None:
+        return unreal_resolved
     if input.resolved_by != "deterministic" and (
         not isinstance(input.resolved_by, str)
         or not input.resolved_by
@@ -386,13 +416,18 @@ def read_outcome_input(input: OutcomeCanonicalInput) -> ValidateResult:
         return _r(
             f'evidence.mechanism "{input.evidence.mechanism}" is not in the SPEC §3.4 set'
         )
+    # No outcome can be decided by a rule the spec refuses (§3.4.4).
+    if input.evidence.mechanism == "stamp_published":
+        from .resolution import STAMP_PUBLISHED_REFUSED
+
+        return _r(f"E_RESOLUTION_NONDETERMINISTIC: {STAMP_PUBLISHED_REFUSED}")
     if not isinstance(input.evidence.result, str) or "\n" in input.evidence.result:
         return _r("evidence.result must be a string with no line feed")
     if not isinstance(input.evidence.witness, str):
         return _r("evidence.witness must be a string")
     if not _is_iso(input.dispute_window_ends_at):
         return _r("dispute_window_ends_at must be ISO 8601 UTC ending in Z")
-    return ValidateOk()
+    return _real_time("dispute_window_ends_at", input.dispute_window_ends_at) or ValidateOk()
 
 
 def validate_abandonment_input(input: AbandonmentCanonicalInput) -> ValidateResult:
@@ -420,6 +455,9 @@ def read_abandonment_input(input: AbandonmentCanonicalInput) -> ValidateResult:
         return _r("pledge_id must be 64 lowercase hex chars")
     if not _is_iso(input.abandoned_at):
         return _r("abandoned_at must be ISO 8601 UTC ending in Z")
+    unreal_abandoned = _real_time("abandoned_at", input.abandoned_at)
+    if unreal_abandoned is not None:
+        return unreal_abandoned
     if not isinstance(input.reason, str):
         return _r("reason must be a string")
     return ValidateOk()

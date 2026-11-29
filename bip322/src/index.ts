@@ -11,7 +11,7 @@
 import { schnorr, secp256k1 } from '@noble/curves/secp256k1';
 import { ripemd160 } from '@noble/hashes/legacy';
 import { sha256 } from '@noble/hashes/sha2';
-import { bech32, bech32m, createBase58check } from '@scure/base';
+import { base64, bech32, bech32m, createBase58check } from '@scure/base';
 
 export type AddressType = 'p2pkh' | 'p2sh' | 'p2wpkh' | 'p2wsh' | 'p2tr';
 
@@ -368,6 +368,21 @@ export function verifySignature(address: string, message: string, signatureBase6
     return verifySimple(addr, message, sig);
 }
 
+/**
+ * The canonical text of a signature value: the bytes `verifySignature` decodes
+ * from it, after an `smp` prefix if any, as standard padded base64 with no
+ * whitespace and no prefix. Every text `verifySignature` reads as the same
+ * bytes has the same canonical text, so a digest over it survives re-encoding.
+ * When `verifySignature` accepts a value it accepts its canonical text too.
+ * Null when the value does not decode, or names a variant it refuses.
+ */
+export function canonicalSignature(signatureBase64: string): string | null {
+    if (/^(ful|pof)/.test(signatureBase64)) return null;
+    const prefixed = signatureBase64.startsWith(SIMPLE_PREFIX);
+    const sig = decodeBase64(prefixed ? signatureBase64.slice(SIMPLE_PREFIX.length) : signatureBase64);
+    return sig.length > 0 ? base64.encode(sig) : null;
+}
+
 
 /** A private key: 32 bytes, 64 hex characters, or WIF. */
 export type PrivateKeyInput = Uint8Array | string;
@@ -472,6 +487,6 @@ export function signMessage(
         // SIGHASH_DEFAULT: a 64-byte signature with no hash-type byte.
         witness = [schnorr.sign(taprootSighash(outpoint, addr.scriptPubKey, 0x00), tweakedSecret, opts.auxRand)];
     }
-    const encoded = btoa(String.fromCharCode(...serializeWitness(witness)));
+    const encoded = base64.encode(serializeWitness(witness));
     return opts.prefixed ? SIMPLE_PREFIX + encoded : encoded;
 }

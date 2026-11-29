@@ -12,9 +12,12 @@
 // straightforward combinations (e.g. `chain_state` AND-joined predicates).
 //
 // `self_proof` is explicitly refused (§3.4.8); validateResolutionQuery returns
-// an error code for any attempt.
+// an error code for any attempt. `stamp_published` stays in the set but is
+// refused (§3.4.4): a stamp's time is its signer's claim, and nothing bounds
+// it until OC Stamp defines an anchor over the signed stamp.
 
 import type { ResolutionMechanism } from './types.js';
+import { unrealTime } from './utc.js';
 
 export type ResolutionValidateResult =
     | { ok: true; mechanism: ResolutionMechanism }
@@ -55,7 +58,6 @@ const COUNTERPARTY_SIGNS_RE = /^counterparty\([^)]+\)\s+signs\s+outcome\s+over\s
 const NOSTR_EVENT_EXISTS_RE =
     /^kind=\d+\s+author=\S+(?:\s+tag\([^)]+\)=\S+)?\s+created_at_before=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
-const STAMP_PUBLISHED_RE = /^stamp\(content_hash=sha256:[0-9a-f]{64},\s*signer=\S+\)$/;
 
 const HTTP_GET_HASH_RE = /^GET\s+https:\/\/\S+\s+body_sha256\s*==\s*[0-9a-f]{64}$/;
 
@@ -67,10 +69,10 @@ const VOTE_RESOLVES_RE =
 /**
  * Validate the (mechanism, query) pair against §3.4.
  *
- * Returns ok+mechanism for the seven legitimate mechanisms with conforming
- * queries; returns error otherwise. The error code matches SPEC §10
+ * Returns ok+mechanism for the six mechanisms a verifier can decide, with
+ * conforming queries; returns error otherwise. The error code matches SPEC §10
  * (E_RESOLUTION_UNKNOWN for unknown mechanisms, E_RESOLUTION_NONDETERMINISTIC
- * for self_proof attempts and malformed query strings).
+ * for self_proof, stamp_published and malformed query strings).
  */
 export function validateResolutionQuery(
     mechanism: string,
@@ -128,12 +130,13 @@ export function validateResolutionQuery(
             if (!NOSTR_EVENT_EXISTS_RE.test(query)) {
                 return rNonDet('nostr_event_exists query not in §3.4.3 grammar');
             }
-            return { ok: true, mechanism: m };
-        case 'stamp_published':
-            if (!STAMP_PUBLISHED_RE.test(query)) {
-                return rNonDet('stamp_published query not in §3.4.4 grammar');
+            {
+                const unreal = unrealTime(query.slice(-20));
+                if (unreal) return rNonDet(`created_at_before is not a real UTC time: ${unreal} (§0)`);
             }
             return { ok: true, mechanism: m };
+        case 'stamp_published':
+            return rNonDet(STAMP_PUBLISHED_REFUSED);
         case 'http_get_hash':
             if (!HTTP_GET_HASH_RE.test(query)) {
                 return rNonDet('http_get_hash query not in §3.4.5 grammar');
@@ -151,6 +154,10 @@ export function validateResolutionQuery(
             return { ok: true, mechanism: m };
     }
 }
+
+/** Why `stamp_published` is refused, as a pledge rule or as an outcome's evidence. */
+export const STAMP_PUBLISHED_REFUSED =
+    'stamp_published is refused until OC Stamp defines an anchor over the signed stamp: a stamp\'s time is its signer\'s claim, so no verifier can tell whether it met the deadline (SPEC §3.4.4)';
 
 function rNonDet(reason: string): ResolutionValidateResult {
     return { ok: false, code: 'E_RESOLUTION_NONDETERMINISTIC', reason };

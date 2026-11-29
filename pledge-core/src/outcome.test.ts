@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createOutcome, outcomeRequiresSignature, verifyOutcome } from './outcome.js';
+import { computeOutcomeId } from './canonical.js';
+import {
+    createOutcome,
+    outcomeRequiresSignature,
+    verifyOutcome,
+    wrapOutcomeEnvelope,
+} from './outcome.js';
 import { PledgeError } from './pledge.js';
 import {
     ENVELOPE_VERSION,
@@ -151,5 +157,33 @@ describe('verifyOutcome', () => {
         const r = await verifyOutcome({ envelope: tampered, skipResolverAuthorization: true });
         expect(r.ok).toBe(false);
         if (!r.ok) expect(r.code).toBe('E_OUTCOME_BAD_SIG');
+    });
+});
+
+describe('an outcome decided by stamp_published is refused (SPEC §3.4.4)', () => {
+    const stampInput = {
+        ...deterministicInput,
+        evidence: { mechanism: 'stamp_published' as const, result: 'true', witness: 'stamp=abc' },
+    };
+    const refused = /^E_RESOLUTION_NONDETERMINISTIC: stamp_published is refused/;
+
+    it('createOutcome and wrapOutcomeEnvelope will not make one', async () => {
+        await expect(createOutcome(stampInput)).rejects.toMatchObject({
+            code: 'E_OUTCOME_MALFORMED',
+            message: expect.stringMatching(refused),
+        });
+        expect(() => wrapOutcomeEnvelope(stampInput)).toThrow(refused);
+    });
+
+    it('verifyOutcome refuses one made before the rule, whatever its id', async () => {
+        const env = await createOutcome(deterministicInput);
+        const old: OutcomeEnvelope = {
+            ...env,
+            evidence: stampInput.evidence,
+            id: computeOutcomeId(stampInput),
+        };
+        const r = await verifyOutcome({ envelope: old, skipResolverAuthorization: true });
+        expect(r).toMatchObject({ ok: false, code: 'E_OUTCOME_MALFORMED' });
+        expect(r.ok === false && r.message).toMatch(refused);
     });
 });

@@ -35,3 +35,10 @@ paths = ['''^keys/test-vectors/keys-v1\.json$''']
 [[allowlists]]
 description = "keys' copy of the CFRG HPKE test vector (RFC 9180 test-vectors.json, X25519 / HKDF-SHA256 / AES-256-GCM): published values that open only the vector's own ciphertexts"
 paths = ['''^keys/test/hpke-cfrg-vector\.json$''']
+
+[[allowlists]]
+description = "compat's custody-record fixture: a published t tag names a Bitcoin address after oc-attest-key:, which is public, not a key"
+condition = "AND"
+paths = ['''^compat/fixtures/custody-records\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"oc-attest-key:bc1[02-9ac-hj-np-z]{11,71}"$''']
