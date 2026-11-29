@@ -469,6 +469,7 @@ export async function buildVectors(): Promise<unknown> {
     const { address_sig: _lateOldEAddress, nostr_sig: _lateOldENostr, ...lateOldEIssuerAlone } = signed(lateOldE, OLD_ISSUER_KEY, KEYS_E);
     const offChainOldB = bind(idB, DID_B, 'orangecheck', { height: 977100, block: 'cd'.repeat(32) }, OLD_ISSUER);
     const { nostr_sig: _bindingDNostr, ...bindingDNoNostr } = envBindingD;
+    const { nostr_sig: _oldTakeoverANostr, ...oldIssuerTakeoverANoNostr } = signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A);
     // The current issuer with B's own key: a second binding of B's user-held address.
     const secondBindingB = bind(idB, DID_B, 'orangecheck', at(977100));
     // A second retire of C's binding, and a second takeover of A's by the current issuer with A's own key.
@@ -2578,6 +2579,17 @@ export async function buildVectors(): Promise<unknown> {
                         },
                         expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
                     },
+                    ...[
+                        ['read first', [[lateOldBNoNostr, 977150], [lateOldBNoNostr, 977190]]],
+                        ['read last', [[lateOldBNoNostr, 977190], [lateOldBNoNostr, 977150]]],
+                    ].map(([order, copies]) => ({
+                        name: `two copies of that binding, the earlier anchored ${order}: unread from the earlier anchor, whatever stamp comes later`,
+                        input: {
+                            address: idB.address,
+                            lookup: found([[envBindingB, ANCHOR.bindingB], ...(copies as [unknown, number][])]),
+                        },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    })),
                     {
                         name: "a takeover of A naming a since block past the tip: unread from it",
                         input: {
@@ -2594,6 +2606,17 @@ export async function buildVectors(): Promise<unknown> {
                         },
                         expected: { status: 'refused', reason: 'bad_anchor' },
                     },
+                    ...[
+                        ['read first', [[signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977100], [oldIssuerTakeoverANoNostr, 977150]]],
+                        ['read last', [[oldIssuerTakeoverANoNostr, 977150], [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977100]]],
+                    ].map(([order, copies]) => ({
+                        name: `that takeover's copy at its own since block ${order}, beside a later copy without its Nostr signature: a bad anchor on any copy refuses`,
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], ...(copies as [unknown, number][])]),
+                        },
+                        expected: { status: 'refused', reason: 'bad_anchor' },
+                    })),
                     {
                         name: "the issuer's signature alone, its since block on the chain: noise",
                         input: { address: idE.address, lookup: found([[lateOldEIssuerAlone, 977150]]) },
