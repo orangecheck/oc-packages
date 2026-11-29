@@ -493,6 +493,30 @@ describe('resolveIssuers', () => {
         expect(readUnder([copy(env, null), copy(second, 305)], [copy(forgedNext, 310)], throwsAt300).state).toEqual({ status: 'unbound' });
     });
 
+    it('gives held-aside copies of one record the same verdict in any order', () => {
+        const b = late300([ISSUER, ISSUER_KEY]);
+        const { nostr_sig: _n, ...noNostr } = b;
+        // A bad anchor on any copy refuses every signature, whichever copy is read first.
+        const early = [copy(handOver([ISSUER, ISSUER_KEY], [THIRD, THIRD_KEY], 200), 250)];
+        for (const records of [
+            [copy(b, 280), copy(noNostr, 310)],
+            [copy(noNostr, 310), copy(b, 280)],
+        ]) {
+            expect(readUnder(early, records).state).toEqual({ status: 'refused', reason: 'bad_anchor' });
+        }
+        // Failing copies hold unread from the earliest anchor: anyone can stamp a published copy again later.
+        const ended = [copy(second, 305)];
+        const at310 = { status: 'unplaced', unplaced: { id: recordId(b.record), since: { height: 300, block: H }, anchoredAt: 310 } };
+        for (const records of [
+            [copy(noNostr, 310), copy(noNostr, 320)],
+            [copy(noNostr, 320), copy(noNostr, 310)],
+        ]) {
+            const out = readUnder(ended, records);
+            expect(out.state).toEqual(at310);
+            expect(judgeSignature(out.state, { anchoredAt: 315 })).toEqual(unread);
+        }
+    });
+
     it('holds unread above its since block a takeover outside its term that fails a check after its own signatures', () => {
         const since = { height: 300, block: 'cd'.repeat(32) };
         const record = takeoverRecord({ didOc: DID, address: KEYS.address, nostr: KEYS.nostr, binding: recordId(binding), issuer: ISSUER, since });
