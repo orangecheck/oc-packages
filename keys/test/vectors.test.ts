@@ -54,12 +54,18 @@ type Case = Record<string, Any>;
 const file: Any = JSON.parse(readFileSync(FILE, 'utf8'));
 const blockHash = (h: number): string | undefined => file.chain.headers[String(h)];
 const issuers = resolveIssuers(file.issuer.named, file.issuer.lookup, blockHash);
-if (!issuers.ok) throw new Error(`the file's issuer records do not resolve: ${issuers.reason}`);
-const ctx: VerifyContext = { issuers: issuers.terms, suspects: issuers.suspects, blockHash };
+// A file whose issuer records do not resolve fails a test, and every case reads under no terms.
+const ctx: VerifyContext = issuers.ok
+    ? { issuers: issuers.terms, suspects: issuers.suspects, blockHash }
+    : { issuers: [], suspects: [], blockHash };
 const hex = (s: string) => fromHex(s)!;
 const byId = (id: string): Any => file.vectors.find((v: Any) => v.id === id);
 const opened = (r: ReturnType<typeof openWithPasskey>) =>
     r.ok ? { ok: true, identity_secret: toHex(r.identitySecret), wallet_secret: toHex(r.walletSecret) } : r;
+
+it("the file's issuer records resolve", () => {
+    expect(issuers.ok ? 'resolved' : issuers.reason).toBe('resolved');
+});
 
 it('the committed file is what the reference implementation builds', () => {
     expect(readFileSync(FILE, 'utf8')).toBe(built);
