@@ -24,6 +24,7 @@ export {
     anchoredTallyIsFinal,
     anchorHeightFromStamps,
     BALLOT_STAMP_MIME,
+    ballotAnchorDigest,
     ballotStampContent,
     isAnchoredPoll,
     lastAnchorHeight,

@@ -1,8 +1,11 @@
 // Anchored polls (SPEC §4.6): whether a ballot is in time is decided by the
-// Bitcoin block whose OpenTimestamps proof commits to its ballot_id.
+// Bitcoin block whose OpenTimestamps proof commits to the signed ballot.
+
+import { sha256 } from '@noble/hashes/sha256';
+import { bytesToHex } from '@noble/hashes/utils';
+import { canonicalSignature } from '@orangecheck/bip322';
 
 import { canonicalBytes } from './canonical.js';
-import { ballotId } from './ids.js';
 import type { Ballot, Poll } from './types.js';
 import { isBlockHeight, parseUtc } from './verify.js';
 
@@ -35,33 +38,52 @@ export function anchoredTallyIsFinal(closeHeight: number | null, tipHeight: numb
     return closeHeight !== null && tipHeight >= closeHeight + ANCHOR_GRACE_BLOCKS + ANCHOR_FINAL_CONFIRMATIONS;
 }
 
-/** The `content` an OC Stamp over `ballot` carries (SPEC §4.6): the bytes `ballot_id` hashes. */
-export function ballotStampContent(ballot: Ballot): { hash: string; length: number; mime: string } {
-    const bytes = canonicalBytes({ ...ballot, sig: { ...ballot.sig, value: '' } });
-    return {
-        hash: `sha256:${ballotId(ballot)}`,
-        length: new TextEncoder().encode(bytes).length,
-        mime: BALLOT_STAMP_MIME,
-    };
+/**
+ * `anchor_digest` (SPEC §7.4): the SHA-256 of the ballot's canonical bytes with
+ * its signature in canonical text, so every base64 text of one signature has
+ * one digest. Null when `sig.value` does not decode. Compute it only for a copy
+ * whose signature verified: a stamp over any other copy anchors nothing.
+ */
+export function ballotAnchorDigest(ballot: Ballot): string | null {
+    const value = typeof ballot.sig?.value === 'string' ? canonicalSignature(ballot.sig.value) : null;
+    if (value === null) return null;
+    const bytes = new TextEncoder().encode(canonicalBytes({ ...ballot, sig: { ...ballot.sig, value } }));
+    return bytesToHex(sha256(bytes));
 }
 
 /**
- * `anchor_height(b)` (SPEC §4.6) from every stamp copy read from every relay:
- * the lowest height among stamps whose `content.hash` names this ballot and
- * whose anchor `verifyAnchor` confirms. `verifyAnchor` must rebuild the stamp's
- * id from the same object and walk its OpenTimestamps proof to a block header
- * the caller checked, returning that header's height or null. It must throw
- * when it cannot check (headers unreachable), and then this rejects too, even
- * if another copy verified: the copy that could not be checked may hold the
- * lowest anchor, and a failed lookup is never a missing anchor. Never pass one
- * copy per ballot or per `d` tag: copies of one stamp carry different proofs.
+ * The `content` an OC Stamp over `ballot` carries (SPEC §4.6): the signed
+ * ballot's canonical bytes, its signature in canonical text. Throws on a
+ * ballot that is not signed yet, whose stamp would anchor nothing.
+ */
+export function ballotStampContent(ballot: Ballot): { hash: string; length: number; mime: string } {
+    const value = typeof ballot.sig?.value === 'string' ? canonicalSignature(ballot.sig.value) : null;
+    if (value === null) {
+        throw new Error('ballotStampContent: stamp a ballot only once it is signed (SPEC §4.6)');
+    }
+    const bytes = new TextEncoder().encode(canonicalBytes({ ...ballot, sig: { ...ballot.sig, value } }));
+    return { hash: `sha256:${bytesToHex(sha256(bytes))}`, length: bytes.length, mime: BALLOT_STAMP_MIME };
+}
+
+/**
+ * The lowest anchor over one copy of a ballot (SPEC §4.6), the `anchorOf` that
+ * `tally` takes, from every stamp copy read from every relay: the lowest height
+ * among stamps whose `content.hash` is `sha256:<anchorDigest>` and whose anchor
+ * `verifyAnchor` confirms. A stamp over the ballot's `ballot_id` never matches.
+ * `verifyAnchor` must rebuild the stamp's id from the same object and walk its
+ * OpenTimestamps proof to a block header the caller checked, returning that
+ * header's height or null. It must throw when it cannot check (headers
+ * unreachable), and then this rejects too, even if another copy verified: the
+ * copy that could not be checked may hold the lowest anchor, and a failed
+ * lookup is never a missing anchor. Never pass one copy per ballot or per `d`
+ * tag: copies of one stamp carry different proofs.
  */
 export async function anchorHeightFromStamps(
-    ballotIdHex: string,
+    anchorDigest: string,
     stamps: readonly unknown[],
     verifyAnchor: (stamp: { content: { hash: string } }) => Promise<number | null> | number | null
 ): Promise<number | null> {
-    const want = `sha256:${ballotIdHex}`;
+    const want = `sha256:${anchorDigest}`;
     let lowest: number | null = null;
     for (const stamp of stamps) {
         const hash = (stamp as { content?: { hash?: unknown } } | null)?.content?.hash;

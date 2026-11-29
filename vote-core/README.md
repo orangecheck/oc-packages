@@ -16,11 +16,11 @@ npm i @orangecheck/vote-core @orangecheck/bip322
 - `pollId(poll) / ballotId(ballot) / revealId(reveal)` — content-addressed ids via SHA-256 of canonical bytes with `sig.value` emptied.
 - `commit(pollId, voter, option)` — secret-mode commitment per SPEC §4.4.
 - `voterWeight({ utxos, snapshot, minSats, minDays, mode, params })` — three canonical weight modes: `one_per_address`, `sats`, `sats_days`.
-- `tally({ poll, ballots, utxosAt, verify, unseal?, snapshotBlock?, tipHeight?, closeHeight?, anchorHeight? })` — deterministic pure tally function. Verifies the poll's creator signature and every ballot's; in secret mode `unseal(ballot)` is called only on each voter's verified, tiebroken ballot. Every result carries `basis`; a tally lists the ballots it counted in `counted`. An anchored poll (deadline on or after 2026-11-15T00:00:00Z, SPEC §4.6) needs `tipHeight`, `closeHeight` (`H_close`, or null while unknown) and `anchorHeight`, and is `provisional`, with an `unanchored` count, until the tip reaches `H_close + G + 6`. A snapshot block that is unknown or has fewer than 6 confirmations gives `{ state: 'deferred', code: 'E_REORG' }`.
+- `tally({ poll, ballots, utxosAt, verify, unseal?, snapshotBlock?, tipHeight?, closeHeight?, anchorOf? })` — deterministic pure tally function. Verifies the poll's creator signature and every ballot's; in secret mode `unseal(ballot)` is called only on each voter's verified, tiebroken ballot. Every result carries `basis`; a tally lists the ballots it counted in `counted`. An anchored poll (deadline on or after 2026-11-15T00:00:00Z, SPEC §4.6) needs `tipHeight`, `closeHeight` (`H_close`, or null while unknown) and `anchorOf`, the lowest verified anchor over a copy's `anchor_digest`, and is `provisional`, with an `unanchored` count, until the tip reaches `H_close + G + 6`. A snapshot block that is unknown or has fewer than 6 confirmations gives `{ state: 'deferred', code: 'E_REORG' }`.
 - `distinctBallotCopies(ballots)` — what to pass `tally` as `ballots`: every copy read from relays, byte-identical copies collapsed. Never keep one copy per `ballot_id` first; `ballot_id` leaves out `sig.value`, and `tally` verifies each copy.
 - `MAX_NESTING_DEPTH` / `nestedTooDeep(value)` — SPEC §7: a poll, ballot or reveal nests at most 32 levels of objects and arrays. Every verifier and `tally` apply it; a client reading relays should too, with this function.
 - `verifyPoll(poll, verify)` / `verifyBallot(ballot, verify)` / `verifyReveal(reveal, poll, verify, now?, chain?)` — SPEC §3.3 / §4.3 structure plus the creator's or voter's BIP-322 signature (§10.1, §6.4, §10.3). `verifyReveal` also requires the reveal key to be the poll's `reveal_pk`, and accepts a reveal only once the poll has closed: for an anchored poll, once `chain.tipHeight` reaches `H_close + G + 6`; otherwise once `now` (default: the current time) has reached the deadline.
-- `anchorHeightFromStamps(ballotId, stamps, verifyAnchor)` — a ballot's anchor height (SPEC §4.6) from every OC Stamp copy read from every relay: the lowest height `verifyAnchor` confirms among stamps whose `content.hash` names the ballot. `ballotStampContent(ballot)` gives the `content` a stamp over the ballot carries. `isAnchoredPoll`, `ANCHOR_GRACE_BLOCKS` (`G` = 36) and `anchoredTallyIsFinal` state the rest of §4.6.
+- `ballotAnchorDigest(ballot)` — the copy's `anchor_digest` (SPEC §7.4): the SHA-256 of its canonical bytes with the signature in canonical text, so every base64 text of one signature has one digest. `ballotStampContent(ballot)` gives the `content` a stamp over the signed ballot carries. `anchorHeightFromStamps(anchorDigest, stamps, verifyAnchor)` — the `anchorOf` answer from every OC Stamp copy read from every relay: the lowest height `verifyAnchor` confirms among stamps whose `content.hash` is `sha256:<anchorDigest>`. A stamp over a `ballot_id` anchors nothing. `isAnchoredPoll`, `ANCHOR_GRACE_BLOCKS` (`G` = 36) and `anchoredTallyIsFinal` state the rest of §4.6.
 - `parseUtc(value)` — milliseconds for an `iso8601_utc` time (SPEC §0), or null. Deadlines and ballot times are read only this way.
 - `isMainnetAddress(addr)` — network check by address prefix (§3.3, §4.3).
 - `resolveCloseBlock(deadline, source)` — `H_close`, the greatest block height whose `median_time_past` ≤ deadline, with the tip it was read against; `height` is null until a block's `median_time_past` passes the deadline.
@@ -72,9 +72,10 @@ if (isAnchoredPoll(poll)) {
     verify,
     tipHeight: close.tip,
     closeHeight: close.height, // null while the poll is open
-    // Every stamp copy from every relay (REQ kinds 30083, #t sha256:<ballot_id>).
-    // verifyAnchor rebuilds the stamp id and walks its OTS proof to a header you checked.
-    anchorHeight: (id) => anchorHeightFromStamps(id, stampsByBallot.get(id) ?? [], verifyAnchor),
+    // Asked per verified copy, by its anchor digest. Give it every stamp copy from every
+    // relay (REQ kinds 30083, #t sha256:<digest>); verifyAnchor rebuilds the stamp id and
+    // walks its OTS proof to a header you checked.
+    anchorOf: (digest) => anchorHeightFromStamps(digest, stampsByDigest.get(digest) ?? [], verifyAnchor),
   });
   // { state: 'provisional', basis: 'anchored', close_height: null, ..., counted: [...], unanchored: 2 }
 }
