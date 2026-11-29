@@ -47,6 +47,18 @@ describe('promptForSignature', () => {
     it('returns a --sig value without reading stdin', { timeout: 3000 }, async () => {
         expect(await fromStdin([], ` ${SIG} `)).toEqual({ sig: SIG, read: false });
     });
+
+    it('publishes the signature in standard padded base64, however it was pasted', { timeout: 3000 }, async () => {
+        const urlSafe = SIG.replace(/\+/g, '-').replace(/\//g, '_');
+        expect(await fromStdin([`smp${urlSafe}\n`])).toMatchObject({ sig: SIG });
+        expect(await fromStdin([], 'U0lHMQ')).toMatchObject({ sig: 'U0lHMQ==' });
+    });
+
+    it('refuses a signature that does not decode', { timeout: 3000 }, async () => {
+        for (const bad of ['@@@@', 'A', 'fulAAAA']) {
+            expect(await fromStdin([], bad)).toMatchObject({ thrown: 'not a base64 signature (BIP-322 simple or BIP-137)' });
+        }
+    });
 });
 
 // On a terminal readline reads keys itself: Ctrl-C arrives as a key, and a redraw writes the prompt again.

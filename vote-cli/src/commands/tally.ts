@@ -21,7 +21,7 @@ import {
     type UtxoUnreadReason,
 } from '@orangecheck/vote-core';
 
-import { anchoredChain, type AnchoredChain } from '../anchors.js';
+import { anchoredChain, verifiedAnchorDigests, type AnchoredChain } from '../anchors.js';
 import { ballotCopiesFromEvents } from '../ballots.js';
 import { bip322Verify } from '../bip322.js';
 import {
@@ -111,7 +111,7 @@ export function computeTally(input: ComputeTallyInput): Promise<TallyResult> {
             ? {
                   tipHeight: input.chain.tipHeight,
                   closeHeight: input.chain.closeHeight,
-                  anchorHeight: input.chain.anchorHeight,
+                  anchorOf: input.chain.anchorOf,
               }
             : {}),
         ...(input.verify ? { verify: input.verify } : { skipSignatures: true }),
@@ -199,8 +199,9 @@ export async function runTally(opts: TallyOptions): Promise<void> {
     const ballots = ballotCopiesFromEvents(ballotsToCount(ballotFetch, isAnchoredPoll(poll)), pid);
 
     // An anchored poll is counted against the chain (SPEC §4.6): the tip,
-    // H_close, and each ballot's anchor from every stamp the relays hold.
-    const chain = await anchoredChain(poll, ballots.map(ballotId), {
+    // H_close, and each verified copy's anchor from every stamp the relays hold.
+    const digests = isAnchoredPoll(poll) ? await verifiedAnchorDigests(ballots, verify) : [];
+    const chain = await anchoredChain(poll, digests, {
         ballotRelays: ballotFetch.relays,
         relays,
         ...(maxLimit ? { maxLimit } : {}),

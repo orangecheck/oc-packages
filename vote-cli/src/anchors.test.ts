@@ -6,10 +6,10 @@ import { addressFromPrivateKey, signMessage } from '@orangecheck/bip322';
 import { stamp } from '@orangecheck/stamp-core';
 import { base64Encode } from '@orangecheck/stamp-ots';
 import type { BlockHeaderSource } from '@orangecheck/stamp-ots';
-import { ballotId, ballotStampContent, pollId, type Ballot, type Poll } from '@orangecheck/vote-core';
+import { ballotAnchorDigest, ballotId, ballotStampContent, pollId, type Ballot, type Poll } from '@orangecheck/vote-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { anchoredChain, stampAnchorVerifier } from './anchors.js';
+import { anchoredChain, stampAnchorVerifier, verifiedAnchorDigests } from './anchors.js';
 import { computeTally } from './commands/tally.js';
 import { fetchBallotEvents, type NostrEvent, type QueryFn, type RelayRead } from './nostr.js';
 
@@ -44,9 +44,9 @@ class Headers implements BlockHeaderSource {
     }
 }
 
-/** A stamp over `ballot`, anchored at `height` in `headers`. */
-async function anchoredStamp(ballot: Ballot, height: number, headers: Headers) {
-    const c = ballotStampContent(ballot);
+/** A stamp over `ballot` (or over other content, as 2.x stamped a ballot_id), anchored at `height` in `headers`. */
+async function anchoredStamp(ballot: Ballot, height: number, headers: Headers, content = ballotStampContent(ballot)) {
+    const c = content;
     const env = await stamp({
         content: { hash: c.hash, length: c.length },
         mime: c.mime,
@@ -98,7 +98,7 @@ const mkBallot = (voter: string, option: string): Ballot => ({
     attestation_id: null,
     secret: null,
     created_at: '2026-11-20T00:00:00Z',
-    sig: { alg: 'bip322', pubkey: voter, value: 'S' },
+    sig: { alg: 'bip322', pubkey: voter, value: 'U0lHMQ==' },
 });
 const early = mkBallot('bc1qalice00000000000000000000000000000000', 'yes');
 const late = mkBallot('bc1qbob0000000000000000000000000000000000', 'no');
@@ -188,7 +188,7 @@ describe('anchoredChain and the tally (SPEC §4.6, §8)', () => {
         for (let i = 0; i < (opts.sameSecondJunk ?? 0); i++) {
             events.push({ ...asEvent(s, 3_000), content: '{}' } as NostrEvent);
         }
-        const chain = await anchoredChain(poll, [ballotId(early), ballotId(late)], {
+        const chain = await anchoredChain(poll, [ballotAnchorDigest(early)!, ballotAnchorDigest(late)!], {
             ballotRelays: opts.ballotRelays ?? answered,
             relays: opts.relays ?? RELAYS,
             blockTimes: blockTimes(tip),
@@ -298,7 +298,7 @@ describe('anchoredChain and the tally (SPEC §4.6, §8)', () => {
 
     it('refuses to count when no relay answered the stamp query', async () => {
         await expect(
-            anchoredChain(poll, [ballotId(early)], {
+            anchoredChain(poll, [ballotAnchorDigest(early)!], {
                 ballotRelays: answered,
                 relays: RELAYS,
                 blockTimes: blockTimes(CLOSE + 100),
@@ -308,7 +308,43 @@ describe('anchoredChain and the tally (SPEC §4.6, §8)', () => {
         ).rejects.toThrow(/stamp query/);
     });
 
+    it('takes no anchor from a stamp over a ballot_id, as 2.x made, even under the digest tag', async () => {
+        vi.setSystemTime(new Date('2026-12-02T00:00:00Z'));
+        const headers = new Headers();
+        const overId = { hash: `sha256:${ballotId(early)}`, length: 1, mime: ballotStampContent(early).mime };
+        const s = await anchoredStamp(early, CLOSE - 3, headers, overId);
+        const digest = ballotAnchorDigest(early)!;
+        const tagged = [asEvent(s), { ...asEvent(s), tags: [['t', `sha256:${digest}`]] } as NostrEvent];
+        const chain = await anchoredChain(poll, [digest], {
+            ballotRelays: answered,
+            relays: RELAYS,
+            blockTimes: blockTimes(CLOSE + 42),
+            headers,
+            queryFn: relaysHolding(tagged),
+        });
+        expect(chain?.anchorOf(digest)).toBeNull();
+        const result = await computeTally({ poll, ballots: [early], reveal: null, utxosAt: async () => [], chain, verify: null });
+        expect(result).toMatchObject({ state: 'tallied', counted: [] });
+    });
+
     it('is null for a clock-dated poll', async () => {
         expect(await anchoredChain({ ...poll, deadline: '2026-11-01T00:00:00Z' }, [], { ballotRelays: [] })).toBeNull();
+    });
+});
+
+describe('verifiedAnchorDigests (SPEC §4.6, §7.4)', () => {
+    const forged = { ...early, sig: { ...early.sig, value: 'QkFE' } };
+    const reencoded = { ...early, sig: { ...early.sig, value: 'smp U0lH\nMQ' } };
+    const verify = ({ signature }: { signature: string }) => signature !== forged.sig.value;
+
+    it('gives a digest only for copies whose signature verifies, one per distinct signature', async () => {
+        expect(await verifiedAnchorDigests([early, forged, reencoded, late], verify)).toEqual([
+            ballotAnchorDigest(early),
+            ballotAnchorDigest(late),
+        ]);
+    });
+
+    it('takes every copy under --no-verify', async () => {
+        expect(await verifiedAnchorDigests([early, forged], null)).toEqual([ballotAnchorDigest(early), ballotAnchorDigest(forged)]);
     });
 });
