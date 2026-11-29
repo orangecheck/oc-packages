@@ -50,6 +50,18 @@ normalizeAddress(' BC1Q9VZA2E8X573NCZRLZMS0WVX3GSQJX7VAVGKX0L '); // 'bc1q9vza2e
 
 `decodeAddress(address)` returns `{ type, network, program, scriptPubKey }` for mainnet, testnet/signet and regtest addresses, and `null` for anything else. `network` is `'mainnet'`, `'testnet'` or `'regtest'`; a base58 testnet address reports `'testnet'`, because base58 regtest addresses use the same version bytes. Text longer than any address (more than 90 characters, or base58 longer than 35) is `null` before it is decoded, so a caller can pass request input straight in: the time it takes does not grow with the input.
 
+## One text per signature
+
+```ts
+import { canonicalSignature } from '@orangecheck/bip322';
+
+canonicalSignature('smpAkcwRAIg…'); // 'AkcwRAIg…=', or null
+```
+
+`verifySignature` reads a signature leniently: an `smp` prefix or none, whitespace anywhere, the standard or URL-safe alphabet, padding or none, and any unused bits in the last character. So one signature has many texts that verify. `canonicalSignature` gives the one text they all share: the bytes `verifySignature` decodes, as standard padded base64 with no whitespace and no prefix. Hash that, never the text as published, when a digest must cover the signature and survive re-encoding (OC Vote SPEC §7.4). Whenever `verifySignature` accepts a value it accepts its canonical text too, and the result is `null` when the value does not decode or is a `ful` or `pof` signature.
+
+Different bytes stay different. A BIP-137 signature has up to eight forms that verify: the header's address-type flag is not checked (below), and S can be replaced by n − S with the recovery parity flipped. Each has its own canonical text. A BIP-322 simple signature has one form: strict DER, low S, `SIGHASH_ALL` and an exactly parsed witness leave nothing to change.
+
 ## What it accepts
 
 Measured by signing and verifying, not read off the code. `test/behaviour.test.ts` recomputes every cell of this table on each run, so the table cannot drift from the code.

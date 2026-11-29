@@ -44,8 +44,8 @@ export function outcomeRequiresSignature(input: { resolved_by: string }): boolea
  * Build, validate, and (when required) sign an outcome envelope.
  *
  * For deterministic mechanisms (chain_state, nostr_event_exists,
- * stamp_published, http_get_hash, dns_record, vote_resolves), pass no signer
- * — the SDK leaves sig === null per §4.3.
+ * http_get_hash, dns_record, vote_resolves), pass no signer — the SDK leaves
+ * sig === null per §4.3. Evidence naming stamp_published is refused (§3.4.4).
  *
  * For counterparty_signs, pass the counterparty's signer (whose `address`
  * equals input.resolved_by). The signature commits to the lowercase hex of

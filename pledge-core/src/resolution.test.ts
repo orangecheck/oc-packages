@@ -47,12 +47,17 @@ describe('validateResolutionQuery', () => {
         expect(r.ok).toBe(true);
     });
 
-    it('accepts the stamp_published form', () => {
-        const r = validateResolutionQuery(
-            'stamp_published',
+    it('refuses stamp_published, however well formed: a stamp\'s time is its signer\'s claim (§3.4.4)', () => {
+        for (const q of [
             'stamp(content_hash=sha256:' + 'e'.repeat(64) + ', signer=bc1qalice000000000000000000000000000000000)',
-        );
-        expect(r.ok).toBe(true);
+            'stamp(content_hash=sha256:' + 'e'.repeat(64) + ', signer=bc1qcarol00000000000000000000000000000000)',
+            'anything',
+        ]) {
+            expect(validateResolutionQuery('stamp_published', q)).toMatchObject({
+                ok: false,
+                code: 'E_RESOLUTION_NONDETERMINISTIC',
+            });
+        }
     });
 
     it('accepts the http_get_hash form', () => {

@@ -53,6 +53,14 @@ describe('resolution.query must match its mechanism grammar (SPEC §3.4)', () =>
         expect(v.ok).toBe(false);
     });
 
+    it('refuses stamp_published until OC Stamp anchors a signed stamp (SPEC §3.4.4)', () => {
+        const v = validatePledgeInput(
+            withQuery('stamp_published', `stamp(content_hash=sha256:${'a'.repeat(64)}, signer=bc1qbob)`),
+        );
+        expect(v.ok).toBe(false);
+        expect(v.ok === false && v.reason).toMatch(/^E_RESOLUTION_NONDETERMINISTIC: stamp_published is refused/);
+    });
+
     it('still refuses self_proof by name (SPEC §3.4.8)', () => {
         const v = validatePledgeInput(withQuery('self_proof', 'I say so'));
         expect(v.ok).toBe(false);
@@ -62,7 +70,6 @@ describe('resolution.query must match its mechanism grammar (SPEC §3.4)', () =>
         const ok: [string, string][] = [
             ['chain_state', 'address(bc1qx).balance >= 100000 AND block(900000).exists'],
             ['counterparty_signs', 'counterparty(bc1qalice) signs outcome over pledge_id'],
-            ['stamp_published', `stamp(content_hash=sha256:${'a'.repeat(64)}, signer=bc1qbob)`],
             ['http_get_hash', `GET https://example.com/r.pdf body_sha256 == ${'b'.repeat(64)}`],
             ['dns_record', 'TXT _oc.example.com == v=oc1'],
             ['vote_resolves', `poll_id=${'c'.repeat(64)} option=yes threshold=0.6`],
