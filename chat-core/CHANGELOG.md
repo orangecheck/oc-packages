@@ -21,7 +21,8 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
   list only copies whose binding is live, and `authorizedCopy` answers null
   for any other copy. A liveness read with no answer for any authorized
   copy, not only the tip's, throws `UnansweredReadError`.
-- Runs `vc20` from OC Chat 0.6.0: 37 cases, six of them restated and six new.
+- Runs `vc20` from OC Chat 0.6.0: 43 cases, six of them restated and twelve new,
+  and checks that every closed tip it reports counts by a live copy.
 
 ## [0.2.8] — 2026-11-24
 
