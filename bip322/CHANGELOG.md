@@ -8,6 +8,20 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-11-29
+
+### Added
+
+- `canonicalSignature(value)`: the bytes `verifySignature` decodes from a
+  signature value, after an `smp` prefix if any, as standard padded base64
+  with no whitespace and no prefix. Every text `verifySignature` reads as the
+  same bytes has the same canonical text, so a digest over it survives
+  re-encoding (OC Vote 0.3.0 SPEC §7.4). `null` when the value does not
+  decode, or is a `ful` or `pof` signature. The tests check it against the
+  bip322-js corpus: each re-encoding of a case verifies as the case does and
+  has its canonical text, and every valid case stays valid in canonical form.
+  They also pin the eight BIP-137 forms that verify, each with its own text.
+
 ## [1.2.0] — 2026-11-23
 
 ### Changed
