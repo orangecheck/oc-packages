@@ -1196,9 +1196,9 @@ async function verifiedAnchorHeight(
 
 /**
  * True when the revocation takes effect at or before the action (SPEC §9.3).
- * Only verified anchors count for priority. An action without one cannot prove
- * priority over a revocation that claims an anchor; an anchored action against
- * an unanchored revocation falls back to the signed times.
+ * Only verified anchors count for priority, on either side. An action without
+ * one cannot prove priority over a revocation whose anchor verified; an anchor
+ * that is only claimed is absent; anything else falls back to the signed times.
  */
 function revocationPrecedes(
     rev: RevocationEnvelope,
@@ -1207,7 +1207,7 @@ function revocationPrecedes(
     actionAnchor: number | null
 ): boolean {
     if (revAnchor !== null && actionAnchor !== null) return revAnchor <= actionAnchor;
-    if (actionAnchor === null && rev.ots?.status === 'confirmed') return true;
+    if (actionAnchor === null && revAnchor !== null) return true;
     return new Date(rev.signed_at).getTime() <= new Date(action.signed_at).getTime();
 }
 

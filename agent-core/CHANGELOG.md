@@ -7,6 +7,18 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [2.10.1] — 2026-11-29
+
+### Fixed — a revocation's anchor counts once it is verified (oc-agent-protocol §9.3)
+
+- `verifyActionAsOfSignedAt` orders a revocation by its OTS anchor only when
+  `verifyOtsAnchor` has checked the proof, as it already did for the action's
+  own anchor. A revocation whose `ots` block says `confirmed`, with no verifier
+  passed or one that refuses the proof, is ordered by its `signed_at`, like a
+  revocation with no anchor. An unanchored action still cannot prove priority
+  over a revocation whose anchor verified. The live check (`verifyAction`) is
+  unchanged: a revocation in effect at `now` refuses every action.
+
 ## [2.10.0] — 2026-10-25
 
 ### Changed — scope values have one spelling (oc-agent-protocol 1.10.0)
