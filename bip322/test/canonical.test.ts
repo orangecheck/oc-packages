@@ -44,6 +44,20 @@ describe('canonicalSignature', () => {
         }
     });
 
+    it('reads smp only as the first three characters, before whitespace is dropped, as verifySignature does', () => {
+        const c = corpus.find((x) => x.expect && decodeAddress(x.address)?.type === 'p2wpkh')!;
+        for (const lead of [' smp', '\nsmp', 'SMP']) {
+            expect(verifySignature(c.address, c.message, `${lead}${c.signature}`), JSON.stringify(lead)).toBe(false);
+            expect(canonicalSignature(`${lead}${c.signature}`)).not.toBe(canonicalSignature(c.signature));
+        }
+    });
+
+    it('gives text, never a throw, for a value of any size', () => {
+        const big = new Uint8Array(200_000).fill(7);
+        expect(canonicalSignature(b64(big))).toBe(b64(big));
+        expect(verifySignature(corpus[0]!.address, corpus[0]!.message, b64(big))).toBe(false);
+    });
+
     for (const c of corpus) {
         for (const [name, form] of reencodings(c.signature)) {
             it(`${c.label}: the ${name} text verifies as the original does and has its canonical text`, () => {

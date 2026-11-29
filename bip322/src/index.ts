@@ -11,7 +11,7 @@
 import { schnorr, secp256k1 } from '@noble/curves/secp256k1';
 import { ripemd160 } from '@noble/hashes/legacy';
 import { sha256 } from '@noble/hashes/sha2';
-import { bech32, bech32m, createBase58check } from '@scure/base';
+import { base64, bech32, bech32m, createBase58check } from '@scure/base';
 
 export type AddressType = 'p2pkh' | 'p2sh' | 'p2wpkh' | 'p2wsh' | 'p2tr';
 
@@ -380,7 +380,7 @@ export function canonicalSignature(signatureBase64: string): string | null {
     if (/^(ful|pof)/.test(signatureBase64)) return null;
     const prefixed = signatureBase64.startsWith(SIMPLE_PREFIX);
     const sig = decodeBase64(prefixed ? signatureBase64.slice(SIMPLE_PREFIX.length) : signatureBase64);
-    return sig.length > 0 ? btoa(String.fromCharCode(...sig)) : null;
+    return sig.length > 0 ? base64.encode(sig) : null;
 }
 
 
@@ -487,6 +487,6 @@ export function signMessage(
         // SIGHASH_DEFAULT: a 64-byte signature with no hash-type byte.
         witness = [schnorr.sign(taprootSighash(outpoint, addr.scriptPubKey, 0x00), tweakedSecret, opts.auxRand)];
     }
-    const encoded = btoa(String.fromCharCode(...serializeWitness(witness)));
+    const encoded = base64.encode(serializeWitness(witness));
     return opts.prefixed ? SIMPLE_PREFIX + encoded : encoded;
 }
