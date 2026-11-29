@@ -368,6 +368,21 @@ export function verifySignature(address: string, message: string, signatureBase6
     return verifySimple(addr, message, sig);
 }
 
+/**
+ * The canonical text of a signature value: the bytes `verifySignature` decodes
+ * from it, after an `smp` prefix if any, as standard padded base64 with no
+ * whitespace and no prefix. Every text `verifySignature` reads as the same
+ * bytes has the same canonical text, so a digest over it survives re-encoding.
+ * When `verifySignature` accepts a value it accepts its canonical text too.
+ * Null when the value does not decode, or names a variant it refuses.
+ */
+export function canonicalSignature(signatureBase64: string): string | null {
+    if (/^(ful|pof)/.test(signatureBase64)) return null;
+    const prefixed = signatureBase64.startsWith(SIMPLE_PREFIX);
+    const sig = decodeBase64(prefixed ? signatureBase64.slice(SIMPLE_PREFIX.length) : signatureBase64);
+    return sig.length > 0 ? btoa(String.fromCharCode(...sig)) : null;
+}
+
 
 /** A private key: 32 bytes, 64 hex characters, or WIF. */
 export type PrivateKeyInput = Uint8Array | string;
