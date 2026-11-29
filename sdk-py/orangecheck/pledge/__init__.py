@@ -99,7 +99,7 @@ from .envelopes import (
     wrap_outcome_envelope,
     wrap_pledge_envelope,
 )
-from .resolution import validate_resolution_query
+from .resolution import STAMP_PUBLISHED_REFUSED, validate_resolution_query
 from .state import classify_state, outcomes_contradict
 
 __all__ = [
@@ -168,6 +168,7 @@ __all__ = [
     "check_pledge_create_scope",
     "parse_pledge_create_scope",
     "validate_resolution_query",
+    "STAMP_PUBLISHED_REFUSED",
     # Errors
     "PledgeError",
 ]

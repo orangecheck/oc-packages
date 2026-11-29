@@ -6,6 +6,25 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+## [3.23.0] — 2026-11-29
+
+### Changed
+
+- **`stamp_published` is refused** (OC Pledge 3.0.0 §3.4.4), as in
+  pledge-core 3.8.0. A stamp's time is its signer's claim, so no verifier can
+  tell whether it met the deadline. The mechanism stays in
+  `RESOLUTION_MECHANISMS` and is refused until OC Stamp defines an anchor over
+  the signed stamp. `validate_resolution_query` refuses it with
+  `E_RESOLUTION_NONDETERMINISTIC`, so `create_pledge`, `wrap_pledge_envelope`
+  and `verify_pledge` refuse such a pledge with `E_PLEDGE_MALFORMED`;
+  `create_outcome`, `wrap_outcome_envelope` and `verify_outcome` refuse an
+  outcome whose evidence names it with `E_OUTCOME_MALFORMED`. The reason is
+  `STAMP_PUBLISHED_REFUSED`.
+- **`validate_pledge_input` checks `resolution.query` against its mechanism's
+  grammar** (SPEC §3.4), as pledge-core has since 2.1.0, so `create_pledge`,
+  `wrap_pledge_envelope` and `verify_pledge` refuse a query no one can
+  evaluate with `E_PLEDGE_MALFORMED`.
+
 ## [3.22.0] — 2026-11-25
 
 ### Changed

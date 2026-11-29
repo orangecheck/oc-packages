@@ -40,7 +40,7 @@ export {
 export { createAbandonment, verifyAbandonment, wrapAbandonmentEnvelope } from './abandonment.js';
 export { classifyState, outcomesContradict } from './state.js';
 export { verifyBond, bondConstraints } from './bond.js';
-export { validateResolutionQuery } from './resolution.js';
+export { STAMP_PUBLISHED_REFUSED, validateResolutionQuery } from './resolution.js';
 export type { ResolutionValidateResult } from './resolution.js';
 export {
     checkPledgeCreateScope,

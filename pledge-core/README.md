@@ -41,10 +41,10 @@ import { createPledge, verifyPledge } from '@orangecheck/pledge-core';
 
 const env = await createPledge({
     swearer: 'bc1qalice000000000000000000000000000000000',
-    proposition: 'I will publish a research preprint with content_hash sha256:e3b0c4… before 2026-09-01.',
+    proposition: 'I will publish the 1.0 release tarball at example.com before 2026-09-01.',
     resolution: {
-        mechanism: 'stamp_published',
-        query: 'stamp(content_hash=sha256:e3b0c4…, signer=bc1qalice…)',
+        mechanism: 'http_get_hash',
+        query: 'GET https://example.com/release-1.0.tar.gz body_sha256 == <64-hex>',
     },
     resolves_at: { time: '2026-09-01T00:00:00Z' },
     expires_at: '2026-09-08T00:00:00Z',
@@ -104,7 +104,7 @@ window if your use needs it.
 
 ## Outcome envelopes
 
-Deterministic outcome (any of the six non-counterparty mechanisms — `chain_state`, `nostr_event_exists`, `stamp_published`, `http_get_hash`, `dns_record`, `vote_resolves`):
+Deterministic outcome (any of the five non-counterparty mechanisms a pledge may use — `chain_state`, `nostr_event_exists`, `http_get_hash`, `dns_record`, `vote_resolves`):
 
 ```ts
 import { createOutcome } from '@orangecheck/pledge-core';
@@ -115,9 +115,9 @@ const outcome = await createOutcome({
     resolved_at: '2026-09-15T00:00:00Z',
     resolved_by: 'deterministic',
     evidence: {
-        mechanism: 'stamp_published',
+        mechanism: 'http_get_hash',
         result: 'true',
-        witness: 'nostr_event_id=<64-hex>',
+        witness: 'body_sha256=<64-hex>',
     },
     dispute_window_ends_at: '2026-09-22T00:00:00Z',
 });
@@ -199,7 +199,7 @@ const r = validateResolutionQuery(
 // r.ok === true
 ```
 
-The validator catches malformed queries and refused mechanisms (`self_proof`) per SPEC §3.4. It does **not** evaluate queries against public state — that's the caller's job.
+The validator catches malformed queries and refused mechanisms per SPEC §3.4: `self_proof`, and `stamp_published`, which stays in the mechanism set but is refused until OC Stamp defines an anchor over the signed stamp. A stamp's time is its signer's claim, so no verifier can tell whether it met the deadline. A pledge or an outcome that names it is malformed. It does **not** evaluate queries against public state — that's the caller's job.
 
 ## Conformance
 

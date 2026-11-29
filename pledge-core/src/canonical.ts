@@ -20,7 +20,7 @@ import type {
     PledgeResolvesAt,
 } from './types.js';
 import { RESOLUTION_MECHANISMS } from './types.js';
-import { validateResolutionQuery } from './resolution.js';
+import { STAMP_PUBLISHED_REFUSED, validateResolutionQuery } from './resolution.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pledge canonical message — SPEC §3.1
@@ -361,6 +361,10 @@ export function readOutcomeInput(input: OutcomeCanonicalInput): ValidateResult {
     }
     if (!RESOLUTION_MECHANISMS.includes(input.evidence.mechanism)) {
         return r(`evidence.mechanism "${input.evidence.mechanism}" is not in the SPEC §3.4 set`);
+    }
+    // No outcome can be decided by a rule the spec refuses (§3.4.4).
+    if (input.evidence.mechanism === 'stamp_published') {
+        return r(`E_RESOLUTION_NONDETERMINISTIC: ${STAMP_PUBLISHED_REFUSED}`);
     }
     if (typeof input.evidence.result !== 'string' || input.evidence.result.includes('\n')) {
         return r('evidence.result must be a string with no line feed');

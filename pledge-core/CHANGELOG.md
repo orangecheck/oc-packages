@@ -8,6 +8,22 @@ changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
 
+## [3.8.0] — 2026-11-29
+
+### Changed — stamp_published is refused
+
+OC Pledge 3.0.0 §3.4.4. A stamp's time is its signer's claim, so a pledge
+decided by `stamp_published` has a deadline no verifier can check. The
+mechanism stays in `RESOLUTION_MECHANISMS` and is refused until OC Stamp
+defines an anchor over the signed stamp. `validateResolutionQuery` refuses it
+with `E_RESOLUTION_NONDETERMINISTIC`, however well formed the query, so
+`createPledge`, `wrapPledgeEnvelope` and `verifyPledge` refuse such a pledge
+with `E_PLEDGE_MALFORMED`. `readOutcomeInput` refuses an outcome whose
+evidence names it, so `createOutcome`, `wrapOutcomeEnvelope` and
+`verifyOutcome` refuse it with `E_OUTCOME_MALFORMED`. The reason is the
+exported `STAMP_PUBLISHED_REFUSED`. Vectors `v02`, `v09` and `v12` are refused
+until the spec retires them.
+
 ## [3.7.0] — 2026-11-03
 
 ### Changed — one spelling per address

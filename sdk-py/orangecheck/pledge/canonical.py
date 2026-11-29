@@ -301,6 +301,13 @@ def validate_pledge_input(input: PledgeCanonicalInput) -> ValidateResult:
         return _r("resolution.query must be non-empty and a single line")
     if len(utf8_bytes(input.resolution.query)) > 1024:
         return _r("resolution.query exceeds 1024 UTF-8 bytes")
+    # SPEC §3.4: resolution.query MUST match the grammar of the named mechanism,
+    # as the TS SDK checks it. resolution imports this module, so import here.
+    from .resolution import validate_resolution_query
+
+    grammar = validate_resolution_query(input.resolution.mechanism, input.resolution.query)
+    if not grammar.ok:
+        return _r(f"{grammar.code}: {grammar.reason}")
     if isinstance(input.resolves_at, ResolvesAtTime):
         if not _ISO_UTC_STRICT.fullmatch(input.resolves_at.time):
             return _r(
@@ -386,6 +393,11 @@ def read_outcome_input(input: OutcomeCanonicalInput) -> ValidateResult:
         return _r(
             f'evidence.mechanism "{input.evidence.mechanism}" is not in the SPEC §3.4 set'
         )
+    # No outcome can be decided by a rule the spec refuses (§3.4.4).
+    if input.evidence.mechanism == "stamp_published":
+        from .resolution import STAMP_PUBLISHED_REFUSED
+
+        return _r(f"E_RESOLUTION_NONDETERMINISTIC: {STAMP_PUBLISHED_REFUSED}")
     if not isinstance(input.evidence.result, str) or "\n" in input.evidence.result:
         return _r("evidence.result must be a string with no line feed")
     if not isinstance(input.evidence.witness, str):
