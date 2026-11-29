@@ -185,7 +185,7 @@ export function countersignTakeover(
 
 export type ReadBackFailure =
     | 'unavailable' // the read was not complete: read again before deciding anything
-    | 'not_seen' // a complete read, and no binding for the address
+    | 'not_seen' // a complete read, and no binding for the address that a term holds
     | 'other_binding' // the address is bound by another binding
     | 'holder_differs' // bound by it, with another key holder now
     | 'refused'; // the records refuse the address (state.reason says why)
@@ -202,7 +202,7 @@ export function readBack(a: {
     // A read short of the floor shows nothing of what the relays serve, whatever records it holds.
     if (!a.lookup.complete) return no('unavailable');
     if (state.status === 'refused') return no(state.reason === 'unavailable' ? 'unavailable' : 'refused');
-    if (state.status === 'unbound') return no('not_seen');
+    if (state.status !== 'bound') return no('not_seen');
     if (state.binding.id !== a.expect.binding) return no('other_binding');
     if (state.holder !== a.expect.holder) return no('holder_differs');
     return { ok: true, state };

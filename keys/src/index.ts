@@ -108,6 +108,7 @@ export type {
     RecordFailure,
     RecordLookup,
     RecordType,
+    RefusalCause,
     ResolveContext,
     ResolveFailure,
     RetireFields,
