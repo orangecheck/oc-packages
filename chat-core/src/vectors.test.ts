@@ -332,6 +332,9 @@ describeVector('vc20 — every version counts only by a copy whose binding is li
                 return;
             }
             expect(r?.descriptorId).toBe(idOf(c.expected.tip));
+            // A closed version with no live copy is withdrawn, so it is no closed tip either.
+            const counted = new Set(r?.versions.map((x) => x.descriptorId));
+            for (const t of r?.closedTips ?? []) expect(counted).toContain(t.descriptorId);
             expect(r?.epochs).toBe(c.expected.epochs);
             expect(r?.descriptor.status ?? 'active').toBe(c.expected.status);
             expect(r?.descriptor.admins).toEqual((c.expected.admins ?? []).map((a) => addresses[a]));
