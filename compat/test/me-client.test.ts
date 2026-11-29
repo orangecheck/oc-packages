@@ -1,12 +1,13 @@
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
-import { scope, verifyActivityAttestation, webhook } from '@orangecheck/me-client';
+import * as current from '@orangecheck/me-client';
+import * as latest from 'me-client-0.66.0';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { me, sent } from '../src/me';
 
 /**
- * Plan §2, me-client 0.64.0: an integrator reading the email account through me.ochk.io gets no
+ * Plan §2, me-client 0.64.0 and the newest, 0.66.0: an integrator reading the email account through me.ochk.io gets no
  * bitcoin_address from scope.granted or a delivered webhook, and verifyActivityAttestation
  * accepts a bundle minted for it. Every answer is what me.ochk.io sent (src/me.ts); signatures
  * are made here with a key for the run, and the recorded times move to now.
@@ -29,7 +30,12 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe('me-client 0.64.0 scope.granted', () => {
+const VERSIONS = [
+    ['me-client 0.64.0', current],
+    ['me-client 0.66.0', latest as unknown as typeof current],
+] as const;
+
+describe.each(VERSIONS)('%s scope.granted', (_, { scope }) => {
     const route = `${ME}/api/integrator/scopes/${encodeURIComponent(me.project_key)}`;
 
     /** me.ochk.io's two answers: by session, and to a signed backend question about DID. */
@@ -75,7 +81,7 @@ describe('me-client 0.64.0 scope.granted', () => {
     });
 });
 
-describe('me-client 0.64.0 webhook.verify', () => {
+describe.each(VERSIONS)('%s webhook.verify', (_, { webhook }) => {
     it('verifies the delivery, whose scopes carry email and no bitcoin_address', async () => {
         const key = runKey(sent.webhook.kid);
         const recorded = JSON.parse(sent.webhook.body) as { issued_at: string };
@@ -97,7 +103,7 @@ describe('me-client 0.64.0 webhook.verify', () => {
     });
 });
 
-describe('me-client 0.64.0 verifyActivityAttestation', () => {
+describe.each(VERSIONS)('%s verifyActivityAttestation', (_, { verifyActivityAttestation }) => {
     it('accepts a bundle minted for the account now', async () => {
         const a = sent.attestation;
         const text = Buffer.from(a.canonical_b64, 'base64').toString('utf8');
@@ -121,7 +127,7 @@ describe('me-client 0.64.0 verifyActivityAttestation', () => {
                 kid: a.kid,
                 canonical_b64: Buffer.from(bytes).toString('base64'),
                 attestation: { id, ...fresh },
-            } as Parameters<typeof verifyActivityAttestation>[0],
+            } as Parameters<typeof current.verifyActivityAttestation>[0],
             { jwk: key.jwk }
         );
         expect(r.ok, JSON.stringify(r)).toBe(true);

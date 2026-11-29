@@ -2,6 +2,7 @@
 import * as current from '@orangecheck/auth-client';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as older from 'auth-client-2.51.0';
+import * as latest from 'auth-client-2.53.0';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,6 +36,7 @@ afterEach(() => {
 });
 
 describe.each([
+    ['auth-client 2.53.0', latest as unknown as typeof current],
     ['auth-client 2.52.0', current],
     ['auth-client 2.51.0', older],
 ] as const)('%s', (_name, ac) => {

@@ -427,10 +427,12 @@ jobs:
                   yarn install --frozen-lockfile
                   python -m venv .venv
                   .venv/bin/pip install --require-hashes -r py/requirements.txt
+                  python -m venv .venv-latest
+                  .venv-latest/bin/pip install --require-hashes -r py/latest/requirements.txt
             - name: Test
-              run: COMPAT_PYTHON=.venv/bin/python yarn test
+              run: COMPAT_PYTHON=.venv/bin/python COMPAT_PYTHON_LATEST=.venv-latest/bin/python yarn test
             - name: Every mutant is killed
-              run: COMPAT_PYTHON=.venv/bin/python yarn mutants
+              run: COMPAT_PYTHON=.venv/bin/python COMPAT_PYTHON_LATEST=.venv-latest/bin/python yarn mutants
 
     conformance:
         name: Cross-impl conformance (live vectors)

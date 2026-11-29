@@ -47,8 +47,9 @@ and move their recorded times to now.
 ```sh
 yarn install --frozen-lockfile
 uv venv .venv && uv pip install --python .venv/bin/python --require-hashes -r py/requirements.txt
-COMPAT_PYTHON=.venv/bin/python yarn test
-COMPAT_PYTHON=.venv/bin/python yarn mutants
+uv venv .venv-latest && uv pip install --python .venv-latest/bin/python --require-hashes -r py/latest/requirements.txt
+COMPAT_PYTHON=.venv/bin/python COMPAT_PYTHON_LATEST=.venv-latest/bin/python yarn test
+COMPAT_PYTHON=.venv/bin/python COMPAT_PYTHON_LATEST=.venv-latest/bin/python yarn mutants
 ```
 
 `yarn mutants` runs the suite once as is, then once for each place §2 forbids the address

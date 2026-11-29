@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { signInWithOc } from '@orangecheck/me-client/popup';
+import * as current from '@orangecheck/me-client/popup';
+import * as latest from 'me-client-0.66.0/popup';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sent } from '../src/me';
 
 /**
- * Plan §2, me-client 0.64.0: the sign-in popup hands a site exactly the account keys it does
+ * Plan §2, me-client 0.64.0 and the newest, 0.66.0: the sign-in popup hands a site exactly the account keys it does
  * today (id, did_oc, display_name, nostr_npub), for a family site and for any other.
  */
 
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 
 /** A popup that answers with what me.ochk.io's popup posted for `account`. */
-async function signInAs(account: Record<string, unknown>) {
+async function signInAs(signInWithOc: typeof current.signInWithOc, account: Record<string, unknown>) {
     const popup = { closed: false, focus() {}, close() {}, postMessage() {} };
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     const result = signInWithOc();
@@ -34,9 +35,12 @@ async function signInAs(account: Record<string, unknown>) {
     return result;
 }
 
-describe('me-client 0.64.0 signInWithOc', () => {
+describe.each([
+    ['me-client 0.64.0', current.signInWithOc],
+    ['me-client 0.66.0', latest.signInWithOc as typeof current.signInWithOc],
+] as const)('%s signInWithOc', (_, signInWithOc) => {
     it.each(['family', 'other'] as const)('gives a %s site the four account keys and nothing else', async (who) => {
-        const r = await signInAs(sent.popup[who]);
+        const r = await signInAs(signInWithOc, sent.popup[who]);
         expect(r).not.toBeNull();
         expect(Object.keys(r!.account).sort()).toEqual(KEYS);
         expect(r!.account).toEqual(sent.popup[who]);

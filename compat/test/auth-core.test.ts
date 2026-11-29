@@ -1,5 +1,6 @@
 import * as current from '@orangecheck/auth-core';
 import * as oldest from 'auth-core-2.22.0';
+import * as latest from 'auth-core-2.36.0';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AUDIENCE, EMAIL, IDENTITY_KEY, keyed, plain, withoutIdentityKey } from '../src/account';
@@ -22,6 +23,7 @@ const bound = {
 type Payload = Record<string, unknown>;
 
 describe.each([
+    ['auth-core 2.36.0', latest as unknown as typeof current],
     ['auth-core 2.35.0', current],
     ['auth-core 2.22.0', oldest],
 ] as const)('%s', (_name, ac) => {

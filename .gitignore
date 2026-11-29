@@ -14,6 +14,7 @@ __pycache__
 *.pyc
 .pytest_cache
 .venv
+.venv-latest
 **/*.egg-info
 
 # Test + coverage
