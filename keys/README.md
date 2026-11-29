@@ -211,8 +211,8 @@ simple, base64). Every binding and every takeover also carries `address_sig`
 (BIP-322 simple, by the identity address) and `nostr_sig` (BIP-340, 128 hex,
 by the Nostr key over the 32-byte id). A retire carries the issuer's
 signature only. An issuer record carries `old_sig` and `new_sig`, by each
-address. Any envelope may carry `ots`, an OpenTimestamps proof of the id.
-Wallet links (§6) carry no issuer signature.
+address. Any envelope may carry `ots`, an OpenTimestamps proof of its
+anchor digest (below). Wallet links (§6) carry no issuer signature.
 
 **Proof of possession.** A binding without the address's own signatures is
 refused, so an issuer can bind only an address whose key it holds, and the
@@ -229,18 +229,46 @@ a takeover, never a custodial binding.
 ```
 
 **Anchors order everything.** Who held a key when is read from Bitcoin
-anchors, never from a date anyone signed. Every record is stamped with
-OpenTimestamps. The caller MUST check the proof of every copy that carries
-one against its own header chain, and gives each copy's `anchoredAt` as the
-height it attests, or `null` where the copy has no proof that verifies.
+anchors, never from a date anyone signed. A record copy is stamped with
+OpenTimestamps over its **anchor digest** (`anchorDigest`), which covers its
+signatures: SHA-256 over the tag `oc-attest-key:anchor:v1`, the 32-byte
+record id, and the copy's signatures in its kind's fixed order, each of
+them, tag and id included, as a 4-byte big-endian length and its bytes:
+
+| record | signatures, in order |
+|---|---|
+| binding, takeover, retire | `issuer_sig`, `address_sig`, `nostr_sig` |
+| issuer | `old_sig`, `new_sig` |
+| wallet link, wallet unlink | `address_sig`, `wallet_sig` |
+
+A signature the copy lacks is length 0; a BIP-322 one is the bytes its base64
+decodes to, a BIP-340 one the 64 bytes of its hex. The digest is built from the
+parsed fields, so any serialization of one copy has one digest (`kt01`,
+`kv05`). A text that is not canonical, or a signature in any spelling but
+padded base64 or lowercase hex, has none, even where BIP-322 reads the
+signature, so no proof covers that copy (`kt02`). The id alone is never
+stamped: anyone holding a text can stamp it before anyone signs it, so a
+proof of the id shows only that the text existed. A record stamped over its
+id before anchor digests has no anchor until its copies are stamped again
+over their anchor digests (`kv04`).
+
+The caller MUST check the proof of every copy that carries one against its
+own header chain, and gives each copy's `anchor` as what that proof attests,
+`{ digest, height }`, or `null` where the copy has no proof that verifies.
+A proof counts only for the copy whose anchor digest it stamps; one of the
+id, or of another copy's signatures, is no proof from this copy and never a
+refusal, and the other copies keep theirs (`kv01`, `kv02`, `kv03`). Every
+rule below that orders records by their anchors counts only these, so a
+text stamped early and signed late reads as unanchored (`kp01` to `kp07`).
 There is no default: a copy with neither refuses the read
 (`anchor_unchecked`), never plain Bitcoin (`kh14`, `kr14`, `kw05`, `ki08`,
 `kb07`). A caller that cannot check proofs cannot call these functions, and
 one that passes `null` without checking reads every address bound in an
 issuer term that has ended as plain Bitcoin (below). An anchor at or below
 the record's own since block cannot be (`bad_anchor`). Copies of one record
-may carry different proofs: the earliest anchor among the copies that verify
-is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`).
+may carry different signatures (BIP-340 is not deterministic) and different
+proofs: the earliest anchor of a copy that verifies, by a proof that covers
+it, is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`, `kv02`).
 
 **Issuer terms.** The verifier starts from the first issuer, the address the
 spec names, and follows hand-overs signed by both sides forward only: out of
@@ -376,8 +404,11 @@ with its proof complete, which must give the new term, and a wallet record with 
 For a signature that already verifies for the address, given the key holder
 above and what the verifier knows of when the signed artifact was made, each
 height already checked against its own header chain (`judgeSignature`):
-- `anchoredAt`: the artifact's anchor (OpenTimestamps or a transaction); it
-  existed by this block.
+- `anchoredAt`: the signature's anchor, an OpenTimestamps proof or a
+  transaction over a digest that commits to the signature's own bytes; it
+  existed by this block. An anchor of the signed text, or of an id that
+  leaves the signature out (an OC Stamp id), shows only that the text
+  existed, and is no evidence here.
 - `madeAfter`: a block whose hash the artifact commits to; it was made after.
 - `live`: the verifier issued what was signed (a sign-in challenge) after it
   resolved the records.
@@ -642,10 +673,11 @@ two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 114 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 128 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
-`kw`, wallet link `kb` and its copies `kc`, publication `kn`, the handover
-`kx`, the opener's texts `ko`, and lock authorization `ka`), positive and
+`kw`, wallet link `kb` and its copies `kc`, anchor digest `kt`, pre-stamped
+records `kp` and covering proofs `kv`, publication `kn`, the handover `kx`,
+the opener's texts `ko`, and lock authorization `ka`), positive and
 negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
@@ -656,6 +688,11 @@ negative, each with `id`, `category`, `description`, `input` and `expected`
   holds the placeholder issuer address and a complete read of the issuer tag,
   the issuer record every record and key-holder vector is checked under
   (`ki01` gives the terms).
+- Each `kp` vector (`prestamp: true`) holds two cases that differ in one
+  copy: a proof of its record id, then no proof. Both give one answer, for
+  each rule that orders records by their anchors: the issuer walk, term
+  placement, a retire against a takeover, the takeover's and the binding's
+  anchors, and wallet-link precedence, links and unlinks.
 - `yarn vectors` rebuilds the file. `yarn test` fails unless the committed
   file is byte-identical to a rebuild and every vector holds when read back
   from the JSON alone.
@@ -667,9 +704,11 @@ Two cross-checks outside the TypeScript:
   standard library and `cryptography`: the PRF input; both phrases as the
   BIP-39 encoding of I and W (against `test/bip39-english.txt`, pinned to the
   hash of the BIP's own list); both KEKs, every additional data, ciphertext
-  and open; the record texts and ids, and which signatures each carries; the
+  and open; the record texts and ids, and which signatures each carries; each
+  anchor digest and its input, and which copies have none; every copy's
+  anchor read through its digest, so a proof of anything else is none; the
   issuer walk, made again from the records for every `ki` vector but the one
-  whose signature is bad; that every record copy gives its anchor, a height
+  whose signature is bad; that every record copy gives its anchor, a proof
   or null, but those that show leaving it out, which refuse; the publication
   tags; that a read short of the floor resolves only the user's key, and that
   with no issuer terms only a binding or takeover carrying the address's
@@ -704,8 +743,9 @@ const opened = openWithPasskey(copy, prfOutput); // { ok: true, identitySecret, 
 ```
 
 One call per step of a key's life (`src/issue.ts`). Each returns the record's
-id, its envelope and an unsigned kind-30078 event; the caller stamps the id
-with OpenTimestamps, adds the proof as `ots`, and signs the event with a
+id, its anchor digest, its envelope and an unsigned kind-30078 event; the
+caller stamps the anchor digest, never the id, with OpenTimestamps, adds the
+proof as `ots`, and signs the event with a
 fresh Nostr key, which it then drops (§4). `since` below is the block
 `SINCE_DEPTH` below the tip.
 

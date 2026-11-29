@@ -27,6 +27,7 @@ import { signTakeover } from '../src/issue';
 import { jobText, requestText, resealJobText } from '../src/opener';
 import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
 import {
+    anchorDigest,
     judgeSignature,
     judgeWalletLink,
     parseRecord,
@@ -178,9 +179,43 @@ const resolve = (input: Any) => {
     return resolveKeyHolder(input.address, input.lookup, input.namedBinding ? { ...base, namedBinding: input.namedBinding } : base);
 };
 
+describe('anchor digest vectors', () => {
+    it.each<Case>(flat('anchor_digest'))('$label', (c: Any) => {
+        expect(anchorDigest(c.input)).toBe(c.expected.digest);
+        if (c.expected.preimage) expect(toHex(sha256(hex(c.expected.preimage)))).toBe(c.expected.digest);
+    });
+});
+
+describe('pre-stamp vectors', () => {
+    const copies = (input: Any): Any[] =>
+        [input.lookup, input.wallet_records, input.address_records, input].flatMap((l: Any) => l?.records ?? (l?.envelope ? [l] : []));
+    it.each<Case>(file.vectors.filter((v: Any) => v.prestamp))('$id gives what its twin with no anchor gives', (v: Any) => {
+        const [pre, none] = v.cases;
+        expect([pre.name.startsWith('pre-stamped'), none.name]).toEqual([true, 'no anchor']);
+        expect(pre.expected).toEqual(none.expected);
+        // The twin differs from it in one copy: there it carries a proof of its record id, here none.
+        const stamped = copies(pre.input).filter((r: Any) => r.anchor?.digest === recordId(r.envelope.record));
+        expect(stamped).toHaveLength(1);
+        const twin = copies(none.input).filter((r: Any) => r.anchor === null && r.envelope.record === stamped[0].envelope.record);
+        expect(twin).toHaveLength(1);
+    });
+
+    it('pins every ordering rule with one', () => {
+        expect(file.vectors.filter((v: Any) => v.prestamp).map((v: Any) => v.category)).toEqual([
+            'issuers',
+            'record',
+            'key_holder',
+            'signature',
+            'wallet_link',
+            'wallet_link',
+            'signature',
+        ]);
+    });
+});
+
 describe('record vectors', () => {
     it.each<Case>(flat('record'))('$label', (c: Any) => {
-        const r = verifyRecord(c.input.envelope, ctx, c.input.anchoredAt);
+        const r = verifyRecord(c.input.envelope, ctx, c.input.anchor);
         expect(r.ok ? { ok: true, id: r.id, type: r.record.type, signed: r.signed } : r).toEqual(c.expected);
     });
 });
@@ -242,7 +277,7 @@ describe('authorize vectors', () => {
 
 describe('wallet record vectors', () => {
     it.each<Case>(flat('wallet_record'))('$label', (c: Any) => {
-        const r = verifyWalletRecord(c.input.envelope, blockHash, c.input.anchoredAt);
+        const r = verifyWalletRecord(c.input.envelope, blockHash, c.input.anchor);
         expect(r.ok ? { ok: true, id: r.id, type: r.record.type, signed: r.signed } : r).toEqual(c.expected);
     });
 });

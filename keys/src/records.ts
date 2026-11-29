@@ -21,7 +21,7 @@ import { decodeAddress, signMessage, verifySignature } from '@orangecheck/bip322
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 
-import { fromHex, toHex, utf8 } from './bytes';
+import { concat, fromB64, fromHex, toHex, utf8 } from './bytes';
 import type { IdentityKeys } from './derive';
 
 export { isDidOc };
@@ -307,7 +307,7 @@ export interface SignedRecord {
     address_sig?: string;
     /** BIP-340, 128 hex, by the record's Nostr key over the 32-byte id. Every binding and takeover; never a retire. */
     nostr_sig?: string;
-    /** An OpenTimestamps proof of the id, base64. The verifier checks it and passes the height it attests. */
+    /** An OpenTimestamps proof of the copy's anchorDigest, base64. The verifier checks it and passes what it attests. */
     ots?: string;
 }
 
@@ -435,18 +435,85 @@ export interface IssuerTerm {
     until?: { since: number; anchoredAt: number };
 }
 
+/** The domain tag of a record copy's anchor digest (KEY-HOLDER §4). */
+export const ANCHOR_DIGEST_TAG = 'oc-attest-key:anchor:v1';
+
+// Each record kind's signatures, in the fixed order its anchor digest takes them.
+const SIGNATURE_SLOTS: Record<RecordType, readonly string[]> = {
+    binding: ['issuer_sig', 'address_sig', 'nostr_sig'],
+    takeover: ['issuer_sig', 'address_sig', 'nostr_sig'],
+    retire: ['issuer_sig', 'address_sig', 'nostr_sig'],
+    issuer: ['old_sig', 'new_sig'],
+    'wallet-link': ['address_sig', 'wallet_sig'],
+    'wallet-unlink': ['address_sig', 'wallet_sig'],
+};
+
+const framed = (b: Uint8Array): Uint8Array => {
+    const n = new Uint8Array(4);
+    new DataView(n.buffer).setUint32(0, b.length);
+    return concat(n, b);
+};
+
 /**
- * A record copy and its anchor: the height its OpenTimestamps proof attests, which the caller MUST check against its
- * own header chain, or null where it checked and the copy has no proof that verifies. There is no default: a read
- * holding a copy with neither is refused (`anchor_unchecked`, KEY-HOLDER §4).
+ * What an OpenTimestamps proof of a record copy stamps: SHA-256 over the tag,
+ * the 32-byte record id and the copy's signatures in its kind's fixed order,
+ * each of them as a 4-byte big-endian length and its bytes, a signature the
+ * copy lacks as length 0. A BIP-322 signature is the bytes its base64 decodes
+ * to, a BIP-340 one the 64 bytes of its hex. Built from the parsed fields, so every
+ * serialization of one copy has one digest, and a proof of the id alone,
+ * which anyone can make before anyone signs, covers no copy. Null where the
+ * text is not a canonical record or a signature is not in its one canonical
+ * spelling (padded base64, lowercase hex): no proof covers that copy.
+ */
+export function anchorDigest(envelope: unknown): string | null {
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) return null;
+    const e = envelope as Record<string, unknown>;
+    if (typeof e.record !== 'string') return null;
+    const r = parseRecord(e.record);
+    if (!r) return null;
+    const parts = [utf8(ANCHOR_DIGEST_TAG), sha256(utf8(e.record))];
+    for (const slot of SIGNATURE_SLOTS[r.type]) {
+        const sig = e[slot];
+        if (sig === undefined) {
+            parts.push(new Uint8Array());
+            continue;
+        }
+        if (typeof sig !== 'string') return null;
+        const b = slot === 'nostr_sig' ? (/^[0-9a-f]{128}$/.test(sig) ? fromHex(sig) : null) : fromB64(sig);
+        if (!b) return null;
+        parts.push(b);
+    }
+    return toHex(sha256(concat(...parts.map(framed))));
+}
+
+/** What a checked OpenTimestamps proof attests: that `digest`, 64 lowercase hex, existed by block `height`. */
+export interface Anchor {
+    digest: string;
+    height: number;
+}
+
+/**
+ * A record copy and the proof of it the caller checked against its own
+ * header chain, or null where it has none that verifies. A proof counts only
+ * for the copy whose anchorDigest it stamps: one of the id, or of other
+ * signatures, is no anchor of this copy, and never a refusal. There is no
+ * default: a read holding a copy with neither is refused (`anchor_unchecked`,
+ * KEY-HOLDER §4).
  */
 export interface Anchored<T = unknown> {
     envelope: T;
-    anchoredAt: number | null;
+    anchor: Anchor | null;
 }
 
-/** Whether the caller gave every copy's anchor, a height or null; one it left out was not checked. */
-const anchorsChecked = (lookup: RecordLookup): boolean => lookup.records.every((r) => r.anchoredAt !== undefined);
+const isAnchor = (a: unknown): a is Anchor =>
+    !!a && typeof a === 'object' && typeof (a as Anchor).digest === 'string' && typeof (a as Anchor).height === 'number';
+
+/** Whether the caller gave every copy's anchor, a proof or null; one it left out was not checked. */
+const anchorsChecked = (lookup: RecordLookup): boolean => lookup.records.every((r) => r.anchor === null || isAnchor(r.anchor));
+
+/** The height a copy's proof gives it: a proof of the copy's own anchor digest, or nothing. */
+const covered = (envelope: unknown, anchor: Anchor | null): number | null =>
+    anchor !== null && anchor.digest === anchorDigest(envelope) ? anchor.height : null;
 
 export type IssuerFailure =
     | 'issuer_record_unverified' // signed by both, but the chain lacks its since block or names another
@@ -479,8 +546,8 @@ export function resolveIssuers(
     // A hand-over the read missed would leave a term's bindings unknown, so short of the floor nothing resolves.
     if (!lookup.complete) return { ok: false, reason: 'unavailable' };
     const valid = new Map<string, { r: ParsedRecord & { type: 'issuer' }; anchoredAt?: number; bad?: IssuerFailure }>();
-    for (const { envelope, anchoredAt: given } of lookup.records) {
-        const anchoredAt = given ?? undefined;
+    for (const { envelope, anchor } of lookup.records) {
+        const anchoredAt = covered(envelope, anchor) ?? undefined;
         if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) continue;
         const e = envelope as Record<string, unknown>;
         if (Object.keys(e).some((k) => !ROTATION_KEYS.has(k))) continue;
@@ -567,12 +634,13 @@ const ENVELOPE_KEYS = new Set(['record', 'issuer_sig', 'address_sig', 'nostr_sig
 
 /**
  * Check one copy of an address record. Pure, offline and never throws; the
- * caller supplies the chain, the issuer terms and the anchor it verified, or
- * null where the copy has no proof that verifies.
+ * caller supplies the chain, the issuer terms and the proof it verified, or
+ * null where the copy has no proof that verifies. A proof of anything but
+ * this copy's anchorDigest is no anchor of it.
  * `signed` says whether a trusted issuer and the address's own key signed
  * this text, so a reader can tell a broken copy of a real record from noise.
  */
-export function verifyRecord(env: unknown, ctx: VerifyContext, given: number | null): VerifiedRecord {
+export function verifyRecord(env: unknown, ctx: VerifyContext, anchor: Anchor | null): VerifiedRecord {
     const none: AddressSigners = { issuer: false, address: false };
     if (!env || typeof env !== 'object' || Array.isArray(env)) return { ok: false, reason: 'malformed', signed: none };
     const e = env as Record<string, unknown>;
@@ -594,8 +662,8 @@ export function verifyRecord(env: unknown, ctx: VerifyContext, given: number | n
     const term = ctx.issuers.find((t) => t.address === record.issuer);
     if (!term) return fail('issuer_unknown');
     if (!verifySignature(record.issuer, text, e.issuer_sig)) return fail('issuer_sig_invalid');
-    if (given === undefined) return fail('anchor_unchecked', true);
-    const anchoredAt = given ?? undefined;
+    if (anchor !== null && !isAnchor(anchor)) return fail('anchor_unchecked', true);
+    const anchoredAt = covered(env, anchor) ?? undefined;
     if (anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= record.since.height)) {
         return fail('bad_anchor', true);
     }
@@ -661,6 +729,7 @@ export type ResolveFailure =
 export interface Step {
     id: string;
     since: Since;
+    /** The earliest anchor of a copy whose proof covers that copy's signatures (anchorDigest). */
     anchoredAt?: number;
 }
 
@@ -722,9 +791,9 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
     const valid = new Map<string, Held>();
     const broken = new Map<string, Held>();
-    for (const { envelope, anchoredAt: given } of lookup.records) {
-        const anchoredAt = given ?? undefined;
-        const v = verifyRecord(envelope, ctx, given);
+    for (const { envelope, anchor } of lookup.records) {
+        const anchoredAt = covered(envelope, anchor) ?? undefined;
+        const v = verifyRecord(envelope, ctx, anchor);
         // Noise unless a trusted issuer signed it inside that issuer's term.
         if (!v.ok && !v.signed.issuer) continue;
         const r = v.ok ? v.record : (parseRecord((envelope as SignedRecord).record) as AddressRecord | null);
@@ -811,7 +880,11 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
  * already checked by the caller against its own header chain.
  */
 export interface SignatureEvidence {
-    /** The block that anchors the artifact (an OpenTimestamps proof or a transaction): it existed by this block. */
+    /**
+     * The block that anchors the signature itself (an OpenTimestamps proof or a transaction over a digest that commits
+     * to the signature's bytes): it existed by this block. An anchor of the signed text or of an id that leaves the
+     * signature out (an OC Stamp id, say) shows only that the text existed, and is no evidence here (KEY-HOLDER §8).
+     */
     anchoredAt?: number;
     /** A block whose hash the artifact commits to: it was made after this block. */
     madeAfter?: number;
@@ -950,11 +1023,7 @@ const WALLET_KEYS = new Set(['record', 'address_sig', 'wallet_sig', 'ots']);
  * `signed` says which of its addresses' signatures verify, so a reader can
  * tell a broken copy of a real record from anyone's noise.
  */
-export function verifyWalletRecord(
-    env: unknown,
-    blockHash: VerifyContext['blockHash'],
-    given: number | null
-): VerifiedWalletRecord {
+export function verifyWalletRecord(env: unknown, blockHash: VerifyContext['blockHash'], anchor: Anchor | null): VerifiedWalletRecord {
     const none: WalletSigners = { address: false, wallet: false };
     if (!env || typeof env !== 'object' || Array.isArray(env)) return { ok: false, reason: 'malformed', signed: none };
     const e = env as Record<string, unknown>;
@@ -981,8 +1050,8 @@ export function verifyWalletRecord(
         if ('address_sig' in e && !signed.address) return fail('address_sig_invalid');
         if ('wallet_sig' in e && !signed.wallet) return fail('wallet_sig_invalid');
     }
-    if (given === undefined) return fail('anchor_unchecked');
-    const anchoredAt = given ?? undefined;
+    if (anchor !== null && !isAnchor(anchor)) return fail('anchor_unchecked');
+    const anchoredAt = covered(env, anchor) ?? undefined;
     if (anchoredAt !== undefined && (!isHeight(anchoredAt) || anchoredAt <= record.since.height)) return fail('bad_anchor');
     const chain = chainHas(blockHash, record.since);
     if (chain === 'unknown') return fail('since_unverified');
@@ -1036,9 +1105,9 @@ export function resolveWalletLink(
     const links = new Map<string, Link>();
     const unlinks = new Map<string, Unlink>();
     const broken: { id: string; r: WalletRecord; signed: WalletSigners; reason: WalletRecordFailure }[] = [];
-    for (const { envelope, anchoredAt: given } of lookup.records) {
-        const anchoredAt = given ?? undefined;
-        const v = verifyWalletRecord(envelope, ctx.blockHash, given);
+    for (const { envelope, anchor } of lookup.records) {
+        const anchoredAt = covered(envelope, anchor) ?? undefined;
+        const v = verifyWalletRecord(envelope, ctx.blockHash, anchor);
         if (!v.ok) {
             if (!v.signed.address && !v.signed.wallet) continue;
             const text = (envelope as SignedWalletRecord).record;
