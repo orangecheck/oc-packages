@@ -69,6 +69,7 @@ on:
             - 'vault-cli-v*'
             - 'stamp-cli-v*'
             - 'pledge-core-v*'
+            - 'keys-v*'
             - 'nostr-core-v*'
             - 'agent-core-v*'
             - 'agent-signer-v*'

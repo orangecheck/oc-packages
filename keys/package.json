@@ -1,8 +1,7 @@
 {
   "name": "@orangecheck/keys",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Reference implementation of orangecheck account keys: two secrets per account, the passkey PRF lock, and the binding, takeover, retire and issuer records with their key-holder rule. Unreleased.",
+  "version": "0.1.0",
+  "description": "Reference implementation of orangecheck account keys: two secrets per account, the passkey PRF lock, and the binding, takeover, retire and issuer records with their key-holder rule.",
   "keywords": [
     "bitcoin",
     "bip322",
@@ -63,5 +62,8 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
