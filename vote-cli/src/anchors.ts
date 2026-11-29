@@ -1,5 +1,5 @@
 // Anchored polls (OC Vote SPEC §4.6): a ballot is in time when a Bitcoin block
-// anchors it. This reads every OC Stamp copy over each ballot from the relays,
+// anchors it. This reads every OC Stamp copy over each signed ballot from the relays,
 // rebuilds each stamp's id, and walks its proof to block headers this CLI
 // fetches itself. It also stamps a ballot this CLI publishes.
 
@@ -12,18 +12,20 @@ import type { BlockHeaderSource } from '@orangecheck/stamp-ots';
 import {
     ANCHOR_FINAL_CONFIRMATIONS,
     anchorHeightFromStamps,
+    ballotAnchorDigest,
     ballotStampContent,
     lastAnchorHeight,
     isAnchoredPoll,
     mempoolBlockTimeSource,
     resolveCloseBlock,
+    verifyBallot,
 } from '@orangecheck/vote-core';
-import type { Ballot, BlockTimeSource, Poll } from '@orangecheck/vote-core';
+import type { Ballot, BlockTimeSource, Poll, SignatureVerifier } from '@orangecheck/vote-core';
 
 import { DEFAULT_RELAYS, queryPaged, readShortfall, type MaxLimit, type QueryFn, type RelayRead } from './nostr.js';
 
 export const STAMP_KIND = 30083;
-/** Ballot ids per REQ: fewer per filter, so one ballot's flood pages alone. */
+/** Anchor digests per REQ: fewer per filter, so one ballot's flood pages alone. */
 const IDS_PER_QUERY = 20;
 
 export interface AnchoredChain {
@@ -35,7 +37,8 @@ export interface AnchoredChain {
     finalBlocked: string | null;
     /** `H_close`, null while no block's median_time_past has passed the deadline. */
     closeHeight: number | null;
-    anchorHeight: (ballotId: string) => number | null;
+    /** The lowest verified anchor over a copy's anchor digest (SPEC §7.4), the tally's `anchorOf`. */
+    anchorOf: (anchorDigest: string) => number | null;
 }
 
 /** Header lookups shared across one run; a failed lookup is retried, never remembered as "no header". */
@@ -82,17 +85,17 @@ export function stampAnchorVerifier(headers: BlockHeaderSource) {
 }
 
 /**
- * Every stamp copy over each ballot id, never collapsed, paged per relay so a
- * flood under a ballot's tag cannot push its stamps out. `relays` says which
- * relays answered every page of every lookup.
+ * Every stamp copy over each anchor digest, never collapsed, paged per relay
+ * so a flood under one digest's tag cannot push its stamps out. `relays` says
+ * which relays answered every page of every lookup.
  */
 export async function fetchBallotStamps(
-    ballotIds: readonly string[],
+    anchorDigests: readonly string[],
     relays: readonly string[] = DEFAULT_RELAYS,
     queryFn?: QueryFn,
     maxLimit?: MaxLimit
 ): Promise<{ stamps: Map<string, unknown[]>; relays: RelayRead[] }> {
-    const ids = [...new Set(ballotIds)];
+    const ids = [...new Set(anchorDigests)];
     const stamps = new Map<string, unknown[]>(ids.map((id) => [id, []]));
     const reads = new Map<string, RelayRead>(relays.map((relay) => [relay, { relay, answered: true, truncated: false }]));
     for (let i = 0; i < ids.length; i += IDS_PER_QUERY) {
@@ -126,13 +129,14 @@ export async function fetchBallotStamps(
 }
 
 /**
- * What the tally needs for an anchored poll: the tip, `H_close`, and each
- * ballot's anchor height. Null for a clock-dated poll. Throws when the chain
- * or the relays cannot be read.
+ * What the tally needs for an anchored poll: the tip, `H_close`, and the
+ * lowest anchor over each of `anchorDigests`, the digests of the ballot copies
+ * whose signatures verified (`verifiedAnchorDigests`). Null for a clock-dated
+ * poll. Throws when the chain or the relays cannot be read.
  */
 export async function anchoredChain(
     poll: Poll,
-    ballotIds: readonly string[],
+    anchorDigests: readonly string[],
     opts: {
         /** How the ballots were read: which relays answered to the end. */
         ballotRelays: readonly RelayRead[];
@@ -151,7 +155,7 @@ export async function anchoredChain(
         opts.blockTimes ?? mempoolBlockTimeSource(opts.mempoolBase ? { base: opts.mempoolBase } : {})
     );
     if (!close.ok) throw new Error(`the block at the deadline could not be read (${close.code}): ${close.reason}`);
-    const read = await fetchBallotStamps(ballotIds, opts.relays ?? DEFAULT_RELAYS, opts.queryFn, opts.maxLimit);
+    const read = await fetchBallotStamps(anchorDigests, opts.relays ?? DEFAULT_RELAYS, opts.queryFn, opts.maxLimit);
     // A stamp lookup cut short holds the count below; only a lookup no relay answered at all refuses it.
     if (!read.relays.some((r) => r.answered || r.truncated)) {
         throw new Error('no relay finished answering the stamp query; try again');
@@ -160,7 +164,9 @@ export async function anchoredChain(
         opts.headers ?? cachedHeaders(mempoolHeaderSource(opts.mempoolBase ? { baseUrl: opts.mempoolBase } : {}));
     const verify = stampAnchorVerifier(headers);
     const heights = new Map<string, number | null>();
-    for (const [id, copies] of read.stamps) heights.set(id, await anchorHeightFromStamps(id, copies, (s) => verify(s)));
+    for (const [digest, copies] of read.stamps) {
+        heights.set(digest, await anchorHeightFromStamps(digest, copies, (s) => verify(s)));
+    }
 
     // A final count rests on the relays the ballots came from: the ballot
     // lookup must meet the floor with none cut short (`readShortfall`, as for a
@@ -184,13 +190,31 @@ export async function anchoredChain(
         chainTip: close.tip,
         finalBlocked,
         closeHeight: close.height,
-        anchorHeight: (id) => heights.get(id) ?? null,
+        anchorOf: (digest) => heights.get(digest) ?? null,
     };
 }
 
 /**
- * An OC Stamp over a ballot (SPEC §4.6), signed by a fresh key: who signs a
- * stamp carries no authority. Its id is submitted to the calendars.
+ * The anchor digest of each copy whose signature verifies, the stamps an
+ * anchored tally looks up (SPEC §4.6): a copy that fails gives none, so junk
+ * copies cannot add lookups. `verify` null (--no-verify) takes every copy.
+ */
+export async function verifiedAnchorDigests(
+    ballots: readonly Ballot[],
+    verify: SignatureVerifier | null
+): Promise<string[]> {
+    const digests = new Set<string>();
+    for (const b of ballots) {
+        if (verify && !(await verifyBallot(b, verify)).ok) continue;
+        const d = ballotAnchorDigest(b);
+        if (d) digests.add(d);
+    }
+    return [...digests];
+}
+
+/**
+ * An OC Stamp over a signed ballot (SPEC §4.6), signed by a fresh key: who
+ * signs a stamp carries no authority. Its id is submitted to the calendars.
  */
 export async function stampBallot(ballot: Ballot, fetchImpl?: typeof fetch): Promise<StampEnvelope> {
     const key = randomBytes(32);

@@ -6,6 +6,8 @@
 
 import { createInterface } from 'node:readline/promises';
 
+import { canonicalSignature } from '@orangecheck/bip322';
+
 const CLOSED = Symbol('closed');
 const INTERRUPTED = Symbol('interrupted');
 
@@ -14,7 +16,7 @@ export async function promptForSignature(
     id: string,
     preset?: string
 ): Promise<string> {
-    if (preset && preset.trim()) return preset.trim();
+    if (preset && preset.trim()) return published(preset);
 
     process.stderr.write(
         `\n  sign with BIP-322, address ${address}\n` +
@@ -37,7 +39,13 @@ export async function promptForSignature(
     if (typeof line !== 'string') process.stderr.write('\n');
     if (line === INTERRUPTED) throw new Error('no signature: interrupted');
     if (line === CLOSED) throw new Error('no signature: input closed before a line');
-    const sig = line.trim();
-    if (!sig) throw new Error('empty signature');
-    return sig;
+    if (!line.trim()) throw new Error('empty signature');
+    return published(line);
+}
+
+/** The signature as published: standard padded base64, the text every verifier reads alike (SPEC §7.4). */
+function published(sig: string): string {
+    const text = canonicalSignature(sig.trim());
+    if (text === null) throw new Error('not a base64 signature (BIP-322 simple or BIP-137)');
+    return text;
 }

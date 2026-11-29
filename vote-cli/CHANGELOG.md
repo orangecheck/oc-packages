@@ -9,6 +9,21 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-11-29
+
+### Changed
+
+- On `@orangecheck/vote-core` 3.0.0 (OC Vote 0.3.0, SPEC §4.6, §7.4). A ballot
+  this CLI casts in an anchored poll is stamped over the signed ballot, its
+  signature in canonical text. `oc-vote tally` looks up stamps by the anchor
+  digest of each copy whose signature verifies, so a copy that fails adds no
+  lookup, and counts a ballot by the lowest anchor over its copies. A stamp
+  over a `ballot_id`, as 0.8 and earlier made, anchors nothing.
+- `oc-vote create`, `vote` and `reveal` publish the signature they are given
+  in standard padded base64, however it was pasted (URL-safe, unpadded,
+  wrapped, `smp`-prefixed), and exit 1 with `not a base64 signature` on one
+  that does not decode.
+
 ## [0.8.3] — 2026-11-12
 
 ### Fixed
