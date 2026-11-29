@@ -6,6 +6,7 @@ import * as root from '../src/index';
 
 // Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
 const ROOT = [
+    'ANCHOR_DIGEST_TAG',
     'AUTHORIZE_AUDIENCE',
     'AUTHORIZE_HEADER',
     'AUTHORIZE_OPERATIONS',
@@ -24,6 +25,7 @@ const ROOT = [
     'TAKEOVER_TRUST',
     'WALLET_ACCOUNT_PATH',
     'WALLET_LINK_ACK',
+    'anchorDigest',
     'authorizeSign',
     'authorizeText',
     'bindingRecord',

@@ -56,12 +56,14 @@ export {
 } from './lock';
 export type { LockMethod, LockedCopy, OpenFailure } from './lock';
 export {
+    ANCHOR_DIGEST_TAG,
     CUSTODIAL_TRUST,
     D_TAG_PREFIX,
     RETIRE_REASONS,
     SINCE_DEPTH,
     TAKEOVER_TRUST,
     WALLET_LINK_ACK,
+    anchorDigest,
     bindingRecord,
     identitySign,
     identitySigns,
@@ -93,6 +95,7 @@ export type {
     AddressKey,
     AddressRecord,
     AddressSigners,
+    Anchor,
     Anchored,
     BindingFields,
     BoundState,
@@ -105,6 +108,7 @@ export type {
     RecordFailure,
     RecordLookup,
     RecordType,
+    RefusalCause,
     ResolveContext,
     ResolveFailure,
     RetireFields,

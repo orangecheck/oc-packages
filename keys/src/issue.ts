@@ -3,6 +3,7 @@
 // signs first and ochk.io countersigns (1b), and the read-back after publishing.
 import type { IdentityKeys } from './derive';
 import {
+    anchorDigest,
     bindingRecord,
     identitySign,
     issuerSign,
@@ -34,9 +35,11 @@ export interface NostrTemplate {
     content: string;
 }
 
-/** A record ready to stamp and publish: its id, its envelope and the event that carries it. */
+/** A record ready to stamp and publish: its id, the digest to stamp, its envelope and the event that carries it. */
 export interface Issued {
     id: string;
+    /** What the OpenTimestamps proof stamps: the id and every signature (KEY-HOLDER §4). A proof of the id anchors nothing. */
+    anchorDigest: string;
     envelope: SignedRecord;
     event: NostrTemplate;
 }
@@ -44,6 +47,7 @@ export interface Issued {
 function issued(envelope: SignedRecord): Issued {
     return {
         id: recordId(envelope.record),
+        anchorDigest: anchorDigest(envelope)!,
         envelope,
         event: { kind: 30078, tags: publicationTags(envelope.record), content: JSON.stringify(envelope) },
     };
@@ -51,7 +55,7 @@ function issued(envelope: SignedRecord): Issued {
 
 /** A record goes out under a key dropped once it signs, so it can never be replaced: nothing that fails to verify is issued. */
 function verified(envelope: SignedRecord, ctx: VerifyContext): Issued {
-    const v = verifyRecord(envelope, ctx);
+    const v = verifyRecord(envelope, ctx, null);
     if (!v.ok) throw new Error(`the finished record does not verify: ${v.reason}`);
     return issued(envelope);
 }
@@ -174,14 +178,14 @@ export function countersignTakeover(
         address_sig: q.address_sig as string,
         nostr_sig: q.nostr_sig as string,
     };
-    const v = verifyRecord(envelope, a.ctx);
+    const v = verifyRecord(envelope, a.ctx, null);
     if (!v.ok) return no(v.reason);
     return { ok: true, issued: issued(envelope) };
 }
 
 export type ReadBackFailure =
     | 'unavailable' // the read was not complete: read again before deciding anything
-    | 'not_seen' // a complete read, and no binding for the address
+    | 'not_seen' // a complete read, and no binding for the address that a term holds
     | 'other_binding' // the address is bound by another binding
     | 'holder_differs' // bound by it, with another key holder now
     | 'refused'; // the records refuse the address (state.reason says why)
@@ -198,7 +202,7 @@ export function readBack(a: {
     // A read short of the floor shows nothing of what the relays serve, whatever records it holds.
     if (!a.lookup.complete) return no('unavailable');
     if (state.status === 'refused') return no(state.reason === 'unavailable' ? 'unavailable' : 'refused');
-    if (state.status === 'unbound') return no('not_seen');
+    if (state.status !== 'bound') return no('not_seen');
     if (state.binding.id !== a.expect.binding) return no('other_binding');
     if (state.holder !== a.expect.holder) return no('holder_differs');
     return { ok: true, state };

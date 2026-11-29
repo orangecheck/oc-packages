@@ -27,6 +27,7 @@ import { signTakeover } from '../src/issue';
 import { jobText, requestText, resealJobText } from '../src/opener';
 import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
 import {
+    anchorDigest,
     judgeSignature,
     judgeWalletLink,
     parseRecord,
@@ -53,12 +54,18 @@ type Case = Record<string, Any>;
 const file: Any = JSON.parse(readFileSync(FILE, 'utf8'));
 const blockHash = (h: number): string | undefined => file.chain.headers[String(h)];
 const issuers = resolveIssuers(file.issuer.named, file.issuer.lookup, blockHash);
-if (!issuers.ok) throw new Error(`the file's issuer records do not resolve: ${issuers.reason}`);
-const ctx: VerifyContext = { issuers: issuers.terms, blockHash };
+// A file whose issuer records do not resolve fails a test, and every case reads under no terms.
+const ctx: VerifyContext = issuers.ok
+    ? { issuers: issuers.terms, suspects: issuers.suspects, blockHash }
+    : { issuers: [], suspects: [], blockHash };
 const hex = (s: string) => fromHex(s)!;
 const byId = (id: string): Any => file.vectors.find((v: Any) => v.id === id);
 const opened = (r: ReturnType<typeof openWithPasskey>) =>
     r.ok ? { ok: true, identity_secret: toHex(r.identitySecret), wallet_secret: toHex(r.walletSecret) } : r;
+
+it("the file's issuer records resolve", () => {
+    expect(issuers.ok ? 'resolved' : issuers.reason).toBe('resolved');
+});
 
 it('the committed file is what the reference implementation builds', () => {
     expect(readFileSync(FILE, 'utf8')).toBe(built);
@@ -152,11 +159,21 @@ const flat = (category: string) =>
             }))
         );
 
-/** A bound state as the vectors write it: ids and heights, not whole records. */
-const summary = (s: KeyHolderState) =>
-    s.status !== 'bound'
-        ? s
-        : {
+const at = (key: string, step?: { anchoredAt?: number }) => (step?.anchoredAt !== undefined ? { [key]: step.anchoredAt } : {});
+
+/** A state as the vectors write it: ids and heights, not whole records. */
+const summary = (s: KeyHolderState): Any =>
+    s.status === 'refused'
+        ? {
+              status: s.status,
+              reason: s.reason,
+              ...(s.cause ? { cause: s.cause.id, ...at('cause_anchored_at', s.cause), without: summary(s.cause.without) } : {}),
+          }
+        : s.status === 'unplaced'
+          ? { status: s.status, unplaced: s.unplaced.id, ...at('unplaced_anchored_at', s.unplaced) }
+          : s.status !== 'bound'
+            ? s
+            : {
               status: s.status,
               born: s.born,
               holder: s.holder,
@@ -170,17 +187,56 @@ const summary = (s: KeyHolderState) =>
                   : {}),
               ...(s.retire ? { retire: s.retire.id, retire_reason: s.retire.reason } : {}),
               ...(s.read ? { read: s.read } : {}),
+              ...(s.unplaced ? { unplaced: s.unplaced.id, ...at('unplaced_anchored_at', s.unplaced) } : {}),
+              ...(s.unplacedTakeover
+                  ? { unplaced_takeover: s.unplacedTakeover.id, unplaced_takeover_since: s.unplacedTakeover.since.height }
+                  : {}),
           };
 
 const resolve = (input: Any) => {
     // A vector may name the verifier's issuer terms; otherwise they are the file's (ki01).
-    const base = input.issuers ? { ...ctx, issuers: input.issuers } : ctx;
+    const terms = input.issuers ? { ...ctx, issuers: input.issuers, suspects: input.suspects ?? [] } : ctx;
+    const base = input.suspects ? { ...terms, suspects: input.suspects } : terms;
     return resolveKeyHolder(input.address, input.lookup, input.namedBinding ? { ...base, namedBinding: input.namedBinding } : base);
 };
 
+describe('anchor digest vectors', () => {
+    it.each<Case>(flat('anchor_digest'))('$label', (c: Any) => {
+        expect(anchorDigest(c.input)).toBe(c.expected.digest);
+        if (c.expected.preimage) expect(toHex(sha256(hex(c.expected.preimage)))).toBe(c.expected.digest);
+    });
+});
+
+describe('pre-stamp vectors', () => {
+    const copies = (input: Any): Any[] =>
+        [input.lookup, input.wallet_records, input.address_records, input].flatMap((l: Any) => l?.records ?? (l?.envelope ? [l] : []));
+    it.each<Case>(file.vectors.filter((v: Any) => v.prestamp))('$id gives what its twin with no anchor gives', (v: Any) => {
+        const [pre, none] = v.cases;
+        expect([pre.name.startsWith('pre-stamped'), none.name]).toEqual([true, 'no anchor']);
+        expect(pre.expected).toEqual(none.expected);
+        // The twin differs from it in one copy: there it carries a proof of its record id, here none.
+        const stamped = copies(pre.input).filter((r: Any) => r.anchor?.digest === recordId(r.envelope.record));
+        expect(stamped).toHaveLength(1);
+        const twin = copies(none.input).filter((r: Any) => r.anchor === null && r.envelope.record === stamped[0].envelope.record);
+        expect(twin).toHaveLength(1);
+    });
+
+    it('pins every ordering rule with one', () => {
+        expect(file.vectors.filter((v: Any) => v.prestamp).map((v: Any) => v.category)).toEqual([
+            'issuers',
+            'record',
+            'key_holder',
+            'signature',
+            'wallet_link',
+            'wallet_link',
+            'signature',
+        ]);
+    });
+});
+
 describe('record vectors', () => {
     it.each<Case>(flat('record'))('$label', (c: Any) => {
-        const r = verifyRecord(c.input.envelope, ctx, c.input.anchoredAt);
+        const r = verifyRecord(c.input.envelope, ctx, c.input.anchor);
         expect(r.ok ? { ok: true, id: r.id, type: r.record.type, signed: r.signed } : r).toEqual(c.expected);
     });
 });
@@ -242,7 +298,7 @@ describe('authorize vectors', () => {
 
 describe('wallet record vectors', () => {
     it.each<Case>(flat('wallet_record'))('$label', (c: Any) => {
-        const r = verifyWalletRecord(c.input.envelope, blockHash, c.input.anchoredAt);
+        const r = verifyWalletRecord(c.input.envelope, blockHash, c.input.anchor);
         expect(r.ok ? { ok: true, id: r.id, type: r.record.type, signed: r.signed } : r).toEqual(c.expected);
     });
 });

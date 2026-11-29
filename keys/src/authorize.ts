@@ -61,7 +61,7 @@ export function authorizeSign(a: AuthorizeFields, key: AddressKey): { text: stri
 
 export type AuthorizeRefusal =
     | 'malformed' // a field the text cannot carry, or a signature that is not a string
-    | 'holder_unresolved' // the address's records are refused, or unread short of the user's key (README §4)
+    | 'holder_unresolved' // the address's records are refused, or unread short of the user's key, or held unread (README §4)
     | 'not_user_held' // no binding of this did:oc, orangecheck holds the key, or it is retired
     | 'sig_invalid'; // no signature by the address over exactly the text rebuilt here
 
@@ -86,10 +86,13 @@ export function checkAuthorize(a: AuthorizeFields & { addressSig: unknown; holde
     const h = a.holder;
     switch (h.status) {
         case 'refused':
+        case 'unplaced':
             return { ok: false, reason: 'holder_unresolved' };
         case 'unbound':
             return { ok: false, reason: 'not_user_held' };
         case 'bound':
+            // A binding or takeover that no term holds leaves every live signature unread.
+            if (h.unplaced || h.unplacedTakeover) return { ok: false, reason: 'holder_unresolved' };
             break;
         default: {
             // A status added later fails to compile here, and anything untyped still refuses at run time.

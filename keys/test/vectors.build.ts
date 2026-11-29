@@ -12,7 +12,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { schnorr } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 
-import { concat, toB64url, toHex, utf8 } from '../src/bytes';
+import { concat, fromHex, toB64url, toHex, utf8 } from '../src/bytes';
 import {
     deriveIdentity,
     deriveWallet,
@@ -27,6 +27,7 @@ import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHand
 import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
 import { jobText, requestText, resealJobText, type OpenerJobFields, type ResealJobFields } from '../src/opener';
 import {
+    anchorDigest,
     bindingRecord,
     CUSTODIAL_TRUST,
     identitySign,
@@ -42,11 +43,61 @@ import {
     walletUnlinkRecord,
     walletUnlinkSign,
     type AddressKey,
+    type Anchored,
     type SignedIssuerRecord,
     type SignedRecord,
     type SignedWalletRecord,
     type Since,
 } from '../src/records';
+
+/** A record copy with a checked proof of its own anchor digest at `height`, or null where it has none. */
+const copy = (envelope: unknown, height: number | null): Anchored => ({
+    envelope,
+    anchor: height === null ? null : { digest: anchorDigest(envelope)!, height },
+});
+/** Its text stamped before anyone signed it: a proof of the record id, which no copy's anchor digest is. */
+const prestamped = (envelope: { record: string }, height: number): Anchored => ({
+    envelope,
+    anchor: { digest: recordId(envelope.record), height },
+});
+/** A copy carrying another copy's proof. */
+const carrying = (envelope: unknown, other: unknown, height: number): Anchored => ({
+    envelope,
+    anchor: { digest: anchorDigest(other)!, height },
+});
+
+// The anchor digest's input, framed here apart from src: tag, id, then each signature slot, each with a 4-byte length.
+const SLOTS = {
+    address: ['issuer_sig', 'address_sig', 'nostr_sig'],
+    issuer: ['old_sig', 'new_sig'],
+    wallet: ['address_sig', 'wallet_sig'],
+};
+const frame = (b: Uint8Array) => concat(new Uint8Array([b.length >>> 24, (b.length >>> 16) & 255, (b.length >>> 8) & 255, b.length & 255]), b);
+const sigBytes = (slot: string, v: string | undefined) =>
+    v === undefined ? new Uint8Array() : slot === 'nostr_sig' ? fromHex(v)! : Uint8Array.from(Buffer.from(v, 'base64'));
+const digestCase = (name: string, envelope: object, slots: string[]) => {
+    const e = envelope as Record<string, string | undefined>;
+    const preimage = concat(...[utf8('oc-attest-key:anchor:v1'), sha256(utf8(e.record!)), ...slots.map((k) => sigBytes(k, e[k]))].map(frame));
+    return { name, input: envelope, expected: { slots, preimage: toHex(preimage), digest: toHex(sha256(preimage)) } };
+};
+
+// The same ECDSA signature with s replaced by n - s: valid on the curve, refused by BIP-322 (low s only).
+const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+const highS = (sig: string): string => {
+    const w = Uint8Array.from(Buffer.from(sig, 'base64'));
+    const der = w.subarray(2, 2 + w[1]!);
+    const rl = der[3]!;
+    const r = der.subarray(4, 4 + rl);
+    const s = BigInt('0x' + toHex(der.subarray(6 + rl, 6 + rl + der[5 + rl]!)));
+    let hs = fromHex((N - s).toString(16).padStart(64, '0'))!;
+    while (hs.length > 1 && hs[0] === 0 && !(hs[1]! & 0x80)) hs = hs.subarray(1);
+    if (hs[0]! & 0x80) hs = concat(new Uint8Array([0]), hs);
+    const body = concat(new Uint8Array([0x02, r.length]), r, new Uint8Array([0x02, hs.length]), hs);
+    const sighash = der.subarray(der.length - 1);
+    const newDer = concat(new Uint8Array([0x30, body.length]), body, sighash);
+    const pub = w.subarray(2 + w[1]!);
+    return Buffer.from(concat(new Uint8Array([2, newDer.length]), newDer, pub)).toString('base64');
+};
 
 const label = (s: string) => sha256(utf8(`oc-keys vector ${s}`));
 
@@ -190,9 +241,48 @@ export async function buildVectors(): Promise<unknown> {
     const rotation = issuerRecord({ old: OLD_ISSUER, new: ISSUER, since: at(977000) });
     const envRotation: SignedIssuerRecord = { record: rotation, ...rotationSign(rotation, OLD_ISSUER_KEY, ISSUER_KEY) };
     const ROTATION_ANCHOR = 977002;
+    // The terms the file's issuer read resolves to: the first issuer until the hand-over's anchor, then the current one.
+    const ROTATED = [
+        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
+        { address: ISSUER, from: 977000 },
+    ];
 
     // The anchors the vectors' verifier checked (OpenTimestamps, against its own headers).
     const ANCHOR = { bindingA: 977003, takeoverA: 977105, bindingB: 977004, bindingC: 977003, retireC: 977104 };
+    // A's binding with a second good BIP-340 signature: another copy of the same record.
+    const envBindingA2: SignedRecord = {
+        ...envBindingA,
+        nostr_sig: toHex(schnorr.sign(fromHex(recordId(bindingA))!, KEYS_A.nostrKey, label('bip340 aux 2'))),
+    };
+    // A taken over at since 977100, the takeover anchored, as the key-holder vectors write it.
+    const TAKEN_OVER_A = {
+        status: 'bound',
+        born: 'orangecheck',
+        holder: 'user',
+        binding: recordId(bindingA),
+        takeover: recordId(takeoverA),
+        takeover_since: 977100,
+        takeover_anchored_at: ANCHOR.takeoverA,
+    };
+    // A's custodial binding alone, and B's user binding, as the key-holder vectors write them.
+    const HELD_A = { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingA) };
+    const USER_B = { status: 'bound', born: 'user', holder: 'user', binding: recordId(bindingB) };
+    const RETIRED_C = {
+        status: 'bound',
+        born: 'orangecheck',
+        holder: 'retired',
+        binding: recordId(bindingC),
+        retire: recordId(retireC),
+        retire_reason: 'own_wallet',
+    };
+    // A refusal and the record it comes from: a signature anchored below that record's anchor reads as `without`.
+    const refusedBy = (reason: string, record: string, anchoredAt: number | null, without: object) => ({
+        status: 'refused',
+        reason,
+        cause: recordId(record),
+        ...(anchoredAt === null ? {} : { cause_anchored_at: anchoredAt }),
+        without,
+    });
 
     // ── negatives built from the positives ──
     const takeoverWrongAddressSig: SignedRecord = {
@@ -332,6 +422,9 @@ export async function buildVectors(): Promise<unknown> {
     // Bindings the address's own key signed, under an issuer the verifier does not hold.
     // E's owner signs a custodial binding for E's plain address, with an issuer part no trusted issuer made.
     const ownerBindingE = (issuer: string) => bind(idE, DID_E, 'orangecheck', at(977100), issuer);
+    const lateBindingE = (since: number, issuer: string) => bind(idE, DID_E, 'orangecheck', at(since), issuer);
+    const lateOldE = lateBindingE(977000, OLD_ISSUER);
+    const lateInTermE = lateBindingE(977000, ISSUER);
     // A takeover of A by the old issuer, after its hand-over: outside its term.
     const oldIssuerTakeoverA = takeoverRecord({
         didOc: DID_A,
@@ -341,6 +434,12 @@ export async function buildVectors(): Promise<unknown> {
         issuer: OLD_ISSUER,
         since: at(977100),
     });
+    // The same takeover with a since block below the binding's, with another did:oc, and a later one.
+    const oldTakeoverA = (since: number, didOc = DID_A) =>
+        takeoverRecord({ didOc, address: idA.address, nostr: idA.nostr, binding: recordId(bindingA), issuer: OLD_ISSUER, since: at(since) });
+    const belowBindingTakeoverA = oldTakeoverA(976900);
+    const otherDidTakeoverA = oldTakeoverA(977100, DID_B);
+    const laterOldTakeoverA = oldTakeoverA(977200);
     const envStrangerUserBindingB = signed(bind(idB, DID_B, 'user', at(977000), STRANGER), STRANGER_KEY, KEYS_B);
     const strangerTakeoverA = takeoverRecord({
         didOc: DID_A,
@@ -350,6 +449,39 @@ export async function buildVectors(): Promise<unknown> {
         issuer: STRANGER,
         since: at(977100),
     });
+    // Bindings no term holds, each signed by its address's own key: the old issuer's after its term.
+    const lateOldA = bind(idA, DID_A, 'orangecheck', at(977000), OLD_ISSUER);
+    const lateOldB = bind(idB, DID_B, 'orangecheck', at(977000), OLD_ISSUER);
+    const laterOldB = bind(idB, DID_B, 'orangecheck', at(977100), OLD_ISSUER);
+    const lateUserE = bind(idE, DID_E, 'user', at(977000), OLD_ISSUER);
+    const pastTipOldE = bind(idE, DID_E, 'orangecheck', { height: 977300, block: HEADERS['977200']! }, OLD_ISSUER);
+    // The old issuer's, after its term: a binding of E naming a block off the chain, and a takeover of A naming one past the tip.
+    const offChainOldE = bind(idE, DID_E, 'orangecheck', { height: 977100, block: 'cd'.repeat(32) }, OLD_ISSUER);
+    const pastTipTakeoverA = takeoverRecord({
+        didOc: DID_A,
+        address: idA.address,
+        nostr: idA.nostr,
+        binding: recordId(bindingA),
+        issuer: OLD_ISSUER,
+        since: { height: 977300, block: HEADERS['977200']! },
+    });
+    const { nostr_sig: _lateOldBNostr, ...lateOldBNoNostr } = signed(lateOldB, OLD_ISSUER_KEY, KEYS_B);
+    const { address_sig: _lateOldEAddress, nostr_sig: _lateOldENostr, ...lateOldEIssuerAlone } = signed(lateOldE, OLD_ISSUER_KEY, KEYS_E);
+    const offChainOldB = bind(idB, DID_B, 'orangecheck', { height: 977100, block: 'cd'.repeat(32) }, OLD_ISSUER);
+    const { nostr_sig: _bindingDNostr, ...bindingDNoNostr } = envBindingD;
+    const { nostr_sig: _oldTakeoverANostr, ...oldIssuerTakeoverANoNostr } = signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A);
+    // The current issuer with B's own key: a second binding of B's user-held address.
+    const secondBindingB = bind(idB, DID_B, 'orangecheck', at(977100));
+    // A second retire of C's binding, and a second takeover of A's by the current issuer with A's own key.
+    const retireC2 = retireRecord({
+        didOc: DID_C,
+        address: idC.address,
+        binding: recordId(bindingC),
+        issuer: ISSUER,
+        since: at(977200),
+        reason: 'withdrawn',
+    });
+    const secondTakeoverA = takeOver(idA, DID_A, recordId(bindingA), at(977200));
     // Issuer records that must not be followed.
     const strangerRotation = issuerRecord({ old: STRANGER, new: ISSUER, since: at(977000) });
     const envStrangerRotation: SignedIssuerRecord = {
@@ -361,6 +493,22 @@ export async function buildVectors(): Promise<unknown> {
         record: backRotation,
         ...rotationSign(backRotation, ISSUER_KEY, OLD_ISSUER_KEY),
     };
+    // Hand-overs out of the first issuer to a third key, out of the current one onward, and into the first from a third key.
+    const strangerHandover = issuerRecord({ old: OLD_ISSUER, new: STRANGER, since: at(977000) });
+    const envStrangerHandover: SignedIssuerRecord = {
+        record: strangerHandover,
+        ...rotationSign(strangerHandover, OLD_ISSUER_KEY, STRANGER_KEY),
+    };
+    const onwardHandover = issuerRecord({ old: ISSUER, new: STRANGER, since: at(977100) });
+    const envOnwardHandover: SignedIssuerRecord = { record: onwardHandover, ...rotationSign(onwardHandover, ISSUER_KEY, STRANGER_KEY) };
+    const lateHandover = issuerRecord({ old: OLD_ISSUER, new: STRANGER, since: at(977100) });
+    const envLateHandover: SignedIssuerRecord = { record: lateHandover, ...rotationSign(lateHandover, OLD_ISSUER_KEY, STRANGER_KEY) };
+    const earlyOnward = issuerRecord({ old: ISSUER, new: STRANGER, since: at(976900) });
+    const envEarlyOnward: SignedIssuerRecord = { record: earlyOnward, ...rotationSign(earlyOnward, ISSUER_KEY, STRANGER_KEY) };
+    const strangerOnward = issuerRecord({ old: STRANGER, new: JUNK_X, since: at(977100) });
+    const envStrangerOnward: SignedIssuerRecord = { record: strangerOnward, ...rotationSign(strangerOnward, STRANGER_KEY, JUNK_X_KEY) };
+    const intoFirst = issuerRecord({ old: STRANGER, new: OLD_ISSUER, since: at(977100) });
+    const envIntoFirst: SignedIssuerRecord = { record: intoFirst, ...rotationSign(intoFirst, STRANGER_KEY, OLD_ISSUER_KEY) };
     const junk = (since: Since) => {
         const record = issuerRecord({ old: JUNK_X, new: JUNK_Y, since });
         return { record, ...rotationSign(record, JUNK_X_KEY, JUNK_Y_KEY) };
@@ -375,12 +523,14 @@ export async function buildVectors(): Promise<unknown> {
         new_sig: signMessage(STRANGER, rotation, STRANGER_KEY),
     };
 
-    // A read of the issuer tag.
-    const read = (records: { envelope: unknown; anchoredAt?: number }[], complete = true) => ({ complete, records });
+    // A read of a tag: each copy's anchor is a proof the caller checked, or null where it has none that verifies.
+    const read = (records: Anchored[], complete = true) => ({ complete, records });
     const found = (records: [unknown, number?][], complete = true) => ({
         complete,
-        records: records.map(([envelope, anchoredAt]) => (anchoredAt === undefined ? { envelope } : { envelope, anchoredAt })),
+        records: records.map(([envelope, height]) => copy(envelope, height ?? null)),
     });
+    // A copy whose anchor the caller did not check: neither a proof nor null, which the type forbids.
+    const unchecked = (envelope: unknown) => ({ envelope }) as unknown as Anchored;
     const A_SET = found([
         [envBindingA, ANCHOR.bindingA],
         [envTakeoverA, ANCHOR.takeoverA],
@@ -482,7 +632,7 @@ export async function buildVectors(): Promise<unknown> {
     const walletCase = (
         address: string,
         addressRecords: ReturnType<typeof found>,
-        walletRecords: ReturnType<typeof found>,
+        walletRecords: { complete: boolean; records: Anchored[] },
         expected: unknown,
         extra: { name?: string; at?: number; wallet?: string } = {}
     ) => ({
@@ -728,9 +878,9 @@ export async function buildVectors(): Promise<unknown> {
         },
         chain: { headers: HEADERS },
         issuer: {
-            note: 'A placeholder for the issuer address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).',
-            named: ISSUER,
-            lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]),
+            note: 'A placeholder for the first issuer, the address the spec names. Every record and key-holder vector is checked against the terms this name and this complete read resolve to (ki01).',
+            named: OLD_ISSUER,
+            lookup: read([copy(envRotation, ROTATION_ANCHOR)]),
         },
         burn_keys: {
             issuer: { private_key: toHex(ISSUER_KEY), address: ISSUER },
@@ -904,35 +1054,35 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr01',
                 category: 'record',
                 description: 'custodial binding: the issuer, and the key orangecheck made, which signs only this binding, once, at mint',
-                input: { envelope: envBindingA, anchoredAt: ANCHOR.bindingA },
+                input: copy(envBindingA, ANCHOR.bindingA),
                 expected: { ok: true, id: recordId(bindingA), type: 'binding', signed: { issuer: true, address: true } },
             },
             {
                 id: 'kr02',
                 category: 'record',
                 description: 'user binding (passkey first): issuer, identity address and Nostr key',
-                input: { envelope: envBindingB },
+                input: copy(envBindingB, null),
                 expected: { ok: true, id: recordId(bindingB), type: 'binding', signed: { issuer: true, address: true } },
             },
             {
                 id: 'kr03',
                 category: 'record',
                 description: "takeover of A's custodial binding",
-                input: { envelope: envTakeoverA, anchoredAt: ANCHOR.takeoverA },
+                input: copy(envTakeoverA, ANCHOR.takeoverA),
                 expected: { ok: true, id: recordId(takeoverA), type: 'takeover', signed: { issuer: true, address: true } },
             },
             {
                 id: 'kr04',
                 category: 'record',
                 description: "retire of C's custodial binding: the issuer's signature alone",
-                input: { envelope: envRetireC },
+                input: copy(envRetireC, null),
                 expected: { ok: true, id: recordId(retireC), type: 'retire', signed: { issuer: true, address: false } },
             },
             {
                 id: 'kr05',
                 category: 'record',
                 description: "signature by the wrong address: the takeover's address_sig is B's",
-                input: { envelope: takeoverWrongAddressSig },
+                input: copy(takeoverWrongAddressSig, null),
                 expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
             },
             {
@@ -942,22 +1092,22 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'no address_sig',
-                        input: { envelope: bindingNoAddressSig },
+                        input: copy(bindingNoAddressSig, null),
                         expected: { ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } },
                     },
                     {
                         name: 'no nostr_sig',
-                        input: { envelope: bindingNoNostrSig },
+                        input: copy(bindingNoNostrSig, null),
                         expected: { ok: false, reason: 'nostr_sig_missing', signed: { issuer: true, address: true } },
                     },
                     {
                         name: "address_sig by B's address",
-                        input: { envelope: bindingOtherAddressSig },
+                        input: copy(bindingOtherAddressSig, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "nostr_sig by B's Nostr key",
-                        input: { envelope: bindingOtherNostrSig },
+                        input: copy(bindingOtherNostrSig, null),
                         expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
                     },
                 ],
@@ -966,14 +1116,14 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr07',
                 category: 'record',
                 description: 'issued and signed by an issuer the verifier does not trust',
-                input: { envelope: envStrangerBinding },
+                input: copy(envStrangerBinding, null),
                 expected: { ok: false, reason: 'issuer_unknown', signed: { issuer: false, address: false } },
             },
             {
                 id: 'kr08',
                 category: 'record',
                 description: "names the trusted issuer, but the issuer signature is another key's",
-                input: { envelope: forgedIssuerSig },
+                input: copy(forgedIssuerSig, null),
                 expected: { ok: false, reason: 'issuer_sig_invalid', signed: { issuer: false, address: true } },
             },
             {
@@ -998,7 +1148,7 @@ export async function buildVectors(): Promise<unknown> {
                     ['a wallet link as an address record', linkA],
                 ].map(([name, record]) => ({
                     name,
-                    input: { envelope: { record, issuer_sig: issuerSignAs(record!, ISSUER_KEY) } },
+                    input: copy({ record, issuer_sig: issuerSignAs(record!, ISSUER_KEY) }, null),
                     expected: { ok: false, reason: 'not_canonical', signed: { issuer: false, address: false } },
                 })),
             },
@@ -1009,12 +1159,12 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "977100's hash at height 977000",
-                        input: { envelope: signed(offChain, ISSUER_KEY, KEYS_A) },
+                        input: copy(signed(offChain, ISSUER_KEY, KEYS_A), null),
                         expected: { ok: false, reason: 'since_not_on_chain', signed: { issuer: true, address: true } },
                     },
                     {
                         name: 'a height the verifier has no header for',
-                        input: { envelope: signed(unknownHeight, ISSUER_KEY, KEYS_A) },
+                        input: copy(signed(unknownHeight, ISSUER_KEY, KEYS_A), null),
                         expected: { ok: false, reason: 'since_unverified', signed: { issuer: true, address: true } },
                     },
                 ],
@@ -1023,14 +1173,14 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kr11',
                 category: 'record',
                 description: "the takeover's nostr_sig is by B's Nostr key",
-                input: { envelope: nostrWrongKey },
+                input: copy(nostrWrongKey, null),
                 expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
             },
             {
                 id: 'kr12',
                 category: 'record',
                 description: 'a user binding with no identity signature',
-                input: { envelope: userMissingAddressSig },
+                input: copy(userMissingAddressSig, null),
                 expected: { ok: false, reason: 'address_sig_missing', signed: { issuer: true, address: false } },
             },
             {
@@ -1040,27 +1190,27 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'old issuer, anchored before the hand-over was',
-                        input: { envelope: envBindingD, anchoredAt: 977001 },
+                        input: copy(envBindingD, 977001),
                         expected: { ok: true, id: recordId(bindingD), type: 'binding', signed: { issuer: true, address: true } },
                     },
                     {
                         name: 'old issuer, anchored at the same block',
-                        input: { envelope: envBindingD, anchoredAt: ROTATION_ANCHOR },
+                        input: copy(envBindingD, ROTATION_ANCHOR),
                         expected: { ok: true, id: recordId(bindingD), type: 'binding', signed: { issuer: true, address: true } },
                     },
                     {
                         name: 'old issuer, anchored after',
-                        input: { envelope: envBindingD, anchoredAt: 977010 },
+                        input: copy(envBindingD, 977010),
                         expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
                     },
                     {
                         name: 'old issuer, no anchor',
-                        input: { envelope: envBindingD },
+                        input: copy(envBindingD, null),
                         expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
                     },
                     {
                         name: 'current issuer, a since block before its term',
-                        input: { envelope: signed(tooEarly, ISSUER_KEY, KEYS_A) },
+                        input: copy(signed(tooEarly, ISSUER_KEY, KEYS_A), null),
                         expected: { ok: false, reason: 'issuer_not_yet', signed: { issuer: false, address: true } },
                     },
                 ],
@@ -1068,9 +1218,19 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'kr14',
                 category: 'record',
-                description: 'an anchor at or below the since block cannot be',
-                input: { envelope: envBindingA, anchoredAt: 977000 },
-                expected: { ok: false, reason: 'bad_anchor', signed: { issuer: true, address: true } },
+                description: 'the anchor: one at or below the since block cannot be, and the caller gives a height it checked or null, never nothing',
+                cases: [
+                    {
+                        name: 'anchored at its since block',
+                        input: copy(envBindingA, 977000),
+                        expected: { ok: false, reason: 'bad_anchor', signed: { issuer: true, address: true } },
+                    },
+                    {
+                        name: 'its anchor not checked',
+                        input: unchecked(envBindingA),
+                        expected: { ok: false, reason: 'anchor_unchecked', signed: { issuer: true, address: true } },
+                    },
+                ],
             },
             {
                 id: 'kr15',
@@ -1079,33 +1239,51 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "A's binding signatures on A's takeover",
-                        input: { envelope: { ...envTakeoverA, ...mint } },
+                        input: copy({ ...envTakeoverA, ...mint }, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding nostr_sig on A's takeover",
-                        input: { envelope: { ...envTakeoverA, nostr_sig: mint.nostr_sig } },
+                        input: copy({ ...envTakeoverA, nostr_sig: mint.nostr_sig }, null),
                         expected: { ok: false, reason: 'nostr_sig_invalid', signed: { issuer: true, address: true } },
                     },
                     {
                         name: "A's binding signatures on a binding of A's address to another did:oc",
-                        input: { envelope: { ...signed(bindA2), ...mint } },
+                        input: copy({ ...signed(bindA2), ...mint }, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding signatures on a user binding of A's address",
-                        input: { envelope: { ...signed(flipA), ...mint } },
+                        input: copy({ ...signed(flipA), ...mint }, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "A's binding signatures on a retire of A's binding",
-                        input: { envelope: { ...signed(retireA), ...mint } },
+                        input: copy({ ...signed(retireA), ...mint }, null),
                         expected: { ok: false, reason: 'custodial_key_signed', signed: { issuer: true, address: false } },
                     },
                     {
                         name: "a retire of C's binding signed by C's own key",
-                        input: { envelope: { ...envRetireC, ...identitySignAny(retireC, KEYS_C) } },
+                        input: copy({ ...envRetireC, ...identitySignAny(retireC, KEYS_C) }, null),
                         expected: { ok: false, reason: 'custodial_key_signed', signed: { issuer: true, address: true } },
+                    },
+                ],
+            },
+
+            {
+                id: 'kr16',
+                category: 'record',
+                description: "whether the issuer's term holds a copy is checked before its anchor, and an anchor at or below a since block only counts against one on the chain",
+                cases: [
+                    {
+                        name: "the old issuer's binding of E after its term, anchored at its own since block: outside the term",
+                        input: copy(signed(ownerBindingE(OLD_ISSUER), OLD_ISSUER_KEY, KEYS_E), 977100),
+                        expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
+                    },
+                    {
+                        name: 'naming a since block off the chain, anchored below the height it names: the chain decides',
+                        input: copy(signed(offChain, ISSUER_KEY, KEYS_A), 976990),
+                        expected: { ok: false, reason: 'since_not_on_chain', signed: { issuer: true, address: true } },
                     },
                 ],
             },
@@ -1113,73 +1291,103 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ki01',
                 category: 'issuers',
-                description: 'the named issuer and three copies of its hand-over record with different proofs: the old issuer before it, until the earliest anchor',
+                description: "the first issuer and three copies of its hand-over with different proofs: the first term ends at the earliest anchor",
                 input: {
-                    named: ISSUER,
+                    named: OLD_ISSUER,
                     lookup: read([
-                        { envelope: envRotation, anchoredAt: ROTATION_ANCHOR + 2 },
-                        { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
-                        { envelope: envRotation, anchoredAt: ROTATION_ANCHOR + 3 },
+                        copy(envRotation, ROTATION_ANCHOR + 2),
+                        copy(envRotation, ROTATION_ANCHOR),
+                        copy(envRotation, ROTATION_ANCHOR + 3),
                     ]),
                 },
-                expected: {
-                    ok: true,
-                    terms: [
-                        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                        { address: ISSUER, from: 977000 },
-                    ],
-                },
+                expected: { ok: true, terms: ROTATED, suspects: [] },
             },
             {
                 id: 'ki02',
                 category: 'issuers',
-                description: 'a verifier that still names the old issuer follows the hand-over to the current one',
-                input: { named: OLD_ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }]) },
-                expected: {
-                    ok: true,
-                    terms: [
-                        { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                        { address: ISSUER, from: 977000 },
-                    ],
-                },
+                description: 'a hand-over into the first issuer is never followed, whoever signed it: nothing gives the first issuer one before it',
+                cases: [
+                    {
+                        name: 'into the first issuer, signed by its key and a third',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envIntoFirst, 977102),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [] },
+                    },
+                    {
+                        name: 'a verifier that names the current issuer as the first: the hand-over into it is not followed',
+                        input: { named: ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR)]) },
+                        expected: { ok: true, terms: [{ address: ISSUER, from: 0 }], suspects: [] },
+                    },
+                ],
             },
             {
                 id: 'ki03',
                 category: 'issuers',
-                description: 'a record the new issuer did not sign is ignored',
-                input: { named: ISSUER, lookup: read([{ envelope: envForgedRotation, anchoredAt: ROTATION_ANCHOR }]) },
-                expected: { ok: true, terms: [{ address: ISSUER, from: 0 }] },
+                description: 'a hand-over the new issuer did not sign is ignored',
+                input: { named: OLD_ISSUER, lookup: read([copy(envForgedRotation, ROTATION_ANCHOR)]) },
+                expected: { ok: true, terms: [{ address: OLD_ISSUER, from: 0 }], suspects: [] },
             },
             {
                 id: 'ki04',
                 category: 'issuers',
-                description: 'two hand-overs to the same issuer: refused',
+                description: 'a second hand-over into an issuer, out of an address off the walk, is ignored',
                 input: {
-                    named: ISSUER,
-                    lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, { envelope: envStrangerRotation }]),
+                    named: OLD_ISSUER,
+                    lookup: read([
+                        copy(envRotation, ROTATION_ANCHOR),
+                        copy(envStrangerRotation, 977001),
+                    ]),
                 },
-                expected: { ok: false, reason: 'conflicting_issuer_records' },
+                expected: { ok: true, terms: ROTATED, suspects: [] },
             },
             {
                 id: 'ki05',
                 category: 'issuers',
                 description: 'a hand-over and one back: refused',
-                input: { named: ISSUER, lookup: read([{ envelope: envRotation }, { envelope: envBackRotation }]) },
+                input: {
+                    named: OLD_ISSUER,
+                    lookup: read([
+                        copy(envRotation, ROTATION_ANCHOR),
+                        copy(envBackRotation, 977102),
+                    ]),
+                },
                 expected: { ok: false, reason: 'issuer_loop' },
             },
             {
                 id: 'ki06',
                 category: 'issuers',
-                description: 'a hand-over signed by both whose since block is not on the chain: refused, not ignored',
+                description: 'a hand-over signed by both whose since block is not on the chain: refused where it ends a term, noise where it was made after',
                 cases: [
                     {
-                        name: 'a verifier that names the new issuer',
-                        input: { named: ISSUER, lookup: read([{ envelope: envOffChainRotation }]) },
+                        name: 'it ends the first term',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envOffChainRotation, ROTATION_ANCHOR)]) },
                         expected: { ok: false, reason: 'issuer_record_unverified' },
                     },
                     {
-                        name: 'a verifier that names the old issuer',
-                        input: { named: OLD_ISSUER, lookup: read([{ envelope: envOffChainRotation }]) },
+                        name: 'anchored after the hand-over that ended the term',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envOffChainRotation, 977150),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [] },
+                    },
+                    {
+                        name: 'anchored first, at a height below the one it names: off the chain, any height can be, and it ends the term',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envOffChainRotation, 977000),
+                            ]),
+                        },
                         expected: { ok: false, reason: 'issuer_record_unverified' },
                     },
                 ],
@@ -1187,37 +1395,32 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'ki07',
                 category: 'issuers',
-                description: 'a hand-over between two keys off the walk from the named issuer is ignored, whatever is wrong with it: anyone with two keys can sign one',
+                description: 'a hand-over between two keys off the walk from the first issuer is ignored, whatever is wrong with it: anyone with two keys can sign one',
                 cases: (
                     [
-                        ['its since block is not on the chain', { envelope: junk({ height: 977000, block: HEADERS['977100']! }) }],
-                        ['its since height is past the tip', { envelope: junk({ height: 977300, block: HEADERS['977200']! }) }],
-                        ['anchored at its own since block', { envelope: junk(at(977000)), anchoredAt: 977000 }],
+                        ['its since block is not on the chain', copy(junk({ height: 977000, block: HEADERS['977100']! }), null)],
+                        ['its since height is past the tip', copy(junk({ height: 977300, block: HEADERS['977200']! }), null)],
+                        ['anchored at its own since block', copy(junk(at(977000)), 977000)],
                     ] as const
                 ).map(([name, record]) => ({
                     name,
-                    input: { named: ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }, record]) },
-                    expected: {
-                        ok: true,
-                        terms: [
-                            { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: ROTATION_ANCHOR } },
-                            { address: ISSUER, from: 977000 },
-                        ],
-                    },
+                    input: { named: OLD_ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR), record]) },
+                    expected: { ok: true, terms: ROTATED, suspects: [] },
                 })),
             },
             {
                 id: 'ki08',
                 category: 'issuers',
-                description: 'a copy of the hand-over anchored at its since block, beside a good copy: refused, in any order',
+                description:
+                    'a copy of a hand-over out of an issuer on the walk anchored at its since block, or one whose anchor the caller did not check, beside a good copy: refused, in any order',
                 cases: [
                     {
                         name: 'the bad copy first',
                         input: {
-                            named: ISSUER,
+                            named: OLD_ISSUER,
                             lookup: read([
-                                { envelope: envRotation, anchoredAt: 977000 },
-                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
+                                copy(envRotation, 977000),
+                                copy(envRotation, ROTATION_ANCHOR),
                             ]),
                         },
                         expected: { ok: false, reason: 'bad_anchor' },
@@ -1225,24 +1428,32 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: 'the bad copy last',
                         input: {
-                            named: ISSUER,
+                            named: OLD_ISSUER,
                             lookup: read([
-                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
-                                { envelope: envRotation, anchoredAt: 977000 },
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envRotation, 977000),
                             ]),
                         },
                         expected: { ok: false, reason: 'bad_anchor' },
                     },
                     {
-                        name: 'a verifier that names the old issuer',
+                        name: 'on a later hand-over out of the first issuer, not the one that ends its term: no proof that verifies can put it there',
                         input: {
                             named: OLD_ISSUER,
                             lookup: read([
-                                { envelope: envRotation, anchoredAt: ROTATION_ANCHOR },
-                                { envelope: envRotation, anchoredAt: 977000 },
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envLateHandover, 977100),
                             ]),
                         },
                         expected: { ok: false, reason: 'bad_anchor' },
+                    },
+                    {
+                        name: 'a copy whose anchor was not checked',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: { complete: true, records: [copy(envRotation, ROTATION_ANCHOR), unchecked(envRotation)] },
+                        },
+                        expected: { ok: false, reason: 'anchor_unchecked' },
                     },
                 ],
             },
@@ -1254,18 +1465,188 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'nothing found',
-                        input: { named: ISSUER, lookup: read([], false) },
+                        input: { named: OLD_ISSUER, lookup: read([], false) },
                         expected: { ok: false, reason: 'unavailable' },
                     },
                     {
                         name: 'the hand-over found',
-                        input: { named: ISSUER, lookup: read([{ envelope: envRotation, anchoredAt: ROTATION_ANCHOR }], false) },
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR)], false) },
                         expected: { ok: false, reason: 'unavailable' },
                     },
                     {
-                        name: 'a verifier that names the old issuer, nothing found',
-                        input: { named: OLD_ISSUER, lookup: read([], false) },
+                        name: 'the hand-over found, not yet anchored',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, null)], false) },
                         expected: { ok: false, reason: 'unavailable' },
+                    },
+                ],
+            },
+            {
+                id: 'ki10',
+                category: 'issuers',
+                description:
+                    'a hand-over out of the last issuer with no anchor yet resolves nothing: where the term ends is unknown until it has one',
+                cases: [
+                    {
+                        name: 'out of the first issuer',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, null)]) },
+                        expected: { ok: false, reason: 'handover_unanchored' },
+                    },
+                    {
+                        name: 'out of the current issuer',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([copy(envRotation, ROTATION_ANCHOR), copy(envOnwardHandover, null)]),
+                        },
+                        expected: { ok: false, reason: 'handover_unanchored' },
+                    },
+                    {
+                        name: 'out of the current issuer, anchored: its term ends there, and the key it names is an issuer from its since block',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envOnwardHandover, 977102),
+                            ]),
+                        },
+                        expected: {
+                            ok: true,
+                            terms: [
+                                ROTATED[0],
+                                { address: ISSUER, from: 977000, until: { since: 977100, anchoredAt: 977102 } },
+                                { address: STRANGER, from: 977100 },
+                            ],
+                            suspects: [],
+                        },
+                    },
+                ],
+            },
+            {
+                id: 'ki11',
+                category: 'issuers',
+                description:
+                    "two hand-overs out of one issuer: the earliest anchored ends the term, and one anchored later or not at all was made outside it and names a suspect",
+                cases: [
+                    {
+                        name: 'the second anchored later',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, 977050),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                    {
+                        name: 'the second not anchored: it names a suspect too',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([copy(envStrangerHandover, null), copy(envRotation, ROTATION_ANCHOR)]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                    {
+                        name: 'the second anchored first: it is the hand-over',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, 977001),
+                            ]),
+                        },
+                        expected: {
+                            ok: true,
+                            terms: [
+                                { address: OLD_ISSUER, from: 0, until: { since: 977000, anchoredAt: 977001 } },
+                                { address: STRANGER, from: 977000 },
+                            ],
+                            // The hand-over it set aside names a suspect.
+                            suspects: [ISSUER],
+                        },
+                    },
+                    {
+                        name: "out of the current issuer, naming a block below its term: outside the term, so noise",
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envEarlyOnward, 977101),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                    {
+                        name: 'the same with no anchor: it names a suspect too',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR), copy(envEarlyOnward, null)]) },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                    {
+                        name: 'both anchored in one block: refused',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, ROTATION_ANCHOR),
+                            ]),
+                        },
+                        expected: { ok: false, reason: 'conflicting_issuer_records' },
+                    },
+                ],
+            },
+
+            {
+                id: 'ki12',
+                category: 'issuers',
+                description:
+                    'suspects: a hand-over the walk sets aside names one, anchored or not, and so does each hand-over out of a suspect; a term issuer is never one',
+                cases: [
+                    {
+                        name: 'set aside, and onward from it',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, 977050),
+                                copy(envStrangerOnward, 977150),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [JUNK_X, STRANGER].sort() },
+                    },
+                    {
+                        name: 'onward with no anchor',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, 977050),
+                                copy(envStrangerOnward, null),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [JUNK_X, STRANGER].sort() },
+                    },
+                    {
+                        name: 'set aside with no anchor, and onward from it with none',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, null),
+                                copy(envStrangerOnward, null),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [JUNK_X, STRANGER].sort() },
+                    },
+                    {
+                        name: 'a suspect handing on to a term issuer: it stays an issuer',
+                        input: {
+                            named: OLD_ISSUER,
+                            lookup: read([
+                                copy(envRotation, ROTATION_ANCHOR),
+                                copy(envStrangerHandover, 977050),
+                                copy(envStrangerRotation, 977060),
+                            ]),
+                        },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
                     },
                 ],
             },
@@ -1360,7 +1741,7 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: 'a takeover alone',
                         input: { address: idA.address, lookup: found([[envTakeoverA, ANCHOR.takeoverA]]) },
-                        expected: { status: 'refused', reason: 'takeover_without_binding' },
+                        expected: refusedBy('takeover_without_binding', takeoverA, ANCHOR.takeoverA, { status: 'unbound' }),
                     },
                     {
                         name: "a takeover naming a binding that is not this address's",
@@ -1368,7 +1749,7 @@ export async function buildVectors(): Promise<unknown> {
                             address: idA.address,
                             lookup: found([[envBindingA], [signed(takeoverOfMissing, ISSUER_KEY, KEYS_A)]]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_without_binding' },
+                        expected: refusedBy('takeover_without_binding', takeoverOfMissing, null, HELD_A),
                     },
                 ],
             },
@@ -1380,7 +1761,7 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: 'the only copy of the takeover lost its Nostr signature',
                         input: { address: idA.address, lookup: found([[envBindingA], [takeoverStripped]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: refusedBy('record_unverified', takeoverA, null, HELD_A),
                     },
                     {
                         name: 'the same, beside a good copy: the good copy counts',
@@ -1397,7 +1778,7 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: "a binding whose since block the verifier's chain does not have yet",
                         input: { address: idA.address, lookup: found([[signed(unknownHeight, ISSUER_KEY, KEYS_A)]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: refusedBy('record_unverified', unknownHeight, null, { status: 'unbound' }),
                     },
                 ],
             },
@@ -1428,7 +1809,8 @@ export async function buildVectors(): Promise<unknown> {
                 category: 'key_holder',
                 description: 'two bindings for one address, a user one beside the custodial one with no takeover: refused',
                 input: { address: idA.address, lookup: found([[envBindingA], [signed(flipA, ISSUER_KEY, KEYS_A)]]) },
-                expected: { status: 'refused', reason: 'conflicting_bindings' },
+                // Neither has an anchor yet, so the cause is the one with the higher id.
+                expected: refusedBy('conflicting_bindings', flipA, null, HELD_A),
             },
             {
                 id: 'kh11',
@@ -1438,7 +1820,7 @@ export async function buildVectors(): Promise<unknown> {
                     address: idB.address,
                     lookup: found([[envBindingB], [signed(takeoverOfUser, ISSUER_KEY, KEYS_B)]]),
                 },
-                expected: { status: 'refused', reason: 'takeover_of_user_binding' },
+                expected: refusedBy('takeover_of_user_binding', takeoverOfUser, null, USER_B),
             },
             {
                 id: 'kh12',
@@ -1487,7 +1869,14 @@ export async function buildVectors(): Promise<unknown> {
                             address: idA.address,
                             lookup: found([[envBindingA], [envTakeoverA, ANCHOR.takeoverA], [signed(retireEarlyA), 977050]]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_after_retire' },
+                        expected: refusedBy('takeover_after_retire', takeoverA, ANCHOR.takeoverA, {
+                            status: 'bound',
+                            born: 'orangecheck',
+                            holder: 'retired',
+                            binding: recordId(bindingA),
+                            retire: recordId(retireEarlyA),
+                            retire_reason: 'withdrawn',
+                        }),
                     },
                     {
                         name: "a retire anchored at the takeover's since block: refused",
@@ -1495,7 +1884,14 @@ export async function buildVectors(): Promise<unknown> {
                             address: idA.address,
                             lookup: found([[envBindingA], [envTakeoverA, ANCHOR.takeoverA], [signed(retireEarlyA), 977100]]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_after_retire' },
+                        expected: refusedBy('takeover_after_retire', takeoverA, ANCHOR.takeoverA, {
+                            status: 'bound',
+                            born: 'orangecheck',
+                            holder: 'retired',
+                            binding: recordId(bindingA),
+                            retire: recordId(retireEarlyA),
+                            retire_reason: 'withdrawn',
+                        }),
                     },
                 ],
             },
@@ -1510,7 +1906,7 @@ export async function buildVectors(): Promise<unknown> {
                             address: idA.address,
                             lookup: found([[signed(bindingLateA, ISSUER_KEY, KEYS_A)], [signed(takeoverEarlyA, ISSUER_KEY, KEYS_A)]]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_before_binding' },
+                        expected: refusedBy('takeover_before_binding', takeoverEarlyA, null, { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingLateA) }),
                     },
                     {
                         name: 'a takeover at the same block',
@@ -1537,7 +1933,7 @@ export async function buildVectors(): Promise<unknown> {
                             address: idA.address,
                             lookup: found([[signed(bindingLateA, ISSUER_KEY, KEYS_A)], [signed(retireEarlyLateA)]]),
                         },
-                        expected: { status: 'refused', reason: 'retire_before_binding' },
+                        expected: refusedBy('retire_before_binding', retireEarlyLateA, null, { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingLateA) }),
                     },
                 ],
             },
@@ -1545,7 +1941,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh14',
                 category: 'key_holder',
                 description:
-                    "the old issuer's binding: counted when anchored before the hand-over; refused when not, never plain Bitcoin, since its own key signed it",
+                    "the old issuer's binding: counted when anchored before the hand-over; outside its term when not, where a binding its own key signed is never noise and holds what it reaches unread; a copy whose anchor the caller did not check refuses the read",
                 cases: [
                     {
                         name: 'anchored before',
@@ -1553,14 +1949,24 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
                     },
                     {
-                        name: 'anchored after',
-                        input: { address: idD.address, lookup: found([[envBindingD, 977010]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        name: "anchored at the hand-over's own anchor",
+                        input: { address: idD.address, lookup: found([[envBindingD, ROTATION_ANCHOR]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
                     },
                     {
-                        name: 'no anchor: a verifier without OpenTimestamps',
+                        name: 'anchored after: unread from its anchor',
+                        input: { address: idD.address, lookup: found([[envBindingD, 977010]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(bindingD), unplaced_anchored_at: 977010 },
+                    },
+                    {
+                        name: 'no proof that verifies: every signature unread until one does, so the hand-over waits for every old record to be anchored',
                         input: { address: idD.address, lookup: found([[envBindingD]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: { status: 'unplaced', unplaced: recordId(bindingD) },
+                    },
+                    {
+                        name: 'its anchor not checked: refused, never plain Bitcoin',
+                        input: { address: idD.address, lookup: { complete: true, records: [unchecked(envBindingD)] } },
+                        expected: { status: 'refused', reason: 'anchor_unchecked' },
                     },
                 ],
             },
@@ -1690,12 +2096,12 @@ export async function buildVectors(): Promise<unknown> {
                     {
                         name: "a retire of A's custodial binding whose since block is not on the chain: refused, A's own record",
                         input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA], [signed(retireOffChainA)]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: refusedBy('record_unverified', retireOffChainA, null, HELD_A),
                     },
                     {
                         name: "a retire of A's custodial binding naming another did:oc, with no takeover: refused",
                         input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA], [signed(retireOtherDidA), 977205]]) },
-                        expected: { status: 'refused', reason: 'retire_mismatch' },
+                        expected: refusedBy('retire_mismatch', retireOtherDidA, 977205, HELD_A),
                     },
                 ],
             },
@@ -1703,12 +2109,12 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kh18',
                 category: 'key_holder',
                 description:
-                    "a custodial binding the address's own key signed: held where a trusted issuer signed it and only the term check fails, so the address is refused; noise where no trusted issuer did, since the owner of any plain address can make one",
+                    "a custodial binding the address's own key signed counts only where a trusted issuer signed it inside that issuer's term; one that issuer signed outside it is never noise and holds what it reaches unread; anything else is noise, since the owner of any plain address can make one",
                 cases: [
                     {
-                        name: "naming a block before its issuer's term: refused",
+                        name: "naming a block before its issuer's term: outside it, and with no anchor every signature unread",
                         input: { address: idA.address, lookup: found([[signed(tooEarly, ISSUER_KEY, KEYS_A)]]) },
-                        expected: { status: 'refused', reason: 'record_unverified' },
+                        expected: { status: 'unplaced', unplaced: recordId(tooEarly) },
                     },
                     {
                         name: "E's owner, with an issuer signature by E's own key naming the issuer: plain Bitcoin",
@@ -1739,7 +2145,7 @@ export async function buildVectors(): Promise<unknown> {
                         expected: { status: 'unbound' },
                     },
                     {
-                        name: "a takeover outside its issuer's term, beside A's binding: ignored, only a custodial binding is held",
+                        name: "a takeover outside its issuer's term, beside A's binding: orangecheck holds A's key as far as the records show, and above the takeover's since block nothing is known",
                         input: {
                             address: idA.address,
                             lookup: found([
@@ -1747,7 +2153,7 @@ export async function buildVectors(): Promise<unknown> {
                                 [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA],
                             ]),
                         },
-                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingA) },
+                        expected: { ...HELD_A, unplaced_takeover: recordId(oldIssuerTakeoverA), unplaced_takeover_since: 977100 },
                     },
                     {
                         name: 'a user binding under an issuer the verifier does not hold: ignored',
@@ -1781,7 +2187,7 @@ export async function buildVectors(): Promise<unknown> {
                                 [signed(takeoverOtherNostrA, ISSUER_KEY, { ...KEYS_A, nostrKey: KEYS_B.nostrKey }), ANCHOR.takeoverA],
                             ]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_mismatch' },
+                        expected: refusedBy('takeover_mismatch', takeoverOtherNostrA, ANCHOR.takeoverA, HELD_A),
                     },
                     {
                         name: 'another did:oc',
@@ -1792,7 +2198,7 @@ export async function buildVectors(): Promise<unknown> {
                                 [signed(takeoverOtherDidA, ISSUER_KEY, KEYS_A), ANCHOR.takeoverA],
                             ]),
                         },
-                        expected: { status: 'refused', reason: 'takeover_mismatch' },
+                        expected: refusedBy('takeover_mismatch', takeoverOtherDidA, ANCHOR.takeoverA, HELD_A),
                     },
                 ],
             },
@@ -1910,6 +2316,321 @@ export async function buildVectors(): Promise<unknown> {
                         name: "noise alone under E's tag: not plain Bitcoin",
                         input: { address: idE.address, lookup: found([[signed(ownerBindingE(JUNK_X), JUNK_X_KEY, KEYS_E)]], false) },
                         expected: { status: 'refused', reason: 'unavailable' },
+                    },
+                ],
+            },
+            {
+                id: 'kh22',
+                category: 'key_holder',
+                description:
+                    "a late custodial binding of a plain address, its owner holding an issuer key: outside that issuer's term it refuses nothing, and holds unread every signature not anchored below it; held inside it, where the signature rule narrows it",
+                cases: [
+                    {
+                        name: "the current issuer's key, its since block below the current term: unread from its anchor",
+                        input: { address: idE.address, lookup: found([[signed(lateBindingE(976900, ISSUER), ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(lateBindingE(976900, ISSUER)), unplaced_anchored_at: 977050 },
+                    },
+                    {
+                        name: 'the same, unanchored: every signature unread until a proof covers it',
+                        input: { address: idE.address, lookup: found([[signed(lateBindingE(976900, ISSUER), ISSUER_KEY, KEYS_E)]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(lateBindingE(976900, ISSUER)) },
+                    },
+                    {
+                        name: "the old issuer's key, anchored after the hand-over: unread from its anchor",
+                        input: { address: idE.address, lookup: found([[signed(lateOldE, OLD_ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(lateOldE), unplaced_anchored_at: 977050 },
+                    },
+                    {
+                        name: "the current issuer's key, its since block in the term: held",
+                        input: { address: idE.address, lookup: found([[signed(lateInTermE, ISSUER_KEY, KEYS_E), 977050]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(lateInTermE) },
+                    },
+                ],
+            },
+
+            {
+                id: 'kh23',
+                category: 'key_holder',
+                description:
+                    "a custodial binding no term holds, its address's own key on it, beside the records that count: their reading stands, and the binding holds unread every signature not anchored below it; a suspect's is one",
+                cases: [
+                    {
+                        name: "a suspect's binding of E's plain address",
+                        input: { address: idE.address, suspects: [STRANGER], lookup: found([[signed(ownerBindingE(STRANGER), STRANGER_KEY, KEYS_E), 977150]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(ownerBindingE(STRANGER)), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'the same key when the walk names no suspect: noise',
+                        input: { address: idE.address, lookup: found([[signed(ownerBindingE(STRANGER), STRANGER_KEY, KEYS_E), 977150]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "B's own key and the old issuer's, after its term: B's user binding stands",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(lateOldB, OLD_ISSUER_KEY, KEYS_B), 977150]]) },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: "A taken over, and the old issuer's binding of A after its term",
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [envTakeoverA, ANCHOR.takeoverA],
+                                [signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150],
+                            ]),
+                        },
+                        expected: { ...TAKEN_OVER_A, unplaced: recordId(lateOldA), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'two of them: the one no proof covers yet reaches the most',
+                        input: {
+                            address: idB.address,
+                            lookup: found([
+                                [envBindingB, ANCHOR.bindingB],
+                                [signed(lateOldB, OLD_ISSUER_KEY, KEYS_B), 977150],
+                                [signed(laterOldB, OLD_ISSUER_KEY, KEYS_B)],
+                            ]),
+                        },
+                        expected: { ...USER_B, unplaced: recordId(laterOldB) },
+                    },
+                    {
+                        name: 'two anchored: the earlier reaches the most',
+                        input: {
+                            address: idB.address,
+                            lookup: found([
+                                [envBindingB, ANCHOR.bindingB],
+                                [signed(laterOldB, OLD_ISSUER_KEY, KEYS_B), 977160],
+                                [signed(lateOldB, OLD_ISSUER_KEY, KEYS_B), 977150],
+                            ]),
+                        },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'anchored at its own since block, which no proof can be: the proof check failed, so every signature is refused',
+                        input: { address: idE.address, lookup: found([[signed(ownerBindingE(OLD_ISSUER), OLD_ISSUER_KEY, KEYS_E), 977100]]) },
+                        expected: { status: 'refused', reason: 'bad_anchor' },
+                    },
+                    {
+                        name: 'naming a since block past the tip, anchored below it: not a bad anchor; unchecked, it holds unread from its anchor',
+                        input: { address: idE.address, lookup: found([[signed(pastTipOldE, OLD_ISSUER_KEY, KEYS_E), 977150]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(pastTipOldE), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'a user binding outside its term: noise',
+                        input: { address: idE.address, lookup: found([[signed(lateUserE, OLD_ISSUER_KEY, KEYS_E), 977150]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: 'a copy of a record that counts, anchored after the term: a later proof of it, nothing more',
+                        input: { address: idD.address, lookup: found([[envBindingD, 977001], [envBindingD, 977150]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
+                    },
+                ],
+            },
+            {
+                id: 'kh24',
+                category: 'key_holder',
+                description:
+                    'a takeover no term holds, of a custodial binding: never noise and never a refusal; a retire anchored at or below its since block stands, and any other gives way to it, as to a takeover',
+                cases: [
+                    {
+                        name: 'a retire anchored before the takeover could be made: retired',
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA],
+                                [signed(retireEarlyA), 977050],
+                            ]),
+                        },
+                        expected: { ...HELD_A, holder: 'retired', retire: recordId(retireEarlyA), retire_reason: 'withdrawn' },
+                    },
+                    {
+                        name: 'a retire anchored later: it gives way',
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA],
+                                [signed(retireA), 977205],
+                            ]),
+                        },
+                        expected: { ...HELD_A, unplaced_takeover: recordId(oldIssuerTakeoverA), unplaced_takeover_since: 977100 },
+                    },
+                    {
+                        name: "a suspect's takeover",
+                        input: {
+                            address: idA.address,
+                            suspects: [STRANGER],
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(strangerTakeoverA, STRANGER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        expected: { ...HELD_A, unplaced_takeover: recordId(strangerTakeoverA), unplaced_takeover_since: 977100 },
+                    },
+                    {
+                        name: 'two of them: the lowest since block reaches the most',
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [signed(laterOldTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977205],
+                                [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977205],
+                            ]),
+                        },
+                        expected: { ...HELD_A, unplaced_takeover: recordId(oldIssuerTakeoverA), unplaced_takeover_since: 977100 },
+                    },
+                    {
+                        name: "one naming a since block below the binding's: no takeover of it",
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(belowBindingTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        expected: HELD_A,
+                    },
+                    {
+                        name: "one naming another did:oc than the binding's: no takeover of it",
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(otherDidTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        expected: HELD_A,
+                    },
+                    {
+                        name: 'beside a takeover that counts: that one decides',
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [envTakeoverA, ANCHOR.takeoverA],
+                                [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977106],
+                            ]),
+                        },
+                        expected: TAKEN_OVER_A,
+                    },
+                ],
+            },
+            {
+                id: 'kh25',
+                category: 'key_holder',
+                description:
+                    'a refusal names the record it comes from: of records that refuse together, the latest anchored, one no proof covers above all; a bad anchor names none',
+                cases: [
+                    {
+                        name: "a custodial binding of B's address beside B's user binding, anchored later",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(secondBindingB, ISSUER_KEY, KEYS_B), 977150]]) },
+                        expected: refusedBy('conflicting_bindings', secondBindingB, 977150, USER_B),
+                    },
+                    {
+                        name: "the same, anchored before B's: B's is the later",
+                        input: { address: idB.address, lookup: found([[envBindingB, 977150], [signed(secondBindingB, ISSUER_KEY, KEYS_B), 977104]]) },
+                        expected: refusedBy('conflicting_bindings', bindingB, 977150, {
+                            status: 'bound',
+                            born: 'orangecheck',
+                            holder: 'orangecheck',
+                            binding: recordId(secondBindingB),
+                        }),
+                    },
+                    {
+                        name: 'the same, the custodial one not yet anchored',
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(secondBindingB, ISSUER_KEY, KEYS_B)]]) },
+                        expected: refusedBy('conflicting_bindings', secondBindingB, null, USER_B),
+                    },
+                    {
+                        name: "a second retire of C's binding",
+                        input: { address: idC.address, lookup: found([[envBindingC, ANCHOR.bindingC], [envRetireC, ANCHOR.retireC], [signed(retireC2), 977205]]) },
+                        expected: refusedBy('conflicting_retires', retireC2, 977205, RETIRED_C),
+                    },
+                    {
+                        name: "a copy of A's binding anchored at its since block: refused, naming no record",
+                        input: { address: idA.address, lookup: found([[envBindingA, 977000]]) },
+                        expected: { status: 'refused', reason: 'bad_anchor' },
+                    },
+                ],
+            },
+            {
+                id: 'kh26',
+                category: 'key_holder',
+                description:
+                    "a custodial binding or takeover no term holds that its issuer and the address's own key signed, of which no copy verifies: never noise; with a bad anchor every signature is refused, and otherwise it holds unread what it reaches from its anchor, as in term it refuses",
+                cases: [
+                    {
+                        name: 'a binding naming a since block off the chain: unread from its anchor',
+                        input: { address: idE.address, lookup: found([[signed(offChainOldE, OLD_ISSUER_KEY, KEYS_E), 977150]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(offChainOldE), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'the same with no anchor: every signature',
+                        input: { address: idE.address, lookup: found([[signed(offChainOldE, OLD_ISSUER_KEY, KEYS_E)]]) },
+                        expected: { status: 'unplaced', unplaced: recordId(offChainOldE) },
+                    },
+                    {
+                        name: 'a binding without its Nostr signature, beside B\'s user binding',
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [lateOldBNoNostr, 977150]]) },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    },
+                    {
+                        name: 'the same beside a copy of it that verifies: that copy stands for the record, its anchor too',
+                        input: {
+                            address: idB.address,
+                            lookup: found([
+                                [envBindingB, ANCHOR.bindingB],
+                                [lateOldBNoNostr, 977140],
+                                [signed(lateOldB, OLD_ISSUER_KEY, KEYS_B), 977150],
+                            ]),
+                        },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    },
+                    ...[
+                        ['read first', [[lateOldBNoNostr, 977150], [lateOldBNoNostr, 977190]]],
+                        ['read last', [[lateOldBNoNostr, 977190], [lateOldBNoNostr, 977150]]],
+                    ].map(([order, copies]) => ({
+                        name: `two copies of that binding, the earlier anchored ${order}: unread from the earlier anchor, whatever stamp comes later`,
+                        input: {
+                            address: idB.address,
+                            lookup: found([[envBindingB, ANCHOR.bindingB], ...(copies as [unknown, number][])]),
+                        },
+                        expected: { ...USER_B, unplaced: recordId(lateOldB), unplaced_anchored_at: 977150 },
+                    })),
+                    {
+                        name: "a takeover of A naming a since block past the tip: unread from it",
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(pastTipTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        expected: { ...HELD_A, unplaced_takeover: recordId(pastTipTakeoverA), unplaced_takeover_since: 977300 },
+                    },
+                    {
+                        name: 'a takeover of A anchored at its own since block',
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977100]]),
+                        },
+                        expected: { status: 'refused', reason: 'bad_anchor' },
+                    },
+                    ...[
+                        ['read first', [[signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977100], [oldIssuerTakeoverANoNostr, 977150]]],
+                        ['read last', [[oldIssuerTakeoverANoNostr, 977150], [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), 977100]]],
+                    ].map(([order, copies]) => ({
+                        name: `that takeover's copy at its own since block ${order}, beside a later copy without its Nostr signature: a bad anchor on any copy refuses`,
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], ...(copies as [unknown, number][])]),
+                        },
+                        expected: { status: 'refused', reason: 'bad_anchor' },
+                    })),
+                    {
+                        name: "the issuer's signature alone, its since block on the chain: noise",
+                        input: { address: idE.address, lookup: found([[lateOldEIssuerAlone, 977150]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "B's, served under E's tag: no record of E's key",
+                        input: { address: idE.address, lookup: found([[signed(offChainOldB, OLD_ISSUER_KEY, KEYS_B), 977150]]) },
+                        expected: { status: 'unbound' },
+                    },
+                    {
+                        name: "a copy of D's binding, which counts, anchored after the term without its Nostr signature: nothing more",
+                        input: { address: idD.address, lookup: found([[envBindingD, 977001], [bindingDNoNostr, 977150]]) },
+                        expected: { status: 'bound', born: 'orangecheck', holder: 'orangecheck', binding: recordId(bindingD) },
                     },
                 ],
             },
@@ -2109,6 +2830,193 @@ export async function buildVectors(): Promise<unknown> {
             },
 
             {
+                id: 'ks11',
+                category: 'signature',
+                description:
+                    'a refusal reaches only signatures not anchored below the record it comes from: an earlier one reads as without that record',
+                cases: [
+                    ...(
+                        [
+                            [{ anchoredAt: 977100 }, { accept: true, reason: 'user_born' }],
+                            [{ anchoredAt: 977149 }, { accept: true, reason: 'user_born' }],
+                            [{ anchoredAt: 977150 }, { accept: false, reason: 'unresolved' }],
+                            [{}, { accept: false, reason: 'unresolved' }],
+                            [{ live: true }, { accept: false, reason: 'unresolved' }],
+                            [{ anchoredAt: -1 }, { accept: false, reason: 'bad_evidence' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "B's user binding, and a custodial one anchored at 977150",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(secondBindingB, ISSUER_KEY, KEYS_B), 977150]]) },
+                        evidence,
+                        expected,
+                    })),
+                    ...(
+                        [
+                            [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                            [{ anchoredAt: 977104 }, { accept: false, reason: 'retired' }],
+                            [{ anchoredAt: 977205 }, { accept: false, reason: 'unresolved' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "C's two retires, the second anchored at 977205",
+                        input: { address: idC.address, lookup: found([[envBindingC, ANCHOR.bindingC], [envRetireC, ANCHOR.retireC], [signed(retireC2), 977205]]) },
+                        evidence,
+                        expected,
+                    })),
+                    ...(
+                        [
+                            [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                            [{ anchoredAt: 977104 }, { accept: false, reason: 'orangecheck_held' }],
+                            [{ anchoredAt: ANCHOR.takeoverA }, { accept: false, reason: 'unresolved' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "A's takeover naming another did:oc, anchored at 977105",
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(takeoverOtherDidA, ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        evidence,
+                        expected,
+                    })),
+                    {
+                        name: 'a bad anchor names no record: it refuses every signature',
+                        input: { address: idA.address, lookup: found([[envBindingA, 977000]]) },
+                        evidence: { anchoredAt: 976990 },
+                        expected: { accept: false, reason: 'unresolved' },
+                    },
+                ],
+            },
+            {
+                id: 'ks12',
+                category: 'signature',
+                description: 'while no proof covers the record a refusal comes from, it makes an anchored signature at most unread',
+                cases: [
+                    ...(
+                        [
+                            [{ anchoredAt: 977100 }, { accept: false, reason: 'unread' }],
+                            [{}, { accept: false, reason: 'unresolved' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "B's user binding, and a custodial one not yet anchored",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(secondBindingB, ISSUER_KEY, KEYS_B)]]) },
+                        evidence,
+                        expected,
+                    })),
+                    ...(
+                        [
+                            [{ anchoredAt: 977002 }, { accept: false, reason: 'unread' }],
+                            [{ anchoredAt: 977100 }, { accept: false, reason: 'orangecheck_held' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "a retire of A's custodial binding whose since block is not on the chain, with no anchor",
+                        input: { address: idA.address, lookup: found([[envBindingA, ANCHOR.bindingA], [signed(retireOffChainA)]]) },
+                        evidence,
+                        expected,
+                    })),
+                ],
+            },
+            {
+                id: 'ks13',
+                category: 'signature',
+                description:
+                    'a custodial binding no term holds: a signature anchored below it reads as without it; one at or above it, or with no anchor, is unread; while no proof covers the binding, every one is',
+                cases: [
+                    ...(
+                        [
+                            [{ anchoredAt: 977049 }, { accept: true, reason: 'before_binding' }],
+                            [{ anchoredAt: 977050 }, { accept: false, reason: 'unread' }],
+                            [{}, { accept: false, reason: 'unread' }],
+                            [{ live: true }, { accept: false, reason: 'unread' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "E's plain address, the old issuer's binding anchored at 977050",
+                        input: { address: idE.address, lookup: found([[signed(lateOldE, OLD_ISSUER_KEY, KEYS_E), 977050]]) },
+                        evidence,
+                        expected,
+                    })),
+                    {
+                        name: 'the same binding with no anchor',
+                        input: { address: idE.address, lookup: found([[signed(lateOldE, OLD_ISSUER_KEY, KEYS_E)]]) },
+                        evidence: { anchoredAt: 977001 },
+                        expected: { accept: false, reason: 'unread' },
+                    },
+                    ...(
+                        [
+                            [{ anchoredAt: 977100 }, { accept: true, reason: 'user_born' }],
+                            [{ anchoredAt: 977150 }, { accept: false, reason: 'unread' }],
+                            [{ live: true }, { accept: false, reason: 'unread' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "B's user binding, and the old issuer's anchored at 977150",
+                        input: { address: idB.address, lookup: found([[envBindingB, ANCHOR.bindingB], [signed(lateOldB, OLD_ISSUER_KEY, KEYS_B), 977150]]) },
+                        evidence,
+                        expected,
+                    })),
+                    ...(
+                        [
+                            [{ anchoredAt: 977120 }, { accept: true, reason: 'ambiguous_window' }],
+                            [{ madeAfter: ANCHOR.takeoverA }, { accept: false, reason: 'unread' }],
+                            [{ madeAfter: ANCHOR.takeoverA, anchoredAt: 977149 }, { accept: true, reason: 'after_takeover' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "A taken over, and the old issuer's binding of A anchored at 977150",
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [envTakeoverA, ANCHOR.takeoverA],
+                                [signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150],
+                            ]),
+                        },
+                        evidence,
+                        expected,
+                    })),
+                ],
+            },
+            {
+                id: 'ks14',
+                category: 'signature',
+                description:
+                    "a takeover no term holds: a signature anchored at or below its since block reads as without it; above it, or with no anchor, unread",
+                cases: [
+                    ...(
+                        [
+                            [{ anchoredAt: 977002 }, { accept: true, reason: 'before_binding' }],
+                            [{ anchoredAt: 977100 }, { accept: false, reason: 'orangecheck_held' }],
+                            [{ anchoredAt: 977101 }, { accept: false, reason: 'unread' }],
+                            [{}, { accept: false, reason: 'unread' }],
+                            [{ live: true }, { accept: false, reason: 'unread' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: "the old issuer's takeover of A",
+                        input: {
+                            address: idA.address,
+                            lookup: found([[envBindingA, ANCHOR.bindingA], [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        },
+                        evidence,
+                        expected,
+                    })),
+                    ...(
+                        [
+                            [{ anchoredAt: 977050 }, { accept: false, reason: 'orangecheck_held' }],
+                            [{ anchoredAt: 977205 }, { accept: false, reason: 'unread' }],
+                        ] as const
+                    ).map(([evidence, expected]) => ({
+                        name: 'the same, and a retire anchored after its since block',
+                        input: {
+                            address: idA.address,
+                            lookup: found([
+                                [envBindingA, ANCHOR.bindingA],
+                                [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA],
+                                [signed(retireA), 977205],
+                            ]),
+                        },
+                        evidence,
+                        expected,
+                    })),
+                ],
+            },
+
+            {
                 id: 'ka01',
                 category: 'authorize',
                 description: "the text A's identity address signs, after the takeover, to change what opens A's lock, and that signature",
@@ -2203,6 +3111,24 @@ export async function buildVectors(): Promise<unknown> {
                         authorizeText(AUTH_ADD).slice(0, -1)
                     ),
                     authCheck("B's address signed A's text", AUTH_ADD, A_SET, { ok: false, reason: 'sig_invalid' }, KEYS_B),
+                    authCheck(
+                        "only a custodial binding of A's address that no term holds: unread, so unresolved",
+                        AUTH_ADD,
+                        found([[signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150]]),
+                        { ok: false, reason: 'holder_unresolved' }
+                    ),
+                    authCheck(
+                        'A taken over, beside such a binding: a live signature is unread',
+                        AUTH_ADD,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150)] },
+                        { ok: false, reason: 'holder_unresolved' }
+                    ),
+                    authCheck(
+                        "orangecheck holds A's key beside a takeover no term holds: a live signature is unread",
+                        AUTH_ADD,
+                        found([[envBindingA, ANCHOR.bindingA], [signed(oldIssuerTakeoverA, OLD_ISSUER_KEY, KEYS_A), ANCHOR.takeoverA]]),
+                        { ok: false, reason: 'holder_unresolved' }
+                    ),
                     {
                         name: 'no signature',
                         input: { authorize: authInput(AUTH_ADD), address_sig: '', lookup: A_SET },
@@ -2249,7 +3175,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kw01',
                 category: 'wallet_record',
                 description: 'a wallet link: signed by the identity address and the wallet address, no issuer',
-                input: { envelope: envLinkA, anchoredAt: LINK_ANCHOR.linkA },
+                input: copy(envLinkA, LINK_ANCHOR.linkA),
                 expected: { ok: true, id: recordId(linkA), type: 'wallet-link', signed: { address: true, wallet: true } },
             },
             {
@@ -2259,12 +3185,12 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'by the wallet',
-                        input: { envelope: envUnlinkByWallet, anchoredAt: LINK_ANCHOR.unlinkA },
+                        input: copy(envUnlinkByWallet, LINK_ANCHOR.unlinkA),
                         expected: { ok: true, id: recordId(unlinkA), type: 'wallet-unlink', signed: { address: false, wallet: true } },
                     },
                     {
                         name: 'by the identity',
-                        input: { envelope: envUnlinkByIdentity },
+                        input: copy(envUnlinkByIdentity, null),
                         expected: { ok: true, id: recordId(unlinkA), type: 'wallet-unlink', signed: { address: true, wallet: false } },
                     },
                 ],
@@ -2276,22 +3202,22 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'no identity signature',
-                        input: { envelope: { record: linkA, wallet_sig: envLinkA.wallet_sig } },
+                        input: copy({ record: linkA, wallet_sig: envLinkA.wallet_sig }, null),
                         expected: { ok: false, reason: 'address_sig_missing', signed: { address: false, wallet: true } },
                     },
                     {
                         name: 'no wallet signature',
-                        input: { envelope: { record: linkA, address_sig: envLinkA.address_sig } },
+                        input: copy({ record: linkA, address_sig: envLinkA.address_sig }, null),
                         expected: { ok: false, reason: 'wallet_sig_missing', signed: { address: true, wallet: false } },
                     },
                     {
                         name: "the wallet signature is B's wallet's",
-                        input: { envelope: { ...envLinkA, wallet_sig: signMessage(WALLET_B.address, linkA, WALLET_B.addressKey) } },
+                        input: copy({ ...envLinkA, wallet_sig: signMessage(WALLET_B.address, linkA, WALLET_B.addressKey) }, null),
                         expected: { ok: false, reason: 'wallet_sig_invalid', signed: { address: true, wallet: false } },
                     },
                     {
                         name: 'an unlink with neither',
-                        input: { envelope: { record: unlinkA } },
+                        input: copy({ record: unlinkA }, null),
                         expected: { ok: false, reason: 'unsigned', signed: { address: false, wallet: false } },
                     },
                 ],
@@ -2309,7 +3235,7 @@ export async function buildVectors(): Promise<unknown> {
                     ['an address record as a wallet record', bindingA],
                 ].map(([name, record]) => ({
                     name,
-                    input: { envelope: { record, address_sig: signMessage(idA.address, record!, KEYS_A.addressKey) } },
+                    input: copy({ record, address_sig: signMessage(idA.address, record!, KEYS_A.addressKey) }, null),
                     expected: { ok: false, reason: 'not_canonical', signed: { address: false, wallet: false } },
                 })),
             },
@@ -2320,13 +3246,18 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: "977100's hash at height 977200",
-                        input: { envelope: linked(linkOffChain, KEYS_A, WALLET_A) },
+                        input: copy(linked(linkOffChain, KEYS_A, WALLET_A), null),
                         expected: { ok: false, reason: 'since_not_on_chain', signed: { address: true, wallet: true } },
                     },
                     {
                         name: 'anchored at its since block',
-                        input: { envelope: envLinkA, anchoredAt: 977200 },
+                        input: copy(envLinkA, 977200),
                         expected: { ok: false, reason: 'bad_anchor', signed: { address: true, wallet: true } },
+                    },
+                    {
+                        name: 'its anchor not checked',
+                        input: unchecked(envLinkA),
+                        expected: { ok: false, reason: 'anchor_unchecked', signed: { address: true, wallet: true } },
                     },
                 ],
             },
@@ -2337,12 +3268,12 @@ export async function buildVectors(): Promise<unknown> {
                 cases: [
                     {
                         name: 'on a link',
-                        input: { envelope: { ...envLinkA, address_sig: mint.address_sig } },
+                        input: copy({ ...envLinkA, address_sig: mint.address_sig }, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { address: false, wallet: true } },
                     },
                     {
                         name: 'on an unlink',
-                        input: { envelope: { record: unlinkA, address_sig: mint.address_sig } },
+                        input: copy({ record: unlinkA, address_sig: mint.address_sig }, null),
                         expected: { ok: false, reason: 'address_sig_invalid', signed: { address: false, wallet: false } },
                     },
                 ],
@@ -2426,11 +3357,24 @@ export async function buildVectors(): Promise<unknown> {
             {
                 id: 'kb07',
                 category: 'wallet_link',
-                description: 'a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly',
-                ...walletCase(idA.address, A_SET, found([[envLinkA, LINK_ANCHOR.linkA]], false), {
-                    link: { status: 'refused', reason: 'unavailable' },
-                    verdict: refusedAs('unread'),
-                }),
+                description:
+                    'a read of the wallet that did not reach the floor: unread, since a missed link or unlink could only make another count wrongly; one holding a copy whose anchor was not checked: refused',
+                cases: [
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        found([[envLinkA, LINK_ANCHOR.linkA]], false),
+                        { link: { status: 'refused', reason: 'unavailable' }, verdict: refusedAs('unread') },
+                        { name: 'short of the floor' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        { complete: true, records: [...found([[envLinkA, LINK_ANCHOR.linkA]]).records, unchecked(envLinkA)] },
+                        { link: { status: 'refused', reason: 'anchor_unchecked' }, verdict: refusedAs('unresolved') },
+                        { name: 'a copy whose anchor was not checked' }
+                    ),
+                ],
             },
             {
                 id: 'kb08',
@@ -2645,6 +3589,64 @@ export async function buildVectors(): Promise<unknown> {
             },
 
             {
+                id: 'kb17',
+                category: 'wallet_link',
+                description:
+                    "a refusal of the identity by a record anchored after the link reads as without it, one anchored in the link's block or before it stands, and while no proof covers that record the link is unread; a binding no term holds reaches the link from its anchor",
+                cases: [
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(secondTakeoverA, ISSUER_KEY, KEYS_A), 977250)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: accept },
+                        { name: 'a second takeover of A anchored after the link: the link stands' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(secondTakeoverA, ISSUER_KEY, KEYS_A), null)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unread') },
+                        { name: 'the same, not yet anchored' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(secondTakeoverA, ISSUER_KEY, KEYS_A), 977201)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unresolved') },
+                        { name: 'the same, anchored before the link' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(secondTakeoverA, ISSUER_KEY, KEYS_A), LINK_ANCHOR.linkA)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unresolved') },
+                        { name: 'the same, anchored in the link\'s block: the link is not below it, so the refusal stands' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unread') },
+                        { name: "the old issuer's binding of A, anchored before the link" }
+                    ),
+                    walletCase(
+                        idA.address,
+                        { ...A_SET, records: [...A_SET.records, copy(signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977250)] },
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: accept },
+                        { name: 'the same, anchored after the link' }
+                    ),
+                    walletCase(
+                        idA.address,
+                        found([[signed(lateOldA, OLD_ISSUER_KEY, KEYS_A), 977150]]),
+                        found([[envLinkA, LINK_ANCHOR.linkA]]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: refusedAs('unread') },
+                        { name: 'only that binding: unread' }
+                    ),
+                ],
+            },
+
+            {
                 id: 'kc01',
                 category: 'wallet_link_copies',
                 description: "a link copy whose wallet signature is another key's: noise, ignored",
@@ -2732,6 +3734,283 @@ export async function buildVectors(): Promise<unknown> {
                     link: { status: 'none' },
                     verdict: refusedAs('not_linked'),
                 }),
+            },
+
+            {
+                id: 'kt01',
+                category: 'anchor_digest',
+                description:
+                    "what a record copy's OpenTimestamps proof stamps: SHA-256 over the tag, the id and each signature in its kind's fixed order, each framed by a 4-byte big-endian length, a missing one as length 0",
+                cases: [
+                    digestCase("A's custodial binding: the issuer's, the address's and the Nostr signature", envBindingA, SLOTS.address),
+                    digestCase("A's takeover", envTakeoverA, SLOTS.address),
+                    digestCase("C's retire: the issuer's alone, the other two as length 0", envRetireC, SLOTS.address),
+                    digestCase('the hand-over from the old issuer: both issuer keys', envRotation, SLOTS.issuer),
+                    digestCase("A's wallet link: the address's and the wallet's", envLinkA, SLOTS.wallet),
+                    digestCase("A's unlink, by the wallet: the address's slot as length 0", envUnlinkByWallet, SLOTS.wallet),
+                    digestCase("the same unlink by the identity: one id, another digest", envUnlinkByIdentity, SLOTS.wallet),
+                    digestCase(
+                        "A's binding with its fields in another order: the digest is of the parsed fields, so the same",
+                        {
+                            nostr_sig: envBindingA.nostr_sig!,
+                            address_sig: envBindingA.address_sig!,
+                            issuer_sig: envBindingA.issuer_sig,
+                            record: envBindingA.record,
+                        },
+                        SLOTS.address
+                    ),
+                    digestCase("A's binding with another good BIP-340 signature: another copy, another digest", envBindingA2, SLOTS.address),
+                ],
+            },
+            {
+                id: 'kt02',
+                category: 'anchor_digest',
+                description:
+                    'no digest, so no proof covers the copy: a text that is not canonical, or a signature that is empty or in any spelling but its one canonical one, even where BIP-322 reads it',
+                cases: [
+                    { name: 'a text with an extra line', input: { ...envBindingA, record: envBindingA.record + '\n' }, expected: { digest: null } },
+                    { name: 'an issuer signature with padding it does not need', input: { ...envBindingA, issuer_sig: envBindingA.issuer_sig + '=' }, expected: { digest: null } },
+                    { name: 'an issuer signature with a line break', input: { ...envBindingA, issuer_sig: envBindingA.issuer_sig + '\n' }, expected: { digest: null } },
+                    { name: "an issuer signature with BIP-322's smp prefix", input: { ...envBindingA, issuer_sig: 'smp' + envBindingA.issuer_sig }, expected: { digest: null } },
+                    { name: 'a Nostr signature in upper case', input: { ...envBindingA, nostr_sig: envBindingA.nostr_sig!.toUpperCase() }, expected: { digest: null } },
+                    { name: 'a signature that is not a string', input: { ...envRetireC, issuer_sig: 7 }, expected: { digest: null } },
+                    { name: "an empty signature in C's retire, which frames apart from the missing one", input: { ...envRetireC, address_sig: '' }, expected: { digest: null } },
+                    { name: 'an empty issuer signature', input: { ...envBindingA, issuer_sig: '' }, expected: { digest: null } },
+                ],
+            },
+            {
+                id: 'kp01',
+                category: 'issuers',
+                prestamp: true,
+                description:
+                    "the walk: a hand-over out of the old issuer, its text stamped before the term's own hand-over and signed later, ends no term; set aside, it names a suspect",
+                cases: [
+                    {
+                        name: 'pre-stamped at 977001',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR), prestamped(envStrangerHandover, 977001)]) },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                    {
+                        name: 'no anchor',
+                        input: { named: OLD_ISSUER, lookup: read([copy(envRotation, ROTATION_ANCHOR), copy(envStrangerHandover, null)]) },
+                        expected: { ok: true, terms: ROTATED, suspects: [STRANGER] },
+                    },
+                ],
+            },
+            {
+                id: 'kp02',
+                category: 'record',
+                prestamp: true,
+                description: "term placement: D's binding by the old issuer, its text stamped inside the old term and signed after it ended",
+                cases: [
+                    {
+                        name: 'pre-stamped at 977001',
+                        input: prestamped(envBindingD, 977001),
+                        expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
+                    },
+                    {
+                        name: 'no anchor',
+                        input: copy(envBindingD, null),
+                        expected: { ok: false, reason: 'issuer_retired', signed: { issuer: false, address: true } },
+                    },
+                ],
+            },
+            {
+                id: 'kp03',
+                category: 'key_holder',
+                prestamp: true,
+                description: "a retire against a takeover: the retire's text stamped before the takeover could be made, and signed later",
+                cases: [
+                    {
+                        name: 'pre-stamped at 977050',
+                        input: {
+                            address: idA.address,
+                            lookup: read([copy(envBindingA, null), copy(envTakeoverA, ANCHOR.takeoverA), prestamped(signed(retireEarlyA), 977050)]),
+                        },
+                        expected: TAKEN_OVER_A,
+                    },
+                    {
+                        name: 'no anchor',
+                        input: {
+                            address: idA.address,
+                            lookup: read([copy(envBindingA, null), copy(envTakeoverA, ANCHOR.takeoverA), copy(signed(retireEarlyA), null)]),
+                        },
+                        expected: TAKEN_OVER_A,
+                    },
+                ],
+            },
+            {
+                id: 'kp04',
+                category: 'signature',
+                prestamp: true,
+                description: "the takeover's anchor: its text stamped early gives no anchor, so a signature made after that height is still in the window",
+                cases: [
+                    {
+                        name: `pre-stamped at ${ANCHOR.takeoverA}`,
+                        input: { address: idA.address, lookup: read([copy(envBindingA, ANCHOR.bindingA), prestamped(envTakeoverA, ANCHOR.takeoverA)]) },
+                        evidence: { madeAfter: ANCHOR.takeoverA },
+                        expected: { accept: true, reason: 'ambiguous_window' },
+                    },
+                    {
+                        name: 'no anchor',
+                        input: { address: idA.address, lookup: read([copy(envBindingA, ANCHOR.bindingA), copy(envTakeoverA, null)]) },
+                        evidence: { madeAfter: ANCHOR.takeoverA },
+                        expected: { accept: true, reason: 'ambiguous_window' },
+                    },
+                ],
+            },
+            {
+                id: 'kp05',
+                category: 'wallet_link',
+                prestamp: true,
+                description: "link precedence: A's wallet linked to B, the link's text stamped before A's link was anchored and signed later",
+                cases: [
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        read([copy(envLinkA, LINK_ANCHOR.linkA), prestamped(envLinkAWalletToB, LINK_ANCHOR.linkA - 2)]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: accept },
+                        { name: `pre-stamped at ${LINK_ANCHOR.linkA - 2}` }
+                    ),
+                    walletCase(
+                        idA.address,
+                        A_SET,
+                        read([copy(envLinkA, LINK_ANCHOR.linkA), copy(envLinkAWalletToB, null)]),
+                        { link: linkedTo(idA, linkA, LINK_ANCHOR.linkA), verdict: accept },
+                        { name: 'no anchor' }
+                    ),
+                ],
+            },
+            {
+                id: 'kp06',
+                category: 'wallet_link',
+                prestamp: true,
+                description: "an unlink's anchor: its text stamped early ends A's link at no height, so B's link, anchored while A's was in force, never counts",
+                cases: [
+                    walletCase(
+                        idB.address,
+                        B_SET,
+                        read([
+                            copy(envLinkA, LINK_ANCHOR.linkA),
+                            prestamped(envUnlinkByIdentity, LINK_ANCHOR.unlinkA),
+                            copy(envLinkAWalletToB, LINK_ANCHOR.linkAWalletToB),
+                        ]),
+                        { link: { status: 'none' }, verdict: refusedAs('not_linked') },
+                        { name: `pre-stamped at ${LINK_ANCHOR.unlinkA}` }
+                    ),
+                    walletCase(
+                        idB.address,
+                        B_SET,
+                        read([
+                            copy(envLinkA, LINK_ANCHOR.linkA),
+                            copy(envUnlinkByIdentity, null),
+                            copy(envLinkAWalletToB, LINK_ANCHOR.linkAWalletToB),
+                        ]),
+                        { link: { status: 'none' }, verdict: refusedAs('not_linked') },
+                        { name: 'no anchor' }
+                    ),
+                ],
+            },
+            {
+                id: 'kp07',
+                category: 'signature',
+                prestamp: true,
+                description: "the binding's anchor: its text stamped early puts no signature before the binding",
+                cases: [
+                    {
+                        name: 'pre-stamped at 977001',
+                        input: { address: idA.address, lookup: read([prestamped(envBindingA, 977001)]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: false, reason: 'orangecheck_held' },
+                    },
+                    {
+                        name: 'no anchor',
+                        input: { address: idA.address, lookup: read([copy(envBindingA, null)]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: false, reason: 'orangecheck_held' },
+                    },
+                ],
+            },
+            {
+                id: 'kv01',
+                category: 'signature',
+                description: `a proof that is not the copy's own is no proof from that copy, never a refusal: A's binding is anchored at ${ANCHOR.bindingA} by its good copy`,
+                cases: [
+                    {
+                        name: 'a copy carrying a proof of its id at 977001, beside the good copy',
+                        input: { address: idA.address, lookup: read([prestamped(envBindingA, 977001), copy(envBindingA, ANCHOR.bindingA)]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: true, reason: 'before_binding' },
+                    },
+                    {
+                        name: 'the only copy, carrying a proof of another digest',
+                        input: { address: idA.address, lookup: read([{ envelope: envBindingA, anchor: { digest: '00'.repeat(32), height: 977001 } }]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: false, reason: 'orangecheck_held' },
+                    },
+                ],
+            },
+            {
+                id: 'kv02',
+                category: 'signature',
+                description:
+                    "two copies of one binding with different BIP-340 signatures: each proof counts only for its own copy, and the earliest that does is the record's",
+                cases: [
+                    {
+                        name: "the second copy carrying the first copy's proof at 977001",
+                        input: {
+                            address: idA.address,
+                            lookup: read([copy(envBindingA, ANCHOR.bindingA), carrying(envBindingA2, envBindingA, 977001)]),
+                        },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: true, reason: 'before_binding' },
+                    },
+                    {
+                        name: 'the second copy with its own proof at 977001',
+                        input: { address: idA.address, lookup: read([copy(envBindingA, ANCHOR.bindingA), copy(envBindingA2, 977001)]) },
+                        evidence: { anchoredAt: 977002 },
+                        expected: { accept: false, reason: 'orangecheck_held' },
+                    },
+                ],
+            },
+            {
+                id: 'kv03',
+                category: 'signature',
+                description: "a high-s copy of the issuer's signature carrying the good copy's proof at 977001: BIP-322 refuses it, and the proof is not its own",
+                input: {
+                    address: idA.address,
+                    lookup: read([carrying({ ...envBindingA, issuer_sig: highS(envBindingA.issuer_sig) }, envBindingA, 977001), copy(envBindingA, ANCHOR.bindingA)]),
+                },
+                cases: [{ evidence: { anchoredAt: 977002 }, expected: { accept: true, reason: 'before_binding' } }],
+            },
+            {
+                id: 'kv04',
+                category: 'key_holder',
+                description: 'records stamped over their ids, as before anchor digests: no anchor counts, so each copy is stamped again over its anchor digest',
+                input: { address: idA.address, lookup: read([prestamped(envBindingA, ANCHOR.bindingA), prestamped(envTakeoverA, ANCHOR.takeoverA)]) },
+                expected: {
+                    status: 'bound',
+                    born: 'orangecheck',
+                    holder: 'user',
+                    binding: recordId(bindingA),
+                    takeover: recordId(takeoverA),
+                    takeover_since: 977100,
+                },
+            },
+            {
+                id: 'kv05',
+                category: 'signature',
+                description: "A's binding served with its fields in another order and its own proof: the same copy, anchored",
+                input: {
+                    address: idA.address,
+                    lookup: read([
+                        copy(
+                            { nostr_sig: envBindingA.nostr_sig, address_sig: envBindingA.address_sig, issuer_sig: envBindingA.issuer_sig, record: bindingA },
+                            ANCHOR.bindingA
+                        ),
+                    ]),
+                },
+                cases: [{ evidence: { anchoredAt: 977002 }, expected: { accept: true, reason: 'before_binding' } }],
             },
 
             {
