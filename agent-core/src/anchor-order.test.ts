@@ -225,6 +225,20 @@ describe('the audit order (SPEC §9.3)', () => {
         expect(await audit(a, [anchored, early], anchorsOver(a, anchored, early))).toBe('E_REVOKED');
     });
 
+    it('copies of one action: the lowest anchor gives the verdict, an ok, else unplaced over revoked', async () => {
+        const anchored = action(d, A_AT, confirmed(300));
+        const bare = action(d, A_AT);
+        expect(bare.id).toBe(anchored.id);
+        const late = revocation(d, AFTER, confirmed(400));
+        const unplaced = revocation(d, BEFORE);
+        const verify = anchorsOver(anchored, late);
+        // Block 400 is after the anchored copy and revokes the bare one.
+        expect(await audit(anchored, [late], verify)).toBe('ok');
+        expect(await audit(bare, [late], verify)).toBe('E_REVOKED');
+        expect(await audit(anchored, [late, unplaced], verify)).toBe('E_REVOCATION_UNPLACED');
+        expect(await audit(bare, [late, unplaced], verify)).toBe('E_REVOKED');
+    });
+
     it('a copy whose anchor is only claimed does not count', async () => {
         const a = action(d, A_AT, confirmed(300));
         const claimed = revocation(d, BEFORE, confirmed(100));
