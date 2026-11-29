@@ -22,7 +22,7 @@ import type {
     UtxoLookup,
     Utxo,
 } from './types.js';
-import { anchoredTallyIsFinal, isAnchoredPoll, lastAnchorHeight } from './anchor.js';
+import { anchoredTallyIsFinal, ballotAnchorDigest, isAnchoredPoll, lastAnchorHeight } from './anchor.js';
 import { MAX_NESTING_DEPTH, nestedTooDeep } from './depth.js';
 import { isBlockHeight, isMainnetAddress, parseUtc, UtxoUnreadError, verifyBallot, VoteError } from './verify.js';
 import type { SignatureVerifier } from './verify.js';
@@ -80,11 +80,14 @@ export interface TallyOptions {
      */
     closeHeight?: number | null;
     /**
-     * Anchored polls (SPEC §4.6) only: the lowest block height at which the
-     * caller verified, against Bitcoin block headers, an OpenTimestamps anchor
-     * over this ballot id (OC Stamp §6.3, §7.2), or null when it has none.
+     * Anchored polls (SPEC §4.6) only, and required for them: the lowest block
+     * height at which the caller verified, against Bitcoin block headers, an
+     * OpenTimestamps anchor over a stamp whose `content.hash` is
+     * `sha256:<anchorDigest>` (OC Stamp §6.3, §7.2), or null when it has none.
+     * `tally` asks it only for copies whose signature verified, and a ballot
+     * takes the lowest answer over its copies. See `anchorHeightFromStamps`.
      */
-    anchorHeight?: (ballotId: string) => Promise<number | null> | number | null;
+    anchorOf?: (anchorDigest: string) => Promise<number | null> | number | null;
     /** Async BIP-322 verifier. Omitting every verifier throws — see `skipSignatures`. */
     /**
      * POSITIONAL, and this package's order is `(address, message, signature)`.
@@ -187,17 +190,17 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
     if (deadlineMs === null) throw new VoteError('E_WRONG_POLL', 'poll deadline is not iso8601_utc');
     // SPEC §4.6: an anchored poll needs the chain, and is final only at H_close + G + 6.
     const anchored = isAnchoredPoll(poll);
-    const { anchorHeight } = opts;
+    const { anchorOf } = opts;
     const closeHeight = opts.closeHeight ?? null;
     if (
         anchored &&
         (opts.closeHeight === undefined ||
             (closeHeight !== null && !isBlockHeight(closeHeight)) ||
             !isBlockHeight(opts.tipHeight) ||
-            typeof anchorHeight !== 'function')
+            typeof anchorOf !== 'function')
     ) {
         throw new Error(
-            'tally: an anchored poll (SPEC §4.6) needs closeHeight (a height, or null while unknown), tipHeight and anchorHeight'
+            'tally: an anchored poll (SPEC §4.6) needs closeHeight (a height, or null while unknown), tipHeight and anchorOf'
         );
     }
     const final = !anchored || anchoredTallyIsFinal(closeHeight, opts.tipHeight!);
@@ -209,11 +212,12 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
         h !== null && (closeHeight === null || h <= lastAnchorHeight(closeHeight));
     // A secret anchored poll is never provisional: its reveal counts only once final (§10.3).
     if (anchored && !final && poll.mode === 'secret') return { state: 'awaiting_reveal', ...head };
+    // Each ballot id's lowest anchor over its copies that passed every check (§4.6, §8).
     const heights = new Map<string, number | null>();
     const verifier: SignatureVerifier = opts.skipSignatures
         ? () => true
         : (opts.verify ?? ((a) => opts.verifyBip322!(a.address, a.message, a.signature)));
-    const filtered: Ballot[] = [];
+    const checked: Ballot[] = [];
     for (const b of ballots) {
         if (!b || b.poll_id !== pid) continue;
         // SPEC §0, §4.3: a created_at that is not iso8601_utc is not a time. Read
@@ -241,16 +245,19 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
         if (!(await verifyBallot(b, verifier)).ok) continue;
 
         if (anchored) {
+            // Each copy by its own digest, and only a copy whose signature verified.
             const id = ballotId(b);
-            const h = await anchorHeight!(id);
+            const digest = ballotAnchorDigest(b);
+            const h = digest === null ? null : await anchorOf!(digest);
             const height = isBlockHeight(h) ? h : null;
-            // E_NOT_ANCHORED: a final tally counts only ballots anchored by H_close + G.
-            if (final && !inTime(height)) continue;
-            heights.set(id, height);
+            const lowest = heights.get(id) ?? null;
+            heights.set(id, height === null ? lowest : lowest === null ? height : Math.min(lowest, height));
         }
 
-        filtered.push(b);
+        checked.push(b);
     }
+    // E_NOT_ANCHORED: a final tally counts only ballots anchored by H_close + G.
+    const filtered = checked.filter((b) => !anchored || !final || inTime(heights.get(ballotId(b)) ?? null));
 
     // 2. De-duplicate per voter using poll.tiebreak.
     const perVoter = new Map<string, Ballot>();
