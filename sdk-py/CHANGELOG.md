@@ -24,6 +24,14 @@ All notable changes to the **`orangecheck`** Python package. Follows
   grammar** (SPEC §3.4), as pledge-core has since 2.1.0, so `create_pledge`,
   `wrap_pledge_envelope` and `verify_pledge` refuse a query no one can
   evaluate with `E_PLEDGE_MALFORMED`.
+- **`validate_pledge_input` refuses an `expires_at` before a time-typed
+  `resolves_at`** (SPEC §3.6), as pledge-core does.
+- **Every time names a real UTC second** (OC Pledge 3.0.0 §0), as in
+  pledge-core 3.8.0: a month 01–12, a day the month has, an hour 00–23, a
+  minute and a second 00–59, with no leap second. The pledge, outcome and
+  abandonment readers and the `created_at_before` of a `nostr_event_exists`
+  query refuse any other time, and the reason names the field and the case,
+  word for word as pledge-core's.
 
 ## [3.22.0] — 2026-11-25
 

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Literal, Union
 
 from .._text import JS_DOT, js_pattern, js_regex, js_strip
+from ._utc import unreal_time
 from .canonical import utf8_bytes
 
 ResolutionMechanism = Literal[
@@ -141,11 +142,12 @@ def validate_resolution_query(mechanism: str, query: str) -> ResolutionValidateR
             else _non_det("counterparty_signs query must match §3.4.2 canonical form")
         )
     if mechanism == "nostr_event_exists":
-        return (
-            ResolutionOk(ok=True, mechanism="nostr_event_exists")
-            if _NOSTR_EVENT_EXISTS_RE.fullmatch(query)
-            else _non_det("nostr_event_exists query not in §3.4.3 grammar")
-        )
+        if not _NOSTR_EVENT_EXISTS_RE.fullmatch(query):
+            return _non_det("nostr_event_exists query not in §3.4.3 grammar")
+        unreal = unreal_time(query[-20:])
+        if unreal is not None:
+            return _non_det(f"created_at_before is not a real UTC time: {unreal} (§0)")
+        return ResolutionOk(ok=True, mechanism="nostr_event_exists")
     if mechanism == "stamp_published":
         return _non_det(STAMP_PUBLISHED_REFUSED)
     if mechanism == "http_get_hash":

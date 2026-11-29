@@ -21,6 +21,7 @@ import type {
 } from './types.js';
 import { RESOLUTION_MECHANISMS } from './types.js';
 import { STAMP_PUBLISHED_REFUSED, validateResolutionQuery } from './resolution.js';
+import { unrealTime } from './utc.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pledge canonical message — SPEC §3.1
@@ -254,6 +255,8 @@ export function validatePledgeInput(input: PledgeCanonicalInput): ValidateResult
         if (!ISO_UTC_STRICT.test(input.resolves_at.time)) {
             return r('resolves_at.time must be ISO 8601 UTC ending in Z (no fractional seconds)');
         }
+        const unreal = realTime('resolves_at.time', input.resolves_at.time);
+        if (unreal) return unreal;
     } else if ('block' in input.resolves_at) {
         if (!Number.isInteger(input.resolves_at.block) || input.resolves_at.block < 0) {
             return r('resolves_at.block must be a non-negative integer');
@@ -261,19 +264,16 @@ export function validatePledgeInput(input: PledgeCanonicalInput): ValidateResult
     } else {
         return r('resolves_at must contain exactly one of {time} or {block}');
     }
-    // SPEC §3 field table: "expires_at MUST satisfy expires_at >= resolves_at
-    // when both are time-typed". Unenforced — only the ISO format was checked —
-    // so a pledge that expired BEFORE it could resolve was signable and verified
-    // clean. It can never be kept, only run out.
-    if ('time' in input.resolves_at && ISO_UTC_STRICT.test(input.expires_at)) {
-        if (Date.parse(input.expires_at) < Date.parse(input.resolves_at.time)) {
-            return r(
-                `expires_at (${input.expires_at}) is before resolves_at (${input.resolves_at.time})`,
-            );
-        }
-    }
     if (!ISO_UTC_STRICT.test(input.expires_at)) {
         return r('expires_at must be ISO 8601 UTC ending in Z (no fractional seconds)');
+    }
+    const unrealExpiry = realTime('expires_at', input.expires_at);
+    if (unrealExpiry) return unrealExpiry;
+    // SPEC §3 field table: "expires_at MUST satisfy expires_at >= resolves_at
+    // when both are time-typed". A pledge that expires before it can resolve
+    // can never be kept, only run out.
+    if ('time' in input.resolves_at && Date.parse(input.expires_at) < Date.parse(input.resolves_at.time)) {
+        return r(`expires_at (${input.expires_at}) is before resolves_at (${input.resolves_at.time})`);
     }
     if (!HEX_64.test(input.bond.attestation_id)) {
         return r('bond.attestation_id must be 64 lowercase hex chars');
@@ -316,6 +316,8 @@ export function validatePledgeInput(input: PledgeCanonicalInput): ValidateResult
     if (!ISO_UTC_STRICT.test(input.sworn_at)) {
         return r('sworn_at must be ISO 8601 UTC ending in Z (no fractional seconds)');
     }
+    const unrealSworn = realTime('sworn_at', input.sworn_at);
+    if (unrealSworn) return unrealSworn;
     // Empty nonce is the test-vector v28 path — must reject.
     if (input.nonce.length === 0) {
         return r('nonce MUST be non-empty (E_PLEDGE_MALFORMED per SPEC §3.1)');
@@ -350,6 +352,8 @@ export function readOutcomeInput(input: OutcomeCanonicalInput): ValidateResult {
     if (!ISO_UTC_STRICT.test(input.resolved_at)) {
         return r('resolved_at must be ISO 8601 UTC ending in Z');
     }
+    const unrealResolved = realTime('resolved_at', input.resolved_at);
+    if (unrealResolved) return unrealResolved;
     if (
         input.resolved_by !== 'deterministic' &&
         (!input.resolved_by || /[\s\x00-\x1f]/.test(input.resolved_by))
@@ -373,7 +377,7 @@ export function readOutcomeInput(input: OutcomeCanonicalInput): ValidateResult {
     if (!ISO_UTC_STRICT.test(input.dispute_window_ends_at)) {
         return r('dispute_window_ends_at must be ISO 8601 UTC ending in Z');
     }
-    return { ok: true };
+    return realTime('dispute_window_ends_at', input.dispute_window_ends_at) ?? { ok: true };
 }
 
 /**
@@ -405,6 +409,8 @@ export function readAbandonmentInput(input: AbandonmentCanonicalInput): Validate
     if (!ISO_UTC_STRICT.test(input.abandoned_at)) {
         return r('abandoned_at must be ISO 8601 UTC ending in Z');
     }
+    const unrealAbandoned = realTime('abandoned_at', input.abandoned_at);
+    if (unrealAbandoned) return unrealAbandoned;
     if (typeof input.reason !== 'string') return r('reason must be a string');
     return { ok: true };
 }
@@ -416,6 +422,12 @@ function oneLine(v: string): boolean {
 
 function r(reason: string): ValidateResult {
     return { ok: false, reason };
+}
+
+/** A refusal naming `field` when `iso`, already in the §0 form, is no real UTC second. */
+function realTime(field: string, iso: string): ValidateResult | null {
+    const why = unrealTime(iso);
+    return why === null ? null : r(`${field} is not a real UTC time: ${why} (SPEC §0)`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

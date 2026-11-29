@@ -17,6 +17,7 @@
 // it until OC Stamp defines an anchor over the signed stamp.
 
 import type { ResolutionMechanism } from './types.js';
+import { unrealTime } from './utc.js';
 
 export type ResolutionValidateResult =
     | { ok: true; mechanism: ResolutionMechanism }
@@ -128,6 +129,10 @@ export function validateResolutionQuery(
         case 'nostr_event_exists':
             if (!NOSTR_EVENT_EXISTS_RE.test(query)) {
                 return rNonDet('nostr_event_exists query not in §3.4.3 grammar');
+            }
+            {
+                const unreal = unrealTime(query.slice(-20));
+                if (unreal) return rNonDet(`created_at_before is not a real UTC time: ${unreal} (§0)`);
             }
             return { ok: true, mechanism: m };
         case 'stamp_published':

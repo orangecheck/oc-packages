@@ -24,6 +24,19 @@ evidence names it, so `createOutcome`, `wrapOutcomeEnvelope` and
 exported `STAMP_PUBLISHED_REFUSED`. Vectors `v02`, `v09` and `v12` are refused
 until the spec retires them.
 
+### Changed — every time names a real UTC second
+
+OC Pledge 3.0.0 §0. A time in the `YYYY-MM-DDTHH:MM:SSZ` form must also name a
+real second: a month 01–12, a day the month has (February 29 only in a leap
+year), an hour 00–23, a minute and a second 00–59, with no leap second.
+`validatePledgeInput` (`resolves_at.time`, `expires_at`, `sworn_at`),
+`readOutcomeInput` (`resolved_at`, `dispute_window_ends_at`),
+`readAbandonmentInput` (`abandoned_at`) and the `created_at_before` of a
+`nostr_event_exists` query refuse any other time, and the reason names the
+field and the case (`sworn_at is not a real UTC time: 2026-02 has no day 30`).
+Such a time is refused, never rolled over: 02-30 is not 03-02, and T24:00:00
+is not the next midnight. Vectors `v73`–`v77`.
+
 ## [3.7.0] — 2026-11-03
 
 ### Changed — one spelling per address
