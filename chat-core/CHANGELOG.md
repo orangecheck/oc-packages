@@ -8,6 +8,8 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-29
+
 ### Changed
 
 - **Breaking:** `resolveChannelChain` counts every version, the genesis
