@@ -462,8 +462,8 @@ const framed = (b: Uint8Array): Uint8Array => {
  * to, a BIP-340 one the 64 bytes of its hex. Built from the parsed fields, so every
  * serialization of one copy has one digest, and a proof of the id alone,
  * which anyone can make before anyone signs, covers no copy. Null where the
- * text is not a canonical record or a signature is not in its one canonical
- * spelling (padded base64, lowercase hex): no proof covers that copy.
+ * text is not a canonical record or a signature is empty or not in its one
+ * canonical spelling (padded base64, lowercase hex): no proof covers that copy.
  */
 export function anchorDigest(envelope: unknown): string | null {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) return null;
@@ -480,7 +480,8 @@ export function anchorDigest(envelope: unknown): string | null {
         }
         if (typeof sig !== 'string') return null;
         const b = slot === 'nostr_sig' ? (/^[0-9a-f]{128}$/.test(sig) ? fromHex(sig) : null) : fromB64(sig);
-        if (!b) return null;
+        // An empty signature is none: no digest, so no copy shares one with the copy that lacks the slot.
+        if (!b || b.length === 0) return null;
         parts.push(b);
     }
     return toHex(sha256(concat(...parts.map(framed))));
@@ -536,9 +537,9 @@ const ROTATION_KEYS = new Set(['record', 'old_sig', 'new_sig', 'ots']);
  * like any record outside its issuer's term. A since block off the chain
  * refuses the set only on the hand-over that ends a term; an anchor at or
  * below a since block on the chain refuses it on any hand-over the walk counts.
- * An anchored hand-over the walk sets aside, out of an issuer it reaches, names
- * a suspect, and so does each anchored hand-over out of a suspect: no record a
- * suspect signs is ever in a term, nor ever noise (README §4).
+ * A hand-over the walk sets aside, out of an issuer it reaches, names a
+ * suspect, anchored or not, and so does each hand-over out of a suspect: no
+ * record a suspect signs is ever in a term, nor ever noise (README §4).
  */
 export function resolveIssuers(
     first: string,
@@ -577,7 +578,7 @@ export function resolveIssuers(
         // A hand-over naming a block below its issuer's term is outside it, like any record (issuer_not_yet).
         const out = from.filter((x) => x.r.since.height >= last.from);
         const setAside = (end?: (typeof all)[number]) => {
-            for (const x of from) if (x !== end && x.anchoredAt !== undefined) named.push(x.r.new);
+            for (const x of from) if (x !== end) named.push(x.r.new);
         };
         if (out.length === 0) {
             setAside();
@@ -603,7 +604,7 @@ export function resolveIssuers(
         const a = named[i]!;
         if (seen.has(a) || suspects.has(a)) continue;
         suspects.add(a);
-        for (const x of all) if (x.r.old === a && x.anchoredAt !== undefined) named.push(x.r.new);
+        for (const x of all) if (x.r.old === a) named.push(x.r.new);
     }
     return { ok: true, terms, suspects: [...suspects].sort() };
 }
@@ -799,7 +800,7 @@ export type KeyHolderState =
 type Held = { record: AddressRecord; anchoredAt?: number; reason?: RecordFailure };
 type Entry = [string, Held];
 
-// A copy outside its issuer's term, or by a suspect, may still be a binding or takeover that verifies in full.
+// A copy outside its issuer's term, or by a suspect, may still be a binding or takeover its own signers signed.
 const UNPLACED = new Set<RecordFailure>(['issuer_not_yet', 'issuer_retired', 'issuer_suspect']);
 
 const rank = ([id, h]: Entry): [number, string] => [h.anchoredAt ?? Infinity, id];
@@ -821,9 +822,12 @@ const step = ([id, h]: Entry): Step => (h.anchoredAt === undefined ? { id, since
  * address nor refuse one. A retire, which only the issuer signs, counts only
  * against the custodial binding it names, before any takeover; any issuer in
  * term may sign it, not only the binding's. A retire outside its issuer's term
- * is noise. A custodial binding or a takeover that verifies in full outside
- * every term, or by a suspect, is never noise and never refuses: it holds
- * signatures it reaches unread (README §4). Short of the read floor only the
+ * is noise. A custodial binding or a takeover outside every term, or by a
+ * suspect, that its issuer and the address's own key signed is never noise:
+ * it holds signatures it reaches unread, never refused (README §4), from its
+ * anchor whatever later check its copies fail, as a broken copy in term
+ * refuses from its anchor. Only a bad anchor on it, which no key can make,
+ * refuses every signature, as on any record. Short of the read floor only the
  * user's key resolves, from the records in hand (`read: 'partial'`): what the
  * read missed could only be a conflict the issuer made. With no issuer terms, a
  * binding or takeover the address's own key signed leaves it unresolved, and
@@ -856,14 +860,23 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     const valid = new Map<string, Held>();
     const broken = new Map<string, Held>();
     const outside = new Map<string, Held>();
+    const aside = new Map<string, Held>();
     for (const { envelope, anchor } of lookup.records) {
         const anchoredAt = covered(envelope, anchor) ?? undefined;
         const v = verifyRecord(envelope, ctx, anchor);
         if (!v.ok && UNPLACED.has(v.reason)) {
             const u = verifyCopy(envelope, ctx, anchor, false);
-            const r = u.ok ? u.record : undefined;
-            if (u.ok && r && r.address === address && (r.type === 'takeover' || (r.type === 'binding' && r.keyHolder === 'orangecheck'))) {
-                outside.set(u.id, { record: r, anchoredAt: earliest(outside.get(u.id)?.anchoredAt, anchoredAt) });
+            // One its issuer and the address's own key signed is never noise, whatever check it fails after them.
+            const signed = u.signed.issuer && u.signed.address;
+            const r = u.ok ? u.record : signed ? (parseRecord((envelope as SignedRecord).record) as AddressRecord) : undefined;
+            if (r && r.address === address && (r.type === 'takeover' || (r.type === 'binding' && r.keyHolder === 'orangecheck'))) {
+                if (u.ok) outside.set(u.id, { record: r, anchoredAt: earliest(outside.get(u.id)?.anchoredAt, anchoredAt) });
+                else {
+                    const id = recordId((envelope as SignedRecord).record);
+                    const seen = aside.get(id);
+                    const reason = seen?.reason === 'bad_anchor' ? 'bad_anchor' : u.reason;
+                    aside.set(id, { record: r, anchoredAt: earliest(seen?.anchoredAt, anchoredAt), reason });
+                }
             }
             continue;
         }
@@ -882,6 +895,12 @@ export function resolveKeyHolder(address: string, lookup: RecordLookup, ctx: Res
     for (const id of valid.keys()) broken.delete(id);
     // A copy outside a term is a later copy of a record that counts, not another record.
     for (const id of [...valid.keys(), ...broken.keys()]) outside.delete(id);
+    // Held aside with no copy that verifies: a bad anchor refuses every signature; else it holds unread from its anchor, as in term it refuses.
+    for (const [id, h] of aside) {
+        if (valid.has(id) || broken.has(id) || outside.has(id)) continue;
+        if (h.reason === 'bad_anchor') broken.set(id, h);
+        else outside.set(id, { record: h.record, anchoredAt: h.anchoredAt });
+    }
     const unplaced = [...outside.entries()].filter(([, h]) => h.record.type === 'binding');
     // The one that reaches the most signatures: one no proof covers yet, else the earliest anchored.
     const reach = ([id, h]: Entry): [number, string] => [h.anchoredAt ?? -1, id];

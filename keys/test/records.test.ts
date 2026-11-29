@@ -310,9 +310,9 @@ describe('resolveIssuers', () => {
         });
     });
 
-    it('ends a term at its earliest anchored hand-over, and names the key a later one hands to a suspect', () => {
+    it('ends a term at its earliest anchored hand-over, and names the key any other hands to a suspect, anchored or not', () => {
         expect(resolve(copy(second, 306), copy(env, 305))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
-        expect(resolve(copy(second, null), copy(env, 305))).toEqual({ ok: true, terms: rotated(305), suspects: [] });
+        expect(resolve(copy(second, null), copy(env, 305))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
         expect(resolve(copy(env, 305), copy(second, 304))).toEqual({
             ok: true,
             terms: [
@@ -357,10 +357,10 @@ describe('resolveIssuers', () => {
         }
     });
 
-    it('reads a hand-over naming a block below its issuer\'s term as outside it', () => {
+    it('reads a hand-over naming a block below its issuer\'s term as outside it, and names its key a suspect', () => {
         const early = handOver([NEXT, NEXT_KEY], [THIRD, THIRD_KEY], 200);
         expect(resolve(copy(env, 305), copy(early, 306))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
-        expect(resolve(copy(env, 305), copy(early, null))).toEqual({ ok: true, terms: rotated(305), suspects: [] });
+        expect(resolve(copy(env, 305), copy(early, null))).toEqual({ ok: true, terms: rotated(305), suspects: [THIRD] });
     });
 
     // End to end: ISSUER's custodial binding since 100, anchored 150, and a signature anchored 400.
@@ -415,6 +415,105 @@ describe('resolveIssuers', () => {
         ];
         expect(resolveIssuers(NEXT, { complete: true, records }, blockHash)).toEqual({ ok: true, terms: namedIssuer(NEXT), suspects: [] });
     });
+
+    // ISSUER's custodial binding since 300, by `issuer`, and a signature anchored 500 that answers the verifier's own challenge.
+    const late300 = (issuer: [string, Uint8Array], block = H) => {
+        const since = { height: 300, block };
+        const record = bindingRecord({ didOc: DID, address: KEYS.address, nostr: KEYS.nostr, keyHolder: 'orangecheck', issuer: issuer[0], since });
+        return { record, issuer_sig: issuerSign(record, issuer[1]), ...possessionSign(record, KEYS) };
+    };
+    const readUnder = (issuerRecords: Anchored[], records: Anchored[], hash = blockHash) => {
+        const terms = resolve(...issuerRecords);
+        if (!terms.ok) throw new Error(terms.reason);
+        const at = { issuers: terms.terms, suspects: terms.suspects, blockHash: hash };
+        const state = resolveKeyHolder(KEYS.address, { complete: true, records }, at);
+        return { state, verdict: judgeSignature(state, { anchoredAt: 500, live: true }) };
+    };
+    const unread = { accept: false, reason: 'unread' };
+
+    it('reads a binding by the key a set-aside hand-over names, anchored or not, as unread, never plain Bitcoin', () => {
+        const next = late300([NEXT, NEXT_KEY]);
+        // The honest hand-over to NEXT with no proof this verifier checks, beside another hand-over's stamp.
+        const out = readUnder([copy(env, null), copy(second, 305)], [copy(next, 400)]);
+        const since = { height: 300, block: H };
+        expect(out.state).toEqual({ status: 'unplaced', unplaced: { id: recordId(next.record), since, anchoredAt: 400 } });
+        expect(out.verdict).toEqual(unread);
+        // Without that stamp the walk resolves nothing, and the address is unread too.
+        expect(resolve(copy(env, null))).toEqual({ ok: false, reason: 'handover_unanchored' });
+    });
+
+    it('holds unread from its anchor a binding outside its term that fails a check after its own signatures, and refuses one with a bad anchor', () => {
+        const b = late300([ISSUER, ISSUER_KEY]);
+        const ended = [copy(second, 305)];
+        const id = recordId(b.record);
+        const since = { height: 300, block: H };
+        const at310 = { status: 'unplaced', unplaced: { id, since, anchoredAt: 310 } };
+        const before = { accept: true, reason: 'before_binding' };
+        // Every check passes: it reaches what is anchored from 310.
+        const passes = readUnder(ended, [copy(b, 310)]);
+        expect(passes.state).toEqual(at310);
+        expect(judgeSignature(passes.state, { anchoredAt: 309 })).toEqual(before);
+        // The header source fails at its since block once the walk is in hand: the same reach, never plain Bitcoin.
+        const throwsAt300 = (h: number) => {
+            if (h === 300) throw new Error('header source down');
+            return blockHash(h);
+        };
+        const down = readUnder(ended, [copy(b, 310)], throwsAt300);
+        expect(down.state).toEqual(at310);
+        expect(down.verdict).toEqual(unread);
+        expect(judgeSignature(down.state, { anchoredAt: 309 })).toEqual(before);
+        expect(readUnder(ended, [copy(b, null)], throwsAt300).state).toEqual({ status: 'unplaced', unplaced: { id, since } });
+        // Inside the term the same failure refuses from the same anchor.
+        const inTerm = readUnder(ended, [copy(b, 304)], throwsAt300);
+        expect(inTerm.state).toMatchObject({ status: 'refused', reason: 'record_unverified', cause: { id, anchoredAt: 304 } });
+        expect(inTerm.verdict).toEqual({ accept: false, reason: 'unresolved' });
+        // A since block off the chain.
+        const off = late300([ISSUER, ISSUER_KEY], 'cd'.repeat(32));
+        const offRead = readUnder(ended, [copy(off, 310)]);
+        expect(offRead.state).toEqual({
+            status: 'unplaced',
+            unplaced: { id: recordId(off.record), since: { height: 300, block: 'cd'.repeat(32) }, anchoredAt: 310 },
+        });
+        expect(offRead.verdict).toEqual(unread);
+        // A proof below its on-chain since block, outside a term that ended at 250: no key makes one, so every signature is refused.
+        const early = [copy(handOver([ISSUER, ISSUER_KEY], [THIRD, THIRD_KEY], 200), 250)];
+        const bad = readUnder(early, [copy(b, 280)]);
+        expect(bad.state).toEqual({ status: 'refused', reason: 'bad_anchor' });
+        expect(bad.verdict).toEqual({ accept: false, reason: 'unresolved' });
+        // A copy that verifies stands for the record: its anchor counts.
+        expect(readUnder(early, [copy(b, 280), copy(b, 310)]).state).toMatchObject({ status: 'unplaced', unplaced: { anchoredAt: 310 } });
+        // A suspect's, with an anchor that is not a height.
+        const next = late300([NEXT, NEXT_KEY]);
+        const garbage = { envelope: next, anchor: { digest: anchorDigest(next)!, height: 310.5 } } as Anchored;
+        expect(readUnder([copy(env, null), copy(second, 305)], [garbage]).state).toEqual({ status: 'refused', reason: 'bad_anchor' });
+        // Its issuer's signature fails: noise, which anyone can publish, a suspect's included.
+        const forged = { ...b, issuer_sig: next.issuer_sig };
+        expect(readUnder(ended, [copy(forged, 310)], throwsAt300).state).toEqual({ status: 'unbound' });
+        const forgedNext = { ...next, issuer_sig: b.issuer_sig };
+        expect(readUnder([copy(env, null), copy(second, 305)], [copy(forgedNext, 310)], throwsAt300).state).toEqual({ status: 'unbound' });
+    });
+
+    it('holds unread above its since block a takeover outside its term that fails a check after its own signatures', () => {
+        const since = { height: 300, block: 'cd'.repeat(32) };
+        const record = takeoverRecord({ didOc: DID, address: KEYS.address, nostr: KEYS.nostr, binding: recordId(binding), issuer: ISSUER, since });
+        const t = { record, issuer_sig: issuerSign(record, ISSUER_KEY), ...identitySign(record, KEYS) };
+        const out = readUnder([copy(second, 305)], [copy(envB, 150), copy(t, 310)]);
+        expect(out.state).toMatchObject({ status: 'bound', holder: 'orangecheck' });
+        expect((out.state as BoundState).unplacedTakeover).toEqual({ id: recordId(record), since, anchoredAt: 310 });
+        expect(out.verdict).toEqual(unread);
+        expect(judgeSignature(out.state, { anchoredAt: 300 })).toEqual(held);
+        // Its issuer's signature fails: noise, and the binding reads as held.
+        const forged = { ...t, issuer_sig: envB.issuer_sig };
+        expect(readUnder([copy(second, 305)], [copy(envB, 150), copy(forged, 310)]).state).toEqual({
+            status: 'bound',
+            didOc: DID,
+            address: KEYS.address,
+            nostr: KEYS.nostr,
+            born: 'orangecheck',
+            holder: 'orangecheck',
+            binding: { id: recordId(binding), since: { height: 100, block: H }, anchoredAt: 150 },
+        });
+    });
 });
 
 describe('resolveKeyHolder', () => {
@@ -453,7 +552,8 @@ describe('resolveKeyHolder', () => {
         expect(resolveKeyHolder(KEYS.address, all(envB, envT), ended)).toEqual(unplaced());
         const { address_sig: _oa, nostr_sig: _on, ...issuerAlone } = envB;
         expect(resolveKeyHolder(KEYS.address, all(issuerAlone), ended)).toEqual({ status: 'unbound' });
-        expect(resolveKeyHolder(KEYS.address, all({ ...envB, nostr_sig: '00'.repeat(64) }), ended)).toEqual({ status: 'unbound' });
+        // Its issuer and the address's own key on it: never noise, though its Nostr signature fails.
+        expect(resolveKeyHolder(KEYS.address, all({ ...envB, nostr_sig: '00'.repeat(64) }), ended)).toEqual(unplaced());
         // Inside the term the same binding is held; anchored inside a term that ended, too.
         expect(resolveKeyHolder(KEYS.address, all(envB), ctx)).toMatchObject({ status: 'bound', holder: 'orangecheck' });
         const endedLater = { ...ctx, issuers: [{ address: ISSUER, from: 0, until: { since: 200, anchoredAt: 205 } }] };
@@ -908,12 +1008,21 @@ describe('anchor digests', () => {
             { ...envB, issuer_sig: envB.issuer_sig.replace(/\+/g, '-').replace(/\//g, '_') + (/[+/]/.test(envB.issuer_sig) ? '' : '?') },
             { ...envB, nostr_sig: envB.nostr_sig.toUpperCase() },
             { ...envB, nostr_sig: 7 },
+            { ...envB, issuer_sig: '' },
+            { ...envB, address_sig: '' },
+            { ...envB, nostr_sig: '' },
             { record: 7 },
             null,
             [envB],
         ]) {
             expect(anchorDigest(bad)).toBeNull();
         }
+    });
+
+    it('frames an empty signature apart from a missing one: the empty one has no digest', () => {
+        expect(anchorDigest(envR)).toMatch(/^[0-9a-f]{64}$/);
+        expect(anchorDigest({ ...envR, address_sig: '' })).toBeNull();
+        expect(anchorDigest({ ...envR, nostr_sig: '' })).toBeNull();
     });
 });
 

@@ -2328,7 +2328,7 @@
     {
       "id": "ki11",
       "category": "issuers",
-      "description": "two hand-overs out of one issuer: the earliest anchored ends the term, and one anchored later or not at all was made outside it; an anchored one names a suspect",
+      "description": "two hand-overs out of one issuer: the earliest anchored ends the term, and one anchored later or not at all was made outside it and names a suspect",
       "cases": [
         {
           "name": "the second anchored later",
@@ -2384,7 +2384,7 @@
           }
         },
         {
-          "name": "the second not anchored",
+          "name": "the second not anchored: it names a suspect too",
           "input": {
             "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
             "lookup": {
@@ -2428,7 +2428,9 @@
                 "from": 977000
               }
             ],
-            "suspects": []
+            "suspects": [
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
+            ]
           }
         },
         {
@@ -2538,6 +2540,56 @@
           }
         },
         {
+          "name": "the same with no anchor: it names a suspect too",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchor": {
+                    "digest": "2292b77f70fd4e56d49ece6a5851e275dbd0722cbf801fe033707a5b4687df1c",
+                    "height": 977002
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 976900\nsince_block: 00000000000000000000c00783f0f06030c8d46616a43715335b7b30e5b7d8b1\n",
+                    "old_sig": "AkcwRAIgPDw2W7i6P5bV4LqpII5Ru8/RMT88V+AWaoU7A1F2BgYCICxSwxlxB2D4qijIBOgz1dNilkkLqLBxT4fmdS/pMBjZASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "new_sig": "AkcwRAIgVVOV2PWUJZ2K9MWpDgHra4x4hEyyiEZWG9UFropf0+wCIEkwKf8xKeyDN0IJhRhyMgaFowPxraem10/t/V8YSSIwASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchor": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ],
+            "suspects": [
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
+            ]
+          }
+        },
+        {
           "name": "both anchored in one block: refused",
           "input": {
             "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
@@ -2579,7 +2631,7 @@
     {
       "id": "ki12",
       "category": "issuers",
-      "description": "suspects: an anchored hand-over the walk sets aside names one, and so does each anchored hand-over out of a suspect; one with no anchor names none, and a term issuer is never one",
+      "description": "suspects: a hand-over the walk sets aside names one, anchored or not, and so does each hand-over out of a suspect; a term issuer is never one",
       "cases": [
         {
           "name": "set aside, and onward from it",
@@ -2703,7 +2755,67 @@
               }
             ],
             "suspects": [
-              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep",
+              "bc1qsjwu2rmwsu0a0cg7rpvklrl5qs0atc5s3ahlvm"
+            ]
+          }
+        },
+        {
+          "name": "set aside with no anchor, and onward from it with none",
+          "input": {
+            "named": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgZLpqkYGEwT2r/xVfuuY8jfVanqXEkXYCuSQkhfNWl7UCIDJHoYmu2TvC8NZPdFtu36180FdxcxUPuMKz1hWMpF1zASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkgwRQIhAKZmguhtbul5S0QCbtZBqEBU6Rc5znBM7S+J+uGA3qq/AiBGS3oWAMfCnj+T5OxbtBhRfulBm0tQ4Y/8JHdIjpKy8AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk"
+                  },
+                  "anchor": {
+                    "digest": "2292b77f70fd4e56d49ece6a5851e275dbd0722cbf801fe033707a5b4687df1c",
+                    "height": 977002
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nnew: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "old_sig": "AkcwRAIgVbA4sumNlOZ93Z9mc0Azw++cj3j58VntvpHIXNfDhJICIA7qWyRzYkeCh/f8YZutPHrm7XUG7wdnO2Qf5NdYqHb2ASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "new_sig": "AkcwRAIgZBr67e/Lq1OgadNXyWFi2xilOzNBl4s0HdBZS30FxZoCICZwr//hy0CH+6XuFBXvj4nW6lC1fGuYPDo9+m7uySDNASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0="
+                  },
+                  "anchor": null
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:issuer:v1\nold: bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep\nnew: bc1qsjwu2rmwsu0a0cg7rpvklrl5qs0atc5s3ahlvm\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\n",
+                    "old_sig": "AkcwRAIgKXXuNrOWP4OGlyZ4OtNsSJkL0LrDPUiP7C2smcZz22cCIBusSRXTNaYDl87B25kWNAxoK0vVI6lqSJ4A8wThv7N0ASEDOKL1O4+veHuIsCXndrweF5DdF7WURRCT1uBmTOfYPp0=",
+                    "new_sig": "AkYwQwIfBL/T/UBXgMACthjdGnsBkxZFvo4h9/7lDU5U+yY3RgIgecJ77sKCiPCHsg+I60uI5vRu3TRjk9DEMPauFPq1nhwBIQLjxOUfrjopIVyaIQ5a4hr3MV9T4O7tc/2G/XvqAiZ6kA=="
+                  },
+                  "anchor": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true,
+            "terms": [
+              {
+                "address": "bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08",
+                "from": 0,
+                "until": {
+                  "since": 977000,
+                  "anchoredAt": 977002
+                }
+              },
+              {
+                "address": "bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a",
+                "from": 977000
+              }
+            ],
+            "suspects": [
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep",
+              "bc1qsjwu2rmwsu0a0cg7rpvklrl5qs0atc5s3ahlvm"
             ]
           }
         },
@@ -5643,7 +5755,7 @@
           }
         },
         {
-          "name": "anchored at its own since block, which no proof can be: noise",
+          "name": "anchored at its own since block, which no proof can be: the proof check failed, so every signature is refused",
           "input": {
             "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
             "lookup": {
@@ -5665,11 +5777,12 @@
             }
           },
           "expected": {
-            "status": "unbound"
+            "status": "refused",
+            "reason": "bad_anchor"
           }
         },
         {
-          "name": "naming a since block past the tip, anchored below it: noise, not a bad anchor",
+          "name": "naming a since block past the tip, anchored below it: not a bad anchor; unchecked, it holds unread from its anchor",
           "input": {
             "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
             "lookup": {
@@ -5691,7 +5804,9 @@
             }
           },
           "expected": {
-            "status": "unbound"
+            "status": "unplaced",
+            "unplaced": "ca387671198e420dc9b3e5964c60d842c3e9a4964874a7acc4031fcfee30878d",
+            "unplaced_anchored_at": 977150
           }
         },
         {
@@ -6339,6 +6454,333 @@
           "expected": {
             "status": "refused",
             "reason": "bad_anchor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kh26",
+      "category": "key_holder",
+      "description": "a custodial binding or takeover no term holds that its issuer and the address's own key signed, of which no copy verifies: never noise; with a bad anchor every signature is refused, and otherwise it holds unread what it reaches from its anchor, as in term it refuses",
+      "cases": [
+        {
+          "name": "a binding naming a since block off the chain: unread from its anchor",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAL6S1XrEMO112VZi7V6si0ryEviz4U+bbrmOwshigpUtAiAaMaphruQwDHq428OvdmoqTn8VsF7l8warQabX0lT+egEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkcwRAIgNtPelzzOTlQ2dmECiPzDrW/b/Lp9UnUfE6NYQwzhOdACIBoA2AA+EoVBiDayH0VZf3pjKOphvHBWJb2vmJTPLRF+ASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
+                    "nostr_sig": "7b95e39be16436757cceab6ae75084492e17d034a528b4dea214640aa12958a04e388cbc9adc943bc0fab6a43f1b68b8f0a7f58d37055ea689837fb2baab97b7"
+                  },
+                  "anchor": {
+                    "digest": "5a7cd363c94a59fcf03e8c91a7ac050a4dfd9c90ae01d4bb203732794daec690",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unplaced",
+            "unplaced": "f0f549e934302d91bff3e85f97feac97e4be28f6ada7bb799b198961f4e59251",
+            "unplaced_anchored_at": 977150
+          }
+        },
+        {
+          "name": "the same with no anchor: every signature",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAL6S1XrEMO112VZi7V6si0ryEviz4U+bbrmOwshigpUtAiAaMaphruQwDHq428OvdmoqTn8VsF7l8warQabX0lT+egEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkcwRAIgNtPelzzOTlQ2dmECiPzDrW/b/Lp9UnUfE6NYQwzhOdACIBoA2AA+EoVBiDayH0VZf3pjKOphvHBWJb2vmJTPLRF+ASEDyldFQ0600m9S/9XOUWXgOw2nMvGlWq3biPhMdPcxhkM=",
+                    "nostr_sig": "7b95e39be16436757cceab6ae75084492e17d034a528b4dea214640aa12958a04e388cbc9adc943bc0fab6a43f1b68b8f0a7f58d37055ea689837fb2baab97b7"
+                  },
+                  "anchor": null
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unplaced",
+            "unplaced": "f0f549e934302d91bff3e85f97feac97e4be28f6ada7bb799b198961f4e59251"
+          }
+        },
+        {
+          "name": "a binding without its Nostr signature, beside B's user binding",
+          "input": {
+            "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
+                    "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
+                  },
+                  "anchor": {
+                    "digest": "ece230133a968e1edf25b166ae062524ea19b7525b254c7ccc754808a8c889a1",
+                    "height": 977004
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgdbtZIa6h1wpeGEKb6cehu8AbhTSPRErAvDXk/XIdbaoCIB0SyZrC9DzLba9dXlJ5KHpISQ4aJLrcuTA5kY73sQYfASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "address_sig": "AkgwRQIhAODt2hi3j4lz+A84D5mY5/EH+2Ko+0D8SLZPGf9o0qJSAiB5O/QgdwV83KfqtcYrhkGnP2mN15O5hp22uAZtpM+qKQEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x"
+                  },
+                  "anchor": {
+                    "digest": "88b1b048d129f3bcf71e498c9f96c6bd8820015a22fdcb7186c1aaf1ddb76d6f",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "user",
+            "holder": "user",
+            "binding": "b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae",
+            "unplaced": "d73727f4e65747ca06418124c90b1a568f5c2d4228573077ae0820bdb7c4120b",
+            "unplaced_anchored_at": 977150
+          }
+        },
+        {
+          "name": "the same beside a copy of it that verifies: that copy stands for the record, its anchor too",
+          "input": {
+            "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\n",
+                    "issuer_sig": "AkgwRQIhAJDsfVAg6B0MFu0pcnFfPrvNJTfuEr1bncC2ybwVXNLDAiA2fgHr+/KYoWlegB0RtiMFWRvLzM8KAGvzp6C0EU2CMAEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkgwRQIhAIIznAnZs7rpShls/gWI+GCxL5IviDQioXp3TmeIEDy5AiBNm0sCU8RzjfhaPmGk/L9uAqcnoc/p7/TztrcWPWzxLAEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
+                    "nostr_sig": "69ab2a03f2133934bc8f33ad0b3f9a0939c21afc1cdd7748edcdfc4bd937de8583c4d6220303ad783298f0543e47f10f7a30d8e71016507a3e6c93f30926a479"
+                  },
+                  "anchor": {
+                    "digest": "ece230133a968e1edf25b166ae062524ea19b7525b254c7ccc754808a8c889a1",
+                    "height": 977004
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgdbtZIa6h1wpeGEKb6cehu8AbhTSPRErAvDXk/XIdbaoCIB0SyZrC9DzLba9dXlJ5KHpISQ4aJLrcuTA5kY73sQYfASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "address_sig": "AkgwRQIhAODt2hi3j4lz+A84D5mY5/EH+2Ko+0D8SLZPGf9o0qJSAiB5O/QgdwV83KfqtcYrhkGnP2mN15O5hp22uAZtpM+qKQEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x"
+                  },
+                  "anchor": {
+                    "digest": "88b1b048d129f3bcf71e498c9f96c6bd8820015a22fdcb7186c1aaf1ddb76d6f",
+                    "height": 977140
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgdbtZIa6h1wpeGEKb6cehu8AbhTSPRErAvDXk/XIdbaoCIB0SyZrC9DzLba9dXlJ5KHpISQ4aJLrcuTA5kY73sQYfASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "address_sig": "AkgwRQIhAODt2hi3j4lz+A84D5mY5/EH+2Ko+0D8SLZPGf9o0qJSAiB5O/QgdwV83KfqtcYrhkGnP2mN15O5hp22uAZtpM+qKQEhAqmgP4oylS5F+pyZGVT3bDCzKAXdbLBOrJWZx6q9ax1x",
+                    "nostr_sig": "9a23ba4caeb0d57eefdec3af1dde269cfb9a87f682be95e4ea952a86797c74b197bfd70e67531f7eb8d5ae67284bb60d002095c21ab41b5b5adb154ebc9a3320"
+                  },
+                  "anchor": {
+                    "digest": "431e329627093aeec44a675e3a47d7c754ce53a997d1f42176843e90d2f0081c",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "user",
+            "holder": "user",
+            "binding": "b5200a62fea191ad6642474f05aa8bc96fcc2128f3533103e603b87d9e6e9eae",
+            "unplaced": "d73727f4e65747ca06418124c90b1a568f5c2d4228573077ae0820bdb7c4120b",
+            "unplaced_anchored_at": 977150
+          }
+        },
+        {
+          "name": "a takeover of A naming a since block past the tip: unread from it",
+          "input": {
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchor": {
+                    "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+                    "height": 977003
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977300\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgWKszYZTU0vkMFrBcm+1sBoLgov3jgjUNgjH3Hz2ZcYQCIDF2gOk4A4M2yERP9loAn3CPvgmbYC5X6sVjMdiFcDFjASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "address_sig": "AkgwRQIhANQT/9DW8dqXP1WofVjDwEbJcuL3+7E9H3QcXMhdS10MAiBXmclfJvXkEKsScn06LGNYrGkw//ePaYs/q0ApH7G4BAEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
+                    "nostr_sig": "5387ae5e71d4b9bee41f702943aeddf3c47ebb9c56a3526572d47b852df9390e6d80ac52588eff86b55417d320f85f8d960c9cff0e8d75f49c96f3d0cd8b5566"
+                  },
+                  "anchor": {
+                    "digest": "4a7a7d9bbe95f1d1f9b952a7c7cf0319b30198da38e1a5f26aff45ee477bb6e6",
+                    "height": 977105
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "orangecheck",
+            "holder": "orangecheck",
+            "binding": "4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075",
+            "unplaced_takeover": "9a40dc15972350f43980d81b3d97d78aa6e7db7c74ffe1f9a9d66250bff542b5",
+            "unplaced_takeover_since": 977300
+          }
+        },
+        {
+          "name": "a takeover of A anchored at its own since block",
+          "input": {
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchor": {
+                    "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+                    "height": 977003
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkgwRQIhANUeYSbj1EwlUFRq1Fvai1oFKVmo2xtovsXbWrUtAwt0AiA9qaIWn2Me98bbM+ELazuWRs5f7dnE4XCLAf5futscLgEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkgwRQIhAOezcXa+PdTioTDZ29SGsZkRbaEKbte9IH+ZCZXMQjReAiADwccoA3BNons3XYxJKqv9z8EAsHh/+trdh5fMbGy6vQEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
+                    "nostr_sig": "ad5d842b953b0c10aa3aaa642996e5c7be4aedce15cb1cc24748ef57509b57c0d8761c6a3c2e8904d2bb035d822a61ec7716a7aaea449b3f0b9bf5462a789a65"
+                  },
+                  "anchor": {
+                    "digest": "2abe023a41439f4b5897b7feb53126366598b3d9f71454abc8a442dacbc0a5a5",
+                    "height": 977100
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "refused",
+            "reason": "bad_anchor"
+          }
+        },
+        {
+          "name": "the issuer's signature alone, its since block on the chain: noise",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:e0e1e2e3e4e5e6e7e8e9eaebecedeeef\naddress: bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq\nnostr: 30b7f521ef84c3e16c5d36ed75d9a1a22dd1032eddb259e45e94dd0f108174c6\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhALxYt9eMJ+ega9nMR9TT93cO67v3RiiopopV4gv3BINBAiA/erzs3PwK4xUKBG3dK+Ba0SaFl9d/Tqzl2QYCMGBJRwEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx"
+                  },
+                  "anchor": {
+                    "digest": "94ffda812f7e7c1eaf9bfb18d28a25a7c5bbb527f1eba1e3e8dd4bca5bbcd950",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "B's, served under E's tag: no record of E's key",
+          "input": {
+            "address": "bc1qa6gapjwxypdgwnlslfa2rkle9q0wgq72p3cjhq",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:fedcba9876543210fedcba9876543210\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnostr: 1f6a42c3565a63b2d17a92372d41e5b68939966c6ca2aafa734e97ba928a3ab3\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977100\nsince_block: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkcwRAIgPEehEH7IAPu02rwoHTK37U2HVv2amJIy3iErh8NGnG0CIEVUVHX0A16ea2GE4DZaC5v5kcp3nOGoZ3sdGLLLthkdASEDKf+26Jl8Xr4vgS0D+EgLa0zn/4I6GJmPALHS4dRYRPE=",
+                    "address_sig": "AkcwRAIgH2bE9PkA4uAl7X70B5yEvHBB7PbuhFfFBYLoqaNnpFoCID7GW1jOnb0tQ7FXQ0+6wCqIP05HhpiHoRN90YRTG6uhASECqaA/ijKVLkX6nJkZVPdsMLMoBd1ssE6slZnHqr1rHXE=",
+                    "nostr_sig": "051026b25f2532953d1214fb952859890ecfec5ba43c627ce9845c21a95e24d457e311d43fdff0bc47658a30e90384ba56a0e07d0f224caa062d15c3926b07a4"
+                  },
+                  "anchor": {
+                    "digest": "baf1ccd0c5bfe6ce98e40e2aea14194093cc866a2cb931951dd57b36a62d0f1a",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "unbound"
+          }
+        },
+        {
+          "name": "a copy of D's binding, which counts, anchored after the term without its Nostr signature: nothing more",
+          "input": {
+            "address": "bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0f1e2d3c4b5a69788796a5b4c3d2e1f0\naddress: bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87\nnostr: 2cc290cfa749e242a5a333c3ee3a8cb9245ba682f8f6c5ba9362cf1ee3463bd5\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAO+EyrqsCUNvLUCS6uPFBg5SQBMfoV8WHGv6ejSzVCEQAiADAxPWuKALPK/N5aNAnV6cbCBezRxW3GuZcqdCfo+hTAEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkgwRQIhAIXMhoasMqxY1vdittr9E4m1HAmry9a7JzC2r/+4ZKCJAiAQYBN6yaIR8dxeM6CpUGY9291u2tIzIFz7w/YFwyHWeAEhA0Ebic/S0Xfg439/RSQTKS8y9yOJMMN2zB86vPCDGFdV",
+                    "nostr_sig": "4015a69f3f8b9618d65ecfccc97bca579895806da81b02e80f7c3ddcd076fac382d83e13502663fd3cf6ab0f5f9bc35d66346d3837d08f99f99e16e348448e34"
+                  },
+                  "anchor": {
+                    "digest": "e9c8551f093c058c08a907398340a46e5a12152a7f1236868e3515b7822e8588",
+                    "height": 977001
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0f1e2d3c4b5a69788796a5b4c3d2e1f0\naddress: bc1qcmkmzck3qk97ftgp4dw32dl2ja0f5eeckauw87\nnostr: 2cc290cfa749e242a5a333c3ee3a8cb9245ba682f8f6c5ba9362cf1ee3463bd5\nkey_holder: orangecheck\nissuer: bc1qj4ylrw0ewmhxh3fwdpyau8c4chs9aepex0ac08\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAO+EyrqsCUNvLUCS6uPFBg5SQBMfoV8WHGv6ejSzVCEQAiADAxPWuKALPK/N5aNAnV6cbCBezRxW3GuZcqdCfo+hTAEhAyn/tuiZfF6+L4EtA/hIC2tM5/+COhiZjwCx0uHUWETx",
+                    "address_sig": "AkgwRQIhAIXMhoasMqxY1vdittr9E4m1HAmry9a7JzC2r/+4ZKCJAiAQYBN6yaIR8dxeM6CpUGY9291u2tIzIFz7w/YFwyHWeAEhA0Ebic/S0Xfg439/RSQTKS8y9yOJMMN2zB86vPCDGFdV"
+                  },
+                  "anchor": {
+                    "digest": "cf53fdbd711f186794be5cc17cb0b923bfb2a0377ecfacdd3dba607fb35e1530",
+                    "height": 977150
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "status": "bound",
+            "born": "orangecheck",
+            "holder": "orangecheck",
+            "binding": "6076ff63dfd32c5c0bfbddaeac1a74dcdb2c808b661c099f0d5f88bb12af0823"
           }
         }
       ]
@@ -12591,7 +13033,7 @@
     {
       "id": "kb17",
       "category": "wallet_link",
-      "description": "a refusal of the identity by a record anchored after the link reads as without it, and while no proof covers that record the link is unread; a binding no term holds reaches the link from its anchor",
+      "description": "a refusal of the identity by a record anchored after the link reads as without it, one anchored in the link's block or before it stands, and while no proof covers that record the link is unread; a binding no term holds reaches the link from its anchor",
       "cases": [
         {
           "name": "a second takeover of A anchored after the link: the link stands",
@@ -12784,6 +13226,82 @@
                   "anchor": {
                     "digest": "462d3bb50d7e3647fba71a19ddfe17f4490a1c4010e599482b5b3863cef0284e",
                     "height": 977201
+                  }
+                }
+              ]
+            },
+            "wallet_records": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:wallet-link:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nwallet: bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\nack: The coins at this wallet count for this identity until either key ends the link.\n",
+                    "address_sig": "AkcwRAIgW9gADf32Glk88HccU7kB/JATcM1JeiuofZPzRdZCrS8CIAUVwgy8e75qlEylqiDtNizzILwhe5GECNQvENPDlPdxASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "wallet_sig": "AkgwRQIhAPZM+EDdxAHhVS/oHB9BMoxfcWy5Um28LAxRvo003MFSAiAVTv8AVnCp+YXOIcSjagqZ3wAz4bi4a8sG2qTeT8YGIQEhAyVzYUlJ+eYSRn1rktKsTjKx58CJ+xuxK4sfu8VWPQpC"
+                  },
+                  "anchor": {
+                    "digest": "db36eb0dd9f150b3d8a4c188df92535a948a79ff560d2a7b98d7409054747e58",
+                    "height": 977203
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "link": {
+              "status": "linked",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "link": "141703546a15808b848f9ea18dc3762f333212d69721e189d8f7f9e65c43a8e2",
+              "anchored_at": 977203
+            },
+            "verdict": {
+              "accept": false,
+              "reason": "unresolved"
+            }
+          }
+        },
+        {
+          "name": "the same, anchored in the link's block: the link is not below it, so the refusal stands",
+          "input": {
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "wallet": "bc1qufd89344kv8ke2c847uyh33f96tl67phg06a0n",
+            "address_records": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchor": {
+                    "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+                    "height": 977003
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+                  },
+                  "anchor": {
+                    "digest": "95e93cdee660393f69eb1281e7ed9dfb8956386b120c077f4b2c8a3a2d482c53",
+                    "height": 977105
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977200\nsince_block: 000000000000000000016b62f76491f2263475ccb36871294632ace78c53a947\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkgwRQIhAKNhqglLPAhfI8KjLuca3CCbmmlOusUlFQQLpKgb0BcxAiBoEok6LJTqcCWA5lGf5kukfld+K+cQ7YvZwX0X3pqK2AEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgPSAnxEEWQRPXoXd9y24hFrTf7nnQ6ROKkfmFl2i77g4CIC+Ip5PBl/wkxrEIKKrhsKxjZzWMy5jWbaZkCB+O6c/NASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "27e1b977599bdca888ba1fa227d8913b3d45789fc9b3f2ba3d9ce9beaba760131136951e2789ad7b783dc067277b2e7001b7f2af5d0d8048c72a426dc0bf1bdf"
+                  },
+                  "anchor": {
+                    "digest": "462d3bb50d7e3647fba71a19ddfe17f4490a1c4010e599482b5b3863cef0284e",
+                    "height": 977203
                   }
                 }
               ]
@@ -13724,7 +14242,7 @@
     {
       "id": "kt02",
       "category": "anchor_digest",
-      "description": "no digest, so no proof covers the copy: a text that is not canonical, or a signature in any spelling but its one canonical one, even where BIP-322 reads it",
+      "description": "no digest, so no proof covers the copy: a text that is not canonical, or a signature that is empty or in any spelling but its one canonical one, even where BIP-322 reads it",
       "cases": [
         {
           "name": "a text with an extra line",
@@ -13795,6 +14313,29 @@
           "expected": {
             "digest": null
           }
+        },
+        {
+          "name": "an empty signature in C's retire, which frames apart from the missing one",
+          "input": {
+            "record": "oc-attest-key:retire:v1\ndid_oc: did:oc:00112233445566778899aabbccddeeff\naddress: bc1quluy8gpgrznz5rx5e0txjmy5wgunnurklk2vkt\nbinding: c12f03ccc895c30b4988fbb98c28af7835adae3ab3f47977bf6a3d6d70af2fcd\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\nreason: own_wallet\n",
+            "issuer_sig": "AkgwRQIhAPhonk+3grdwNtvCJV5eNtgR17G/q2QTs4C/blHkl4J7AiBGAQ1JUD4y8KFu6u2+vQ2tXZUxRRn/A9qlAbmlGI458gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+            "address_sig": ""
+          },
+          "expected": {
+            "digest": null
+          }
+        },
+        {
+          "name": "an empty issuer signature",
+          "input": {
+            "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+            "issuer_sig": "",
+            "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+            "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+          },
+          "expected": {
+            "digest": null
+          }
         }
       ]
     },
@@ -13802,7 +14343,7 @@
       "id": "kp01",
       "category": "issuers",
       "prestamp": true,
-      "description": "the walk: a hand-over out of the old issuer, its text stamped before the term's own hand-over and signed later, ends no term",
+      "description": "the walk: a hand-over out of the old issuer, its text stamped before the term's own hand-over and signed later, ends no term; set aside, it names a suspect",
       "cases": [
         {
           "name": "pre-stamped at 977001",
@@ -13852,7 +14393,9 @@
                 "from": 977000
               }
             ],
-            "suspects": []
+            "suspects": [
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
+            ]
           }
         },
         {
@@ -13900,7 +14443,9 @@
                 "from": 977000
               }
             ],
-            "suspects": []
+            "suspects": [
+              "bc1qhu38chp2pyqwgkmfvy2z5y65q94xhydt5k7fep"
+            ]
           }
         }
       ]

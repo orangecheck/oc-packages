@@ -287,7 +287,8 @@ def anchor_preimage(env):
         return None
     parts = [ANCHOR_TAG, hashlib.sha256(env["record"].encode()).digest()]
     for slot in SLOTS[kind]:
-        b = b"" if slot not in env else sig_bytes(slot, env[slot])
+        # An empty signature is none, so it never frames like a missing slot.
+        b = b"" if slot not in env else sig_bytes(slot, env[slot]) or None
         if b is None:
             return None
         parts.append(b)
@@ -342,7 +343,7 @@ SIG_CASES = {
 
 def resolve_issuers(named, lookup, headers):
     """The issuer terms (README section 4): forward from the first issuer, a term ending at its earliest anchored hand-over,
-    and the suspects: the key each other anchored hand-over out of a walked issuer names, and onward from each."""
+    and the suspects: the key each other hand-over out of a walked issuer names, anchored or not, and onward from each."""
     if unchecked(lookup):
         return {"ok": False, "reason": "anchor_unchecked"}
     if not lookup["complete"]:
@@ -368,7 +369,7 @@ def resolve_issuers(named, lookup, headers):
         out_of = [x for x in valid.values() if x["f"]["old"] == last["address"]]
         out = [x for x in out_of if int(x["f"]["since_height"]) >= last["from"]]
         if not out:
-            aside += [x["f"]["new"] for x in out_of if x["anchor"] is not None]
+            aside += [x["f"]["new"] for x in out_of]
             break
         if any(x["bad"] == "bad_anchor" for x in out):
             return {"ok": False, "reason": "bad_anchor"}
@@ -384,7 +385,7 @@ def resolve_issuers(named, lookup, headers):
         if x["f"]["new"] in seen:
             return {"ok": False, "reason": "issuer_loop"}
         seen.add(x["f"]["new"])
-        aside += [y["f"]["new"] for y in out_of if y is not x and y["anchor"] is not None]
+        aside += [y["f"]["new"] for y in out_of if y is not x]
         last["until"] = {"since": int(x["f"]["since_height"]), "anchoredAt": min(anchors)}
         terms.append({"address": x["f"]["new"], "from": int(x["f"]["since_height"])})
     suspects = set()
@@ -393,7 +394,7 @@ def resolve_issuers(named, lookup, headers):
         if s in seen or s in suspects:
             continue
         suspects.add(s)
-        aside += [y["f"]["new"] for y in valid.values() if y["f"]["old"] == s and y["anchor"] is not None]
+        aside += [y["f"]["new"] for y in valid.values() if y["f"]["old"] == s]
     return {"ok": True, "terms": terms, "suspects": sorted(suspects)}
 
 
@@ -476,7 +477,7 @@ def holder(address, lookup, named_binding=None, no_terms=False, suspects=None):
         # Without terms only a binding or takeover the address's own key signed could count.
         own = [r for r in lookup["records"] if "address_sig" in r["envelope"] and fields(r["envelope"]["record"])[0] != RETIRE]
         return UNREAD if named_binding or any(fields(r["envelope"]["record"])[1].get("address") == address for r in own) else {"status": "unbound"}
-    valid, broken, outside = {}, {}, {}
+    valid, broken, outside, aside = {}, {}, {}, {}
     for r in lookup["records"]:
         env, a = r["envelope"], covering(r)
         if not shaped(env):
@@ -485,8 +486,13 @@ def holder(address, lookup, named_binding=None, no_terms=False, suspects=None):
         i, why = rid(env["record"]), copy_check(env, a, True, suspects)
         if why in UNPLACED:
             custodial = head == TAKEOVER or (head == BINDING and f["key_holder"] == "orangecheck")
-            if custodial and f["address"] == address and copy_check(env, a, False, suspects) is None:
+            late_why = copy_check(env, a, False, suspects)
+            if custodial and f["address"] == address and late_why is None:
                 outside[i] = (head, f, earliest(outside[i][2] if i in outside else None, a), None)
+            elif custodial and f["address"] == address and "address_sig" in env:
+                # Its issuer and the address's own key signed it: never noise, whatever check it fails after them.
+                prev = aside.get(i)
+                aside[i] = (head, f, earliest(prev[2] if prev else None, a), "bad_anchor" if prev and prev[3] == "bad_anchor" else late_why)
             continue
         # Noise unless a trusted issuer signed it, and for a binding or takeover the address's own key.
         if why == "issuer_unknown" or f["address"] != address or (head != RETIRE and "address_sig" not in env):
@@ -500,6 +506,13 @@ def holder(address, lookup, named_binding=None, no_terms=False, suspects=None):
     # A copy outside a term is a later copy of a record that counts, not another record.
     for i in list(valid) + list(broken):
         outside.pop(i, None)
+    # Held aside with no copy that verifies: a bad anchor refuses every signature, anything else holds unread from its anchor.
+    for i, x in aside.items():
+        if i not in valid and i not in broken and i not in outside:
+            if x[3] == "bad_anchor":
+                broken[i] = x
+            else:
+                outside[i] = x[:3] + (None,)
     late = [(i, x) for i, x in outside.items() if x[0] == BINDING]
     # The one that reaches the most signatures: one no proof covers yet, else the earliest anchored.
     first = min(late, key=lambda e: (-1 if e[1][2] is None else e[1][2], e[0])) if late else None

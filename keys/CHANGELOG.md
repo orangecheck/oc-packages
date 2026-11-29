@@ -44,9 +44,12 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - A record outside its issuer's term counts for nothing and never refuses
   (README §4, KEY-HOLDER §5): a leaked old issuer key, or the current one with
   a since block below its term, cannot refuse a plain address. A custodial
-  binding or takeover outside every term, or by a suspect, that the address's
-  own key signed is held aside: never noise, never a refusal, and it holds
-  unread the signatures it reaches. `KeyHolderState` gains `unplaced`, and
+  binding or takeover outside every term, or by a suspect, that its issuer
+  and the address's own key signed is held aside: never noise, never a
+  refusal, and it holds unread the signatures it reaches, whatever later
+  check its copies fail: a binding from its anchor, as a copy in term
+  failing that check refuses from it. Only a bad anchor on it refuses, every
+  signature, as on any record. `KeyHolderState` gains `unplaced`, and
   `BoundState` gains `unplaced` and `unplacedTakeover`; `checkAuthorize`
   refuses either as `holder_unresolved`. A record's term is checked before
   its anchor's order, and an anchor at or below a since block counts against
@@ -61,18 +64,19 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   A hand-over is held to its issuer's term: one naming a block below it is
   noise, and the earliest anchored of the rest ends the term, so
   `IssuerTerm.until.anchoredAt` is always set. One anchored later, or not at
-  all, is noise too, and one out of the last issuer with no anchor yet
+  all, moves no term, and one out of the last issuer with no anchor yet
   resolves nothing (`handover_unanchored`).
 - A record's anchor covers its signatures (README §4): a copy is stamped over
   `anchorDigest`, SHA-256 over the tag `oc-attest-key:anchor:v1`, the id and
   the copy's signatures in a fixed order, each length-framed, and a proof
-  counts only for the copy whose digest it stamps. Each copy's `anchor` is
+  counts only for the copy whose digest it stamps. An empty signature gives
+  no digest, so it never frames like a missing one. Each copy's `anchor` is
   `{ digest, height }` or `null`, in place of `anchoredAt`, and `Issued`
   carries `anchorDigest`. A proof of the id alone anchors nothing, so records
   stamped over their ids are stamped again. `judgeSignature` takes as
   `anchoredAt` only an anchor of the signature itself (README §5).
-- Suspects (README §4): `resolveIssuers` gives the key each anchored
-  hand-over it sets aside names, and onward, and `VerifyContext` carries them
+- Suspects (README §4): `resolveIssuers` gives the key each hand-over it
+  sets aside names, anchored or not, and onward, and `VerifyContext` carries them
   as `suspects`, without which `resolveKeyHolder` refuses
   (`suspects_unchecked`) and a record by one is `issuer_suspect`.
 - A refusal names its record (README §4, §5): a refused state carries
@@ -81,6 +85,6 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   no proof covers the record it makes an anchored signature at most unread;
   `judgeWalletLink` reads both keys' refusals at the link's anchor the same
   way. `bad_anchor` names no record and refuses every signature.
-- `test-vectors/keys-v1.json`: 138 vectors, the `kx` handover and re-seal,
+- `test-vectors/keys-v1.json`: 139 vectors, the `kx` handover and re-seal,
   `ko` opener text, `ka` lock authorization, `kt` anchor digest, `kp`
   pre-stamped and `kv` covering-proof vectors among them.

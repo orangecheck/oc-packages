@@ -245,13 +245,14 @@ them, tag and id included, as a 4-byte big-endian length and its bytes:
 A signature the copy lacks is length 0; a BIP-322 one is the bytes its base64
 decodes to, a BIP-340 one the 64 bytes of its hex. The digest is built from the
 parsed fields, so any serialization of one copy has one digest (`kt01`,
-`kv05`). A text that is not canonical, or a signature in any spelling but
-padded base64 or lowercase hex, has none, even where BIP-322 reads the
-signature, so no proof covers that copy (`kt02`). The id alone is never
-stamped: anyone holding a text can stamp it before anyone signs it, so a
-proof of the id shows only that the text existed. A record stamped over its
-id before anchor digests has no anchor until its copies are stamped again
-over their anchor digests (`kv04`).
+`kv05`). A text that is not canonical, or a signature that is empty or in any
+spelling but padded base64 or lowercase hex, has none, even where BIP-322
+reads the signature, so no proof covers that copy (`kt02`). An empty
+signature therefore never shares a digest with the copy that lacks it. The
+id alone is never stamped: anyone holding a text can stamp it before anyone
+signs it, so a proof of the id shows only that the text existed. A record
+stamped over its id before anchor digests has no anchor until its copies are
+stamped again over their anchor digests (`kv04`).
 
 The caller MUST check the proof of every copy that carries one against its
 own header chain, and gives each copy's `anchor` as what that proof attests,
@@ -268,9 +269,15 @@ one that passes `null` without checking reads every address bound in an
 issuer term that has ended as unread for good, never as held (below). An
 anchor at or below a since block on the chain cannot be (`bad_anchor`), since
 the record names that block's hash. Copies of one record
-may carry different signatures (BIP-340 is not deterministic) and different
-proofs: the earliest anchor of a copy that verifies, by a proof that covers
-it, is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`, `kv02`).
+may carry different signatures and different proofs: a key can sign one text
+twice, BIP-340 is not deterministic, and a legacy BIP-137 signature has other
+forms that verify, which anyone can make from one already published. Each
+copy is verified on its own before copies are grouped by id, since the same
+signature can verify in one copy and fail in another, and each has its own
+digest; a form made from a published signature is never stamped before it.
+The earliest anchor of a copy that verifies, by a proof of that copy's own
+digest, is the record's, in any order (`kh15`, `ki01`, `kb11`, `kb15`,
+`kv02`).
 
 **Issuer terms.** The verifier starts from the first issuer, the address the
 spec names, and follows hand-overs signed by both sides forward only: out of
@@ -281,13 +288,18 @@ it, since anyone with two keys can sign one (`ki07`). A hand-over is a record
 by the old issuer, held to its term like any other: one naming a block below
 the term's start is noise, and of the rest the earliest anchored ends the
 term; one anchored later, or not at all, was made outside the term and moves
-no term either (`ki11`). The key named by each anchored hand-over the walk
-sets aside, below a term's start or after its end, is a suspect, and so is
-the key each anchored hand-over out of a suspect names; an issuer of a term
-never is (`resolveIssuers` gives `suspects`, `ki11`, `ki12`). A suspect holds
-no term, but a binding or takeover it signs with the address's own key is
-never noise (below), so a hand-over made outside a term cannot turn the
-addresses its key binds into plain Bitcoin. Two at that earliest anchor, a
+no term either (`ki11`). The key named by each hand-over the walk sets
+aside, below a term's start or after its end, anchored or not, is a suspect,
+and so is the key each hand-over out of a suspect names; an issuer of a term
+never is (`resolveIssuers` gives `suspects`, `ki11`, `ki12`, `kp01`). A
+suspect holds no term, but a binding or takeover it signs with the address's
+own key is never noise (below), so a hand-over made outside a term cannot
+turn the addresses its key binds into plain Bitcoin. No anchor is needed to
+name one: a verifier whose chain is behind, or whose proof check fails,
+holds no proof of the honest hand-over, and a stamp revealed for another
+one must not make that verifier read the honest key's addresses as plain
+Bitcoin. Naming more suspects only adds unread: a suspect needs both keys'
+signatures, and a term's issuer is never one. Two at that earliest anchor, a
 hand-over back to an issuer reached, or a hand-over that ends a term with a since block not on the
 verifier's chain refuse the whole set (`ki05`, `ki06`, `ki11`). So does a copy
 of any hand-over the walk counts anchored at or below a since block
@@ -313,24 +325,27 @@ the anchor of the hand-over that ended it. A record outside its issuer's term
 counts for nothing, whoever signed it, so a key that leaks only after its
 term has ended can neither bind nor refuse an address. A custodial binding
 or takeover it signs with the address's own key holds that address unread,
-never plain Bitcoin and never refused (below). That makes the hand-over
-carry safety: orangecheck publishes one only once every record the old
-issuer made has a published copy anchored at or below the hand-over's since
-block, and only with its own proof complete (KEY-HOLDER §5). A binding it
-missed would hold its address unread from the binding's anchor on.
+never plain Bitcoin and never refused, whatever later check it fails; only
+a bad anchor, which no key makes, refuses there (below). That makes the
+hand-over carry safety: orangecheck publishes one only once every record the
+old issuer made has a published copy anchored at or below the hand-over's
+since block, and only with its own proof complete (KEY-HOLDER §5). A binding it
+missed would hold its address unread from the binding's anchor on,
+whatever later check it fails, never as plain Bitcoin.
 
 An issuer key leaked at any point in its term can sign a hand-over to a key
 of its own then, have it stamped, and publish it at any later time. Its
 anchor is the earliest, so the term ends there and the key it names is an
 issuer from its since block on, while the honest hand-over's key, and each
 issuer after it, become suspects. Every custodial binding or takeover the old
-issuer made after the stamp, and every one by a suspect, is then held aside:
-those addresses read as unread, never as plain Bitcoin, and a signature
-anchored below each record still reads as without it. The stamp covers the
-hand-over's signatures, so it needs the key at that time: a key held at a
-time acts as of that time. The same key can hold every bound address unread
-with two hand-overs anchored in one block, one back to an issuer reached, or
-one anchored first whose since block is not on the chain
+issuer made after the stamp, and every one by a suspect, is then held
+aside, whatever later check it fails: those addresses read as unread, never
+as plain Bitcoin, and a signature anchored below each record still reads
+as without it. The stamp covers the hand-over's signatures, so it needs the
+key at that time: a key held at a time acts as of that time. The same key
+can hold every bound address unread with two hand-overs anchored in one
+block, one back to an issuer reached, or one anchored first whose since
+block is not on the chain
 (`issuer_record_unverified`). None of these is ever plain Bitcoin, and each
 ends only when a spec names a new first issuer.
 
@@ -382,15 +397,20 @@ complete read of the issuer tag. A context without `suspects` refuses
   refuse the address for good (`kh14`, `kh18`, `kh22`). This is why anchors
   are a MUST (above);
 - the exception: a custodial binding or a takeover outside every term, or by
-  a suspect, that passes every other check, the address's own signatures
-  included, is held aside. It may be the only record of a key orangecheck
-  holds, so it never reads as noise, and it holds unread every signature it
-  reaches (§5). A user binding outside a term stays noise, since only a
-  custodial one could hold the key. With no binding that counts, the address
-  is `unplaced`; beside one, the state carries `unplaced`. Of several, it is
-  the one that reaches the most: one no proof covers yet, else the earliest
-  anchored. A copy of a record that counts, anchored after its term, is a
-  later proof of that record and nothing more (`kh23`);
+  a suspect, that its issuer and the address's own key signed is held aside.
+  It may be the only record of a key orangecheck holds, so it never reads as
+  noise, and it holds unread every signature it reaches (§5), whatever later
+  check its copies fail: its since block unchecked or off the chain, or its
+  Nostr signature failing (`kh23`, `kh26`). Its reach is the same either
+  way, so a binding reaches from its anchor what a copy of it in term failing
+  the same check would refuse. Only a bad anchor on it refuses, every
+  signature, as on any record. A user binding outside a term stays noise,
+  since only a custodial one could hold the key. With no binding that
+  counts, the address is `unplaced`; beside one, the state carries
+  `unplaced`. Of several, it is the one that reaches the most: one no proof
+  covers yet, else the earliest anchored. A copy of a record that counts,
+  anchored after its term, is a later proof of that record and nothing more
+  (`kh23`);
 - a takeover held aside counts only beside a custodial binding with no
   takeover that counts, and only if it names that binding, matches its did:oc
   and Nostr key and is not below its since block; of several, the lowest
@@ -502,8 +522,9 @@ A record's effect on a signature depends on the two covering anchors, the
 record's and the signature's. A signature anchored below the record's anchor
 is read as if the record were not there: a refusal reaches only the
 signatures not anchored below the record it comes from (`ks11`), and a
-binding held aside only those at or above its anchor (`ks13`). A takeover
-held aside reaches those above its since block (`ks14`). Otherwise the record
+binding held aside only those at or above its anchor, whatever later check
+it fails (`ks13`, `kh26`). A takeover held aside reaches those above its
+since block (`ks14`). Otherwise the record
 applies, with one cap: while no proof covers it, it can make an anchored
 signature at most `unread`, never refused (`ks12`). So a binding held aside
 with no proof yet makes every signature unread, and a conflict with no proof
@@ -757,7 +778,7 @@ two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 138 vectors (derivation `kd`, lock and open `kl`,
+`test-vectors/keys-v1.json`: 139 vectors (derivation `kd`, lock and open `kl`,
 record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
 `kw`, wallet link `kb` and its copies `kc`, anchor digest `kt`, pre-stamped
 records `kp` and covering proofs `kv`, publication `kn`, the handover `kx`,
