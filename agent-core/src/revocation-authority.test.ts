@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeActionId, computeDelegationId, computeRevocationId } from './canonical.js';
-import { verifyActionAsOfSignedAt, verifyDelegation, verifyRevocation } from './verify.js';
+import { verifyAction, verifyActionAsOfSignedAt, verifyDelegation, verifyRevocation } from './verify.js';
 import type { ActionEnvelope, ActionOts, DelegationEnvelope, RevocationEnvelope } from './types.js';
 
 const PRINCIPAL = 'bc1qprincipal000000000000000000000000000000';
@@ -264,6 +264,40 @@ describe('revocation priority uses only verified anchors', () => {
             verifyOtsAnchor: async () => true,
         });
         expect(before.ok).toBe(true);
+    });
+
+    // The ots block is outside the revocation's signature too: a copy can carry one it never had.
+    it('a revocation anchor that is only claimed does not place it before an unanchored action', async () => {
+        const a = action(d, '2026-04-22T18:00:00Z');
+        const claimed = revocation(d, PRINCIPAL, '2026-04-23T00:00:00Z', confirmed(1));
+        for (const verifyOtsAnchor of [undefined, async () => false]) {
+            const r = await verifyActionAsOfSignedAt({
+                action: a,
+                delegation: d,
+                revocations: [claimed],
+                skipSignatureVerification: true,
+                ...(verifyOtsAnchor ? { verifyOtsAnchor } : {}),
+            });
+            expect(r.ok).toBe(true);
+        }
+        // Verified, it does: the action cannot prove priority (§9.3).
+        const walked = await verifyActionAsOfSignedAt({
+            action: a,
+            delegation: d,
+            revocations: [claimed],
+            skipSignatureVerification: true,
+            verifyOtsAnchor: async () => true,
+        });
+        expect(walked.ok === false && walked.code).toBe('E_REVOKED');
+        // A live check after the revocation's signed time refuses either way.
+        const live = await verifyAction({
+            action: a,
+            delegation: d,
+            revocations: [claimed],
+            skipSignatureVerification: true,
+            now: AT,
+        });
+        expect(live.ok === false && live.code).toBe('E_REVOKED');
     });
 
     it('a revocation anchor that does not verify cannot move the revocation later', async () => {
