@@ -8,6 +8,8 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-11-30
+
 ### Added
 
 - The two secrets, their derivations, the passkey and phrase locks, and the
