@@ -127,16 +127,17 @@ describe('an audit checks as of signed_at, and says that time is a claim', () =>
     it('accepts a past action inside its window, with an unanchored signed_at', async () => {
         const r = await verifyActionAsOfSignedAt({ ...base, action: action('2026-04-28T00:00:00Z'), revocations: [] });
         expect(r.ok).toBe(true);
-        expect(r.ok && r.asOf).toEqual({ basis: 'signed_at', signedAt: '2026-04-28T00:00:00Z', anchored: false });
+        expect(r.ok && r.asOf).toEqual({ basis: 'signed_at', signedAt: '2026-04-28T00:00:00Z', anchor: null });
     });
 
-    it('still refuses an action that claims a time after the revocation', async () => {
+    it('never accepts an action that claims a time after an unanchored revocation', async () => {
         const r = await verifyActionAsOfSignedAt({
             ...base,
             action: action('2026-04-24T12:00:00Z'),
             revocations: [revocation('2026-04-24T11:59:30Z')],
         });
-        expect(r.ok === false && r.code).toBe('E_REVOKED');
+        // Neither is anchored, so nothing places one before the other (SPEC §9.3).
+        expect(r.ok === false && r.code).toBe('E_REVOCATION_UNPLACED');
     });
 });
 

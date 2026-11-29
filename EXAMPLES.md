@@ -516,8 +516,9 @@ may be in effect, and `signed_at` must be within two minutes of the clock.
 import { verifyActionAsOfSignedAt } from '@orangecheck/agent-core';
 
 const r = await verifyActionAsOfSignedAt({ action, delegation, revocations, verifyBip322 });
-// r.asOf.basis === 'signed_at': valid when signed, by the agent's own clock
-// unless an OTS anchor fixes the time (r.asOf.anchored).
+// r.asOf.basis === 'signed_at': valid when signed, by the agent's own clock.
+// r.asOf.anchor is the block the signed action existed by, or null.
+// E_REVOCATION_UNPLACED: a revocation with no anchor, dated first; its time is unknown.
 ```
 
 ### Revoke ahead of expiry

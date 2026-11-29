@@ -4,7 +4,13 @@
 // does.
 import { describe, expect, it } from 'vitest';
 
-import { computeActionId, computeDelegationId, computeRevocationId } from './canonical.js';
+import {
+    actionAnchorDigest,
+    computeActionId,
+    computeDelegationId,
+    computeRevocationId,
+    revocationAnchorDigest,
+} from './canonical.js';
 import { verifyAction, verifyActionAsOfSignedAt, verifyDelegation, verifyRevocation } from './verify.js';
 import type { ActionEnvelope, ActionOts, DelegationEnvelope, RevocationEnvelope } from './types.js';
 
@@ -107,13 +113,14 @@ describe('revocation authority always includes the principal', () => {
                 now: AT,
             });
             expect(dr.ok === false && dr.code).toBe('E_REVOKED');
+            // Unanchored and dated first: honoured, but placed by nothing (SPEC §9.3).
             const ar = await verifyActionAsOfSignedAt({
                 action: action(d, '2026-04-23T06:00:00Z'),
                 delegation: d,
                 revocations: [rev],
                 skipSignatureVerification: true,
             });
-            expect(ar.ok === false && ar.code).toBe('E_REVOKED');
+            expect(ar.ok === false && ar.code).toBe('E_REVOCATION_UNPLACED');
         });
     }
 
@@ -153,17 +160,17 @@ describe('revocation priority uses only verified anchors', () => {
     const rev = revocation(d, PRINCIPAL, '2026-04-23T00:00:00Z');
     const later = '2026-04-23T06:00:00Z';
 
-    it('an action anchor with no anchor verifier does not outrank a revocation', async () => {
+    it('an action anchor with no anchor verifier does not clear a revocation dated first', async () => {
         const r = await verifyActionAsOfSignedAt({
             action: action(d, later, confirmed(1)),
             delegation: d,
             revocations: [rev],
             skipSignatureVerification: true,
         });
-        expect(r.ok === false && r.code).toBe('E_REVOKED');
+        expect(r.ok === false && r.code).toBe('E_REVOCATION_UNPLACED');
     });
 
-    it('an action anchor the verifier rejects does not outrank a revocation', async () => {
+    it('an action anchor the verifier rejects does not clear a revocation dated first', async () => {
         const r = await verifyActionAsOfSignedAt({
             action: action(d, later, confirmed(1)),
             delegation: d,
@@ -171,7 +178,7 @@ describe('revocation priority uses only verified anchors', () => {
             skipSignatureVerification: true,
             verifyOtsAnchor: async () => false,
         });
-        expect(r.ok === false && r.code).toBe('E_REVOKED');
+        expect(r.ok === false && r.code).toBe('E_REVOCATION_UNPLACED');
         const clean = await verifyActionAsOfSignedAt({
             action: action(d, later, confirmed(1)),
             delegation: d,
@@ -225,12 +232,14 @@ describe('revocation priority uses only verified anchors', () => {
                 return true;
             },
         });
-        expect(seen).toEqual([a.id, revAnchored.id]);
+        // The digests of the signed envelopes, never their ids (SPEC §5.5).
+        expect(seen).toEqual([actionAnchorDigest(a), revocationAnchorDigest(revAnchored)]);
+        expect(seen).not.toContain(a.id);
         // Both verified: action at 100 precedes revocation at 200 (§9.3).
         expect(r.ok).toBe(true);
     });
 
-    it("a revocation's anchor is checked against the id of its signed fields, not a stated copy", async () => {
+    it("a revocation's anchor is checked against the digest of its signed fields, not a stated id", async () => {
         const a = action(d, later, confirmed(100));
         const real = revocation(d, PRINCIPAL, '2026-04-23T00:00:00Z', confirmed(50));
         const seen: string[] = [];
@@ -244,10 +253,10 @@ describe('revocation priority uses only verified anchors', () => {
                 return true;
             },
         });
-        expect(seen).toEqual([a.id, real.id]);
+        expect(seen).toEqual([actionAnchorDigest(a), revocationAnchorDigest(real)]);
     });
 
-    it('a verified action anchor against an unanchored revocation falls back to signed times', async () => {
+    it('a verified action anchor against an unanchored revocation is judged by the two claims', async () => {
         const r = await verifyActionAsOfSignedAt({
             action: action(d, later, confirmed(1)),
             delegation: d,
@@ -255,7 +264,7 @@ describe('revocation priority uses only verified anchors', () => {
             skipSignatureVerification: true,
             verifyOtsAnchor: async () => true,
         });
-        expect(r.ok === false && r.code).toBe('E_REVOKED');
+        expect(r.ok === false && r.code).toBe('E_REVOCATION_UNPLACED');
         const before = await verifyActionAsOfSignedAt({
             action: action(d, '2026-04-22T18:00:00Z', confirmed(1)),
             delegation: d,
@@ -308,9 +317,10 @@ describe('revocation priority uses only verified anchors', () => {
             delegation: d,
             revocations: [revFarFuture],
             skipSignatureVerification: true,
-            verifyOtsAnchor: async (_p, _h, _b, id) => id === a.id,
+            verifyOtsAnchor: async (_p, _h, _b, digest) => digest === actionAnchorDigest(a),
         });
-        expect(r.ok === false && r.code).toBe('E_REVOKED');
+        // Unanchored and dated first: left unplaced, never cleared by its claimed block.
+        expect(r.ok === false && r.code).toBe('E_REVOCATION_UNPLACED');
     });
 
     it('both anchors verified: the later block does not revoke the earlier action', async () => {

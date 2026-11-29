@@ -237,6 +237,8 @@ export type AgentErrorCode =
     | 'E_NOT_YET_VALID'
     | 'E_EXPIRED'
     | 'E_REVOKED'
+    // Audit only (SPEC §9.3, 2.0): an unanchored revocation dated at or before the action.
+    | 'E_REVOCATION_UNPLACED'
     | 'E_STALE'
     | 'E_DELEGATION_MISMATCH'
     | 'E_AGENT_MISMATCH'
@@ -316,11 +318,13 @@ export interface VerifyActionOkExtra {
     /**
      * The time the verdict holds for. `now`: verifyAction, checked live.
      * `signed_at`: verifyActionAsOfSignedAt, checked as of the time the agent
-     * claims; `anchored` is false when only the agent says so.
+     * claims, which stays its claim (SPEC §8.6). `anchor` is the lowest
+     * verified block the signature existed by, or null: it bounds the signing
+     * from above and never fixes `signedAt`.
      */
     asOf:
         | { basis: 'now'; now: string }
-        | { basis: 'signed_at'; signedAt: string; anchored: boolean };
+        | { basis: 'signed_at'; signedAt: string; anchor: { height: number } | null };
 }
 
 export type VerifyActionResult =

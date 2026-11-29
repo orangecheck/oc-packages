@@ -7,6 +7,36 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.0.0] — 2026-11-29
+
+### Changed — an anchor covers the signed envelope (oc-agent-protocol 2.0.0)
+
+**Breaking.** An audit can give a different result for the same envelopes, and
+two types change.
+
+- `verifyOtsAnchor` is asked about an envelope's `anchor_digest` (SPEC §5.6),
+  the SHA-256 of its canonical message, `LF`, `sig: ` and its signature
+  re-encoded as padded base64, never its `id`. A proof over an `id` anchors
+  nothing. The fourth argument is renamed `digest`.
+- `verifyActionAsOfSignedAt` orders an action against a revocation by SPEC
+  §9.3's table. An anchored revocation revokes an action anchored in its block
+  or later, and an action with no anchor. A revocation with no verified anchor
+  never revokes: dated at or before the action, it gives the new code
+  `E_REVOCATION_UNPLACED`, revocation time unknown; dated after, it has no
+  effect. Any `E_REVOKED` wins over it. Copies of one revocation count once, at
+  their lowest verified anchor.
+- `asOf` on an audit is `{ basis: 'signed_at', signedAt, anchor: { height } | null }`.
+  `anchored: boolean` is gone: an anchor bounds when the signature existed and
+  never fixes `signed_at`.
+- `verifyAction` is unchanged: a revocation in effect at `now` refuses every
+  action.
+
+### Added
+
+- `actionAnchorDigest`, `revocationAnchorDigest`, `actionAnchorMessage`,
+  `revocationAnchorMessage`. Each is `null` when the signature does not decode.
+- `@orangecheck/bip322` ^1.3.0 is a dependency (`canonicalSignature`).
+
 ## [2.10.1] — 2026-11-29
 
 ### Fixed — a revocation's anchor counts once it is verified (oc-agent-protocol §9.3)

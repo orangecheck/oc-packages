@@ -23,6 +23,10 @@ export {
     canonicalDelegationBytes,
     canonicalActionBytes,
     canonicalRevocationBytes,
+    actionAnchorMessage,
+    actionAnchorDigest,
+    revocationAnchorMessage,
+    revocationAnchorDigest,
 } from './canonical.js';
 export {
     parseScope,
