@@ -22,7 +22,10 @@
         "@orangecheck/vault-core": "0.6.0",
         "@orangecheck/wallet-adapter": "0.8.1",
         "auth-client-2.51.0": "npm:@orangecheck/auth-client@2.51.0",
+        "auth-client-2.53.0": "npm:@orangecheck/auth-client@2.53.0",
         "auth-core-2.22.0": "npm:@orangecheck/auth-core@2.22.0",
+        "auth-core-2.36.0": "npm:@orangecheck/auth-core@2.36.0",
+        "me-client-0.66.0": "npm:@orangecheck/me-client@0.66.0",
         "site-kit-0.17.0": "npm:@orangecheck/site-kit@0.17.0"
     },
     "devDependencies": {

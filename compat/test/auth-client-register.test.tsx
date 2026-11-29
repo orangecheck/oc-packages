@@ -4,6 +4,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import * as current from '@orangecheck/auth-client';
 import { act, renderHook } from '@testing-library/react';
 import * as older from 'auth-client-2.51.0';
+import * as latest from 'auth-client-2.53.0';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { keyed, PASSKEY_CREDENTIAL_ID, plain } from '../src/account';
@@ -90,6 +91,7 @@ afterEach(() => {
 });
 
 describe.each([
+    ['2.53.0', latest.useWebAuthnRegister as typeof current.useWebAuthnRegister],
     ['2.52.0', current.useWebAuthnRegister],
     ['2.51.0', older.useWebAuthnRegister],
 ])('auth-client %s useWebAuthnRegister', (_version, useWebAuthnRegister) => {
