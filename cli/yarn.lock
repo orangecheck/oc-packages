@@ -280,10 +280,10 @@
     "@noble/curves" "^1.6.0"
     "@orangecheck/lock-crypto" "^0.1.0"
 
-"@orangecheck/me-client@^0.65.0":
-  version "0.65.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.65.0.tgz#0b4af273ccf28fae3bf16be04533aee20e6f2a4f"
-  integrity sha512-HJ9kQyy1SdrgOs80N3yYzviNC0Ie+ct2OW44VrTD1gIPdI37zMKMuPc2lfTEU+VoZYJP+5BoEpm01IRsxxmVoQ==
+"@orangecheck/me-client@^0.66.0":
+  version "0.66.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.66.0.tgz#93237f56e8832874dff3fafaf2a588374ec81c13"
+  integrity sha512-750x9TyE6UQqgbml2f6cIaTu2Y1CATfBEldj0Rb26GJJgDwiwNbo2pK5z8ZyNhlDbJHPfjnsWUTKGCCJM+XrqA==
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
