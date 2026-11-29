@@ -6,8 +6,10 @@ validates that a query conforms to its mechanism's grammar at the regex
 level. Full evaluation against public state (chain RPC, HTTP, DNS-over-
 HTTPS, Nostr, Vote tally) is out of scope — the SDK stays pure.
 
-``self_proof`` is explicitly refused (§3.4.8). Mirrors the TS SDK's
-src/resolution.ts.
+``self_proof`` is explicitly refused (§3.4.8). ``stamp_published`` stays in
+the set but is refused (§3.4.4): a stamp's time is its signer's claim, and
+nothing bounds it until OC Stamp defines an anchor over the signed stamp.
+Mirrors the TS SDK's src/resolution.ts.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from dataclasses import dataclass
 from typing import Literal, Union
 
 from .._text import JS_DOT, js_pattern, js_regex, js_strip
+from ._utc import unreal_time
 from .canonical import utf8_bytes
 
 ResolutionMechanism = Literal[
@@ -63,10 +66,6 @@ _NOSTR_EVENT_EXISTS_RE = js_regex(
     r"^kind=\d+\s+author=\S+(?:\s+tag\([^)]+\)=\S+)?\s+created_at_before=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$"
 )
 
-_STAMP_PUBLISHED_RE = js_regex(
-    r"^stamp\(content_hash=sha256:[0-9a-f]{64},\s*signer=\S+\)$"
-)
-
 _HTTP_GET_HASH_RE = js_regex(r"^GET\s+https://\S+\s+body_sha256\s*==\s*[0-9a-f]{64}$")
 
 _DNS_RECORD_RE = js_regex(r"^(?:A|AAAA|TXT|CAA|MX|CNAME)\s+\S+\s*==\s*\S" + JS_DOT + "*$")
@@ -92,14 +91,23 @@ class ResolutionErr:
 ResolutionValidateResult = Union[ResolutionOk, ResolutionErr]
 
 
+#: Why ``stamp_published`` is refused, as a pledge rule or as an outcome's evidence.
+STAMP_PUBLISHED_REFUSED = (
+    "stamp_published is refused until OC Stamp defines an anchor over the signed stamp: "
+    "a stamp's time is its signer's claim, so no verifier can tell whether it met the "
+    "deadline (SPEC §3.4.4)"
+)
+
+
 def _non_det(reason: str) -> ResolutionErr:
     return ResolutionErr(ok=False, code="E_RESOLUTION_NONDETERMINISTIC", reason=reason)
 
 
 def validate_resolution_query(mechanism: str, query: str) -> ResolutionValidateResult:
     """Validate ``(mechanism, query)`` against SPEC §3.4. Returns ok+mechanism
-    for the seven legitimate mechanisms with conforming queries; an error
-    otherwise. ``self_proof`` is explicitly refused per §3.4.8."""
+    for the six mechanisms a verifier can decide, with conforming queries; an
+    error otherwise. ``self_proof`` (§3.4.8) and ``stamp_published`` (§3.4.4)
+    are refused."""
     if mechanism in _REFUSED:
         return ResolutionErr(
             ok=False,
@@ -134,17 +142,14 @@ def validate_resolution_query(mechanism: str, query: str) -> ResolutionValidateR
             else _non_det("counterparty_signs query must match §3.4.2 canonical form")
         )
     if mechanism == "nostr_event_exists":
-        return (
-            ResolutionOk(ok=True, mechanism="nostr_event_exists")
-            if _NOSTR_EVENT_EXISTS_RE.fullmatch(query)
-            else _non_det("nostr_event_exists query not in §3.4.3 grammar")
-        )
+        if not _NOSTR_EVENT_EXISTS_RE.fullmatch(query):
+            return _non_det("nostr_event_exists query not in §3.4.3 grammar")
+        unreal = unreal_time(query[-20:])
+        if unreal is not None:
+            return _non_det(f"created_at_before is not a real UTC time: {unreal} (§0)")
+        return ResolutionOk(ok=True, mechanism="nostr_event_exists")
     if mechanism == "stamp_published":
-        return (
-            ResolutionOk(ok=True, mechanism="stamp_published")
-            if _STAMP_PUBLISHED_RE.fullmatch(query)
-            else _non_det("stamp_published query not in §3.4.4 grammar")
-        )
+        return _non_det(STAMP_PUBLISHED_REFUSED)
     if mechanism == "http_get_hash":
         return (
             ResolutionOk(ok=True, mechanism="http_get_hash")

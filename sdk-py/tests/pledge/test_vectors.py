@@ -94,8 +94,33 @@ def _ids() -> list[str]:
     return [name for (name, _) in VECTORS]
 
 
+# Positive vectors before OC Pledge 3.0.0, which retires them; until the spec
+# drops them, each must be refused, whatever the vector says (§3.4.4).
+STAMP_PUBLISHED_VECTORS = {
+    "v02-pledge-stamp-published.json",
+    "v09-pledge-edge-same-time.json",
+    "v12-outcome-kept-stamp-published.json",
+}
+
+
+def _expect_stamp_published_refused(vec: dict[str, Any]) -> None:
+    env = vec["expected"]["envelope"]
+    if vec["kind"] == "pledge":
+        r = verify_pledge(env, skip_signature_verification=True, skip_delegation_verification=True)
+        code = "E_PLEDGE_MALFORMED"
+    else:
+        r = verify_outcome(env, skip_signature_verification=True, skip_resolver_authorization=True)
+        code = "E_OUTCOME_MALFORMED"
+    assert not r.ok
+    assert r.code == code
+    assert r.message.startswith("E_RESOLUTION_NONDETERMINISTIC: stamp_published is refused")
+
+
 @pytest.mark.parametrize(("name", "data"), VECTORS, ids=_ids())
 def test_vector(name: str, data: dict[str, Any]) -> None:
+    if name in STAMP_PUBLISHED_VECTORS:
+        _expect_stamp_published_refused(data)
+        return
     kind = data["kind"]
     if kind == "pledge":
         _run_pledge(data)

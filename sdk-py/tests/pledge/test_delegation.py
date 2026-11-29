@@ -28,7 +28,7 @@ def _pledge(opts: dict | None = None) -> dict:
     base = {
         "swearer": "bc1qprincipal",
         "proposition": "p",
-        "resolution": {"mechanism": "chain_state", "query": "q"},
+        "resolution": {"mechanism": "chain_state", "query": "block(900000).exists"},
         "resolves_at": {"block": 100},
         "expires_at": "2099-01-01T00:00:00Z",
         "bond": {"attestation_id": "0" * 64, "min_sats": 1_000_000, "min_days": 90},
@@ -139,7 +139,14 @@ def test_check_fails_a_ceiling_without_a_whole_min_sats():
 
 def test_check_fails_mechanism_mismatch():
     r = check_pledge_create_scope(
-        _pledge({"resolution": {"mechanism": "http_get_hash", "query": "q"}}),
+        _pledge(
+            {
+                "resolution": {
+                    "mechanism": "http_get_hash",
+                    "query": f"GET https://example.com/r body_sha256 == {'b' * 64}",
+                }
+            }
+        ),
         _delegation({"scopes": ("pledge:create(mechanism=chain_state)",)}),
     )
     assert not r.ok

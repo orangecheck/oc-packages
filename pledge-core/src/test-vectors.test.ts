@@ -99,6 +99,12 @@ describe('oc-pledge-protocol test vectors', () => {
 
     for (const { name, data } of vectors) {
         describe(name, () => {
+            if (STAMP_PUBLISHED_VECTORS.has(name)) {
+                it('is refused: stamp_published has no deadline a verifier can check (§3.4.4)', async () => {
+                    await expectStampPublishedRefused(data);
+                });
+                return;
+            }
             it(data.description, async () => {
                 await runVector(name, data);
             });
@@ -124,6 +130,35 @@ describe('oc-pledge-protocol test vectors', () => {
         expect(checks.some((c) => c.expected.outcome === 'REJECT')).toBe(true);
     });
 });
+
+// Positive vectors before OC Pledge 3.0.0, which retires them; until the spec
+// drops them, each must be refused, whatever the vector says (§3.4.4).
+const STAMP_PUBLISHED_VECTORS = new Set([
+    'v02-pledge-stamp-published.json',
+    'v09-pledge-edge-same-time.json',
+    'v12-outcome-kept-stamp-published.json',
+]);
+
+async function expectStampPublishedRefused(vec: AnyVector) {
+    const env = vec.expected['envelope'];
+    const r =
+        vec.kind === 'pledge'
+            ? await verifyPledge({
+                  envelope: env as PledgeEnvelope,
+                  skipSignatureVerification: true,
+                  skipDelegationVerification: true,
+              })
+            : await verifyOutcome({
+                  envelope: env as OutcomeEnvelope,
+                  skipSignatureVerification: true,
+                  skipResolverAuthorization: true,
+              });
+    expect(r).toMatchObject({
+        ok: false,
+        code: vec.kind === 'pledge' ? 'E_PLEDGE_MALFORMED' : 'E_OUTCOME_MALFORMED',
+        message: expect.stringMatching(/^E_RESOLUTION_NONDETERMINISTIC: stamp_published is refused/),
+    });
+}
 
 async function runVector(name: string, vec: AnyVector) {
     if (vec.kind === 'pledge') return runPledgeVector(vec);
