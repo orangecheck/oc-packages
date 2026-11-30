@@ -58,7 +58,8 @@ const VECTORS: SignedVector[] = DIR
           .sort()
           .flatMap((name) => {
               const d = JSON.parse(readFileSync(join(DIR, name), 'utf8'));
-              if (!d.signature_check) return [];
+              // One ballot per vector; the ballots form (v26 on) checks OC Vote 0.3.0's anchors, read once on vote-core 3.
+              if (!d.signature_check?.ballot) return [];
               const { utxo_snapshot: utxos, expected_result: result, expected_error: error } = d.expected.tally_with_utxos;
               return [
                   {
