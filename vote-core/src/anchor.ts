@@ -70,9 +70,10 @@ export function ballotStampContent(ballot: Ballot): { hash: string; length: numb
  * `tally` takes, from every stamp copy read from every relay: the lowest height
  * among stamps whose `content.hash` is `sha256:<anchorDigest>` and whose anchor
  * `verifyAnchor` confirms. A stamp over the ballot's `ballot_id` never matches.
- * `verifyAnchor` must rebuild the stamp's id from the same object and walk its
- * OpenTimestamps proof to a block header the caller checked, returning that
- * header's height or null. It must throw when it cannot check (headers
+ * `verifyAnchor` must rebuild the stamp's id from the same object, check the
+ * stamp's signature, and only then walk its OpenTimestamps proof to a block
+ * header the caller checked, returning that header's height or null, as
+ * stamp-core `verify` does: a copy no key signed then costs no header read. It must throw when it cannot check (headers
  * unreachable), and then this rejects too, even if another copy verified: the
  * copy that could not be checked may hold the lowest anchor, and a failed
  * lookup is never a missing anchor. Never pass one copy per ballot or per `d`

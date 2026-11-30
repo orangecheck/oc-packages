@@ -106,6 +106,26 @@ describe('keyHolderJudge', () => {
         expect(asked).toEqual([...new Set(asked)]);
     });
 
+    it("passes each address's read the keys the issuer walk reaches, and the issuer read none", async () => {
+        const taken = ks('ks02');
+        const got: [string, readonly string[] | undefined][] = [];
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async (tag, issuers) => {
+                got.push([tag, issuers && (await issuers)]);
+                return tag === ISSUER_TAG ? file.issuer.lookup : taken.lookup;
+            },
+            blockHash: chain,
+        });
+        expect(await judges.judge(taken.address)).toEqual({ accept: true, reason: 'ambiguous_window' });
+        const walk = resolveIssuers(file.issuer.named, file.issuer.lookup, (h) => headers[String(h)]);
+        expect(walk.ok && walk.terms.length).toBeGreaterThan(1);
+        expect(got).toEqual([
+            [ISSUER_TAG, undefined],
+            [D_TAG_PREFIX + taken.address, walk.ok ? walk.terms.map((t) => t.address) : []],
+        ]);
+    });
+
     it('sees in a later call a takeover published after an earlier one, and a block that answers since', async () => {
         const taken = ks('ks02');
         const [binding] = taken.lookup.records;
