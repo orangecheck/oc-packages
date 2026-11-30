@@ -49,19 +49,20 @@ export type KeyHolderJudge = (address: string, evidence?: SignatureEvidence) => 
 
 export interface KeyHolderJudges {
     judge: KeyHolderJudge;
-    /** judge for each signature, in order. Each address is read once, under its own tag. */
+    /** judge for each signature, in order, in one call: each address is read once, under its own tag. */
     judgeMany: (signatures: readonly { address: string; evidence?: SignatureEvidence }[]) => Promise<SignatureVerdict[]>;
 }
 
 const SHORT: RecordLookup = { complete: false, records: [] };
 
 /**
- * A judge for one verification. It reads the issuer tag once, each address's
- * tag once, and each block once, and keeps what it read: make a new one for
- * the next verification, so a takeover since is seen. Issuer terms that do not
- * resolve leave none, so an address with a record it signed is unread and one
- * with none is plain Bitcoin (README §4). An address that cannot have a record,
- * any but a mainnet P2WPKH one, is plain Bitcoin with no read.
+ * Each call, of judge or of judgeMany, reads the issuer tag once, each
+ * address's tag once and each block once, and keeps nothing after it: a later
+ * call reads again, so it sees a takeover published since. Reads stay eight at
+ * a time across calls. Issuer terms that do not resolve leave none, so an
+ * address with a record it signed is unread and one with none is plain Bitcoin
+ * (README §4). An address that cannot have a record, any but a mainnet P2WPKH
+ * one, is plain Bitcoin with no read.
  */
 export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
     let active = 0;
@@ -88,67 +89,76 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             }
         });
 
-    const hashes = new Map<number, string | undefined>();
-    // Blocks whose read threw: the chain gave no answer, which is not a block it lacks.
-    const unanswered = new Set<number>();
-    const hash = async (h: number) => {
-        let v: unknown;
-        try {
-            v = await o.blockHash(h);
-        } catch {
-            unanswered.add(h);
-        }
-        hashes.set(h, typeof v === 'string' ? v : undefined);
-    };
-    // The resolvers are pure and take the chain synchronously: run one, read the blocks it asked for, and run it again.
-    // `unread` when the answer rests on a block the chain gave no answer for, or one never read in PASSES.
-    const withChain = async <T>(run: (blockHash: (h: number) => string | undefined) => T): Promise<{ out: T; unread: boolean }> => {
-        for (let pass = 0; ; pass++) {
-            const wanted = new Set<number>();
-            let unread = false;
-            const out = run((h) => {
-                if (!hashes.has(h)) {
-                    if (pass === PASSES) unread = true;
-                    else wanted.add(h);
-                    return undefined;
-                }
-                if (unanswered.has(h)) unread = true;
-                return hashes.get(h);
-            });
-            if (!wanted.size) return { out, unread };
-            await Promise.all([...wanted].map(hash));
-        }
-    };
+    // What one call reads, memoized for that call only.
+    const call = (): KeyHolderJudge => {
+        const hashes = new Map<number, string | undefined>();
+        // Blocks whose read threw: the chain gave no answer, which is not a block it lacks.
+        const unanswered = new Set<number>();
+        const hash = async (h: number) => {
+            let v: unknown;
+            try {
+                v = await o.blockHash(h);
+            } catch {
+                unanswered.add(h);
+            }
+            hashes.set(h, typeof v === 'string' ? v : undefined);
+        };
+        // The resolvers are pure and take the chain synchronously: run one, read the blocks it asked for, and run it again.
+        // `unread` when the answer rests on a block the chain gave no answer for, or one never read in PASSES.
+        const withChain = async <T>(run: (blockHash: (h: number) => string | undefined) => T): Promise<{ out: T; unread: boolean }> => {
+            for (let pass = 0; ; pass++) {
+                const wanted = new Set<number>();
+                let unread = false;
+                const out = run((h) => {
+                    if (!hashes.has(h)) {
+                        if (pass === PASSES) unread = true;
+                        else wanted.add(h);
+                        return undefined;
+                    }
+                    if (unanswered.has(h)) unread = true;
+                    return hashes.get(h);
+                });
+                if (!wanted.size) return { out, unread };
+                await Promise.all([...wanted].map(hash));
+            }
+        };
 
-    let terms: Promise<{ issuers: IssuerTerm[]; suspects: string[] }> | undefined;
-    const issuerTerms = () =>
-        (terms ??= read(ISSUER_TAG).then(async (lookup) => {
-            // A hand-over whose since block got no answer cannot end a term, so the walk fails; one set aside names a suspect either way.
-            const { out: r } = await withChain((blockHash) => resolveIssuers(o.issuer, reached(o.issuer, lookup), blockHash));
-            return r.ok ? { issuers: r.terms, suspects: r.suspects } : { issuers: [], suspects: [] };
-        }));
+        let terms: Promise<{ issuers: IssuerTerm[]; suspects: string[] }> | undefined;
+        const issuerTerms = () =>
+            (terms ??= read(ISSUER_TAG).then(async (lookup) => {
+                // A hand-over whose since block got no answer cannot end a term, so the walk fails; one set aside names a suspect either way.
+                const { out: r } = await withChain((blockHash) => resolveIssuers(o.issuer, reached(o.issuer, lookup), blockHash));
+                return r.ok ? { issuers: r.terms, suspects: r.suspects } : { issuers: [], suspects: [] };
+            }));
 
-    const states = new Map<string, Promise<{ out: KeyHolderState; unread: boolean }>>();
-    const state = (address: string): Promise<{ out: KeyHolderState; unread: boolean }> => {
-        let s = states.get(address);
-        if (!s) {
-            s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address)]).then(([ctx, lookup]) =>
-                withChain((blockHash) => resolveKeyHolder(address, lookup, { ...ctx, blockHash }))
-            );
-            states.set(address, s);
-        }
-        return s;
-    };
+        const states = new Map<string, Promise<{ out: KeyHolderState; unread: boolean }>>();
+        const state = (address: string): Promise<{ out: KeyHolderState; unread: boolean }> => {
+            let s = states.get(address);
+            if (!s) {
+                s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address)]).then(([ctx, lookup]) =>
+                    withChain((blockHash) => resolveKeyHolder(address, lookup, { ...ctx, blockHash }))
+                );
+                states.set(address, s);
+            }
+            return s;
+        };
 
-    const judge: KeyHolderJudge = async (address, evidence = {}) => {
-        // Bech32 in capitals is the same address; records are only ever written in lowercase.
-        const a = typeof address === 'string' ? normalizeAddress(address) : null;
-        if (a === null || !isMainnetP2wpkh(a)) return { accept: true, reason: 'unbound' };
-        const { out, unread } = await state(a);
-        // A record's since block the chain gave no answer for is not one it lacks (README §4 step 8): no verdict rests on it.
-        return unread ? { accept: false, reason: 'unread' } : judgeSignature(out, evidence);
+        return async (address, evidence = {}) => {
+            // Bech32 in capitals is the same address; records are only ever written in lowercase.
+            const a = typeof address === 'string' ? normalizeAddress(address) : null;
+            if (a === null || !isMainnetP2wpkh(a)) return { accept: true, reason: 'unbound' };
+            const { out, unread } = await state(a);
+            // A record's since block the chain gave no answer for is not one it lacks (README §4 step 8): no verdict rests on it.
+            return unread ? { accept: false, reason: 'unread' } : judgeSignature(out, evidence);
+        };
     };
-    return { judge, judgeMany: (signatures) => Promise.all(signatures.map((s) => judge(s.address, s.evidence))) };
+    return {
+        judge: (address, evidence) => call()(address, evidence),
+        judgeMany: (signatures) => {
+            const judge = call();
+            return Promise.all(signatures.map((s) => judge(s.address, s.evidence)));
+        },
+    };
 }
 
 /** Whether the caller checked a copy's proof: a proof, or null for none (Anchored). */

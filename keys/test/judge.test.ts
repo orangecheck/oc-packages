@@ -58,7 +58,7 @@ describe('keyHolderJudge', () => {
         expect(signatureCases.every((c) => c.input.issuers === undefined || c.input.issuers.length === 0)).toBe(true);
     });
 
-    it('reads the issuer tag and each address once, and judges each signature with its own evidence, in order', async () => {
+    it('reads the issuer tag and each address once per call, and judges each signature with its own evidence, in order', async () => {
         const taken = ks('ks02');
         const { reads, judges } = source(taken.address, taken.lookup);
         const free = ks('ks06');
@@ -72,8 +72,31 @@ describe('keyHolderJudge', () => {
             { accept: true, reason: 'unbound' },
             { accept: false, reason: 'before_takeover' },
         ]);
-        expect(await judges.judge(taken.address, { anchoredAt: 977002 })).toEqual({ accept: true, reason: 'before_binding' });
         expect(reads.sort()).toEqual([D_TAG_PREFIX + taken.address, D_TAG_PREFIX + free.address, ISSUER_TAG].sort());
+        // A later call reads again: nothing is kept between calls.
+        reads.length = 0;
+        expect(await judges.judge(taken.address, { anchoredAt: 977002 })).toEqual({ accept: true, reason: 'before_binding' });
+        expect(reads.sort()).toEqual([D_TAG_PREFIX + taken.address, ISSUER_TAG].sort());
+    });
+
+    it('sees in a later call a takeover published after an earlier one, and a block that answers since', async () => {
+        const taken = ks('ks02');
+        const [binding] = taken.lookup.records;
+        let served: RecordLookup = { complete: true, records: [binding] };
+        let down = true;
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async (tag) => (tag === ISSUER_TAG ? file.issuer.lookup : served),
+            blockHash: (h) => {
+                if (down && h === 977000) throw new Error('explorer down');
+                return chain(h);
+            },
+        });
+        expect(await judges.judge(taken.address, { madeAfter: 977105 })).toEqual({ accept: false, reason: 'unread' });
+        down = false;
+        expect(await judges.judge(taken.address, { madeAfter: 977105 })).toEqual({ accept: false, reason: 'orangecheck_held' });
+        served = taken.lookup;
+        expect(await judges.judge(taken.address, { madeAfter: 977105 })).toEqual({ accept: true, reason: 'after_takeover' });
     });
 
     it('takes an address read that throws as short of the floor: unread, never plain Bitcoin', async () => {
@@ -172,7 +195,11 @@ describe('keyHolderJudge', () => {
                 }),
         });
         const addresses = Array.from({ length: 20 }, (_, i) => addressFromPrivateKey(sha256(utf8(`judge reads ${i}`)), 'p2wpkh'));
-        const all = judges.judgeMany(addresses.map((address) => ({ address })));
+        // Two calls at once share the eight.
+        const all = Promise.all([
+            judges.judgeMany(addresses.slice(0, 10).map((address) => ({ address }))),
+            judges.judgeMany(addresses.slice(10).map((address) => ({ address }))),
+        ]).then((v) => v.flat());
         for (let i = 0; i < 100 && (pending.length || now); i++) {
             pending.splice(0).forEach((go) => go());
             await new Promise((r) => setTimeout(r, 0));
