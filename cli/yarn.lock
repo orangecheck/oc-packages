@@ -240,10 +240,10 @@
     "@noble/hashes" "^1.8.0"
     "@scure/base" "^1.2.6"
 
-"@orangecheck/chat-core@^0.2.8":
-  version "0.2.8"
-  resolved "https://registry.yarnpkg.com/@orangecheck/chat-core/-/chat-core-0.2.8.tgz#e47b36dc8a00102fa92f027e64c75e2b7da8026f"
-  integrity sha512-tcfaumQxyjvbpO27jziacY9NMrDpta0gZvBug7833VjgCHLCKTneaHWW5eqicTlkIbGYFkU0SY3JHSi+t2NU9g==
+"@orangecheck/chat-core@^0.3.1":
+  version "0.3.1"
+  resolved "https://registry.yarnpkg.com/@orangecheck/chat-core/-/chat-core-0.3.1.tgz#5c40fb3398e5c577f3b80548f9bf976b73ba9c7f"
+  integrity sha512-pN6SbYgmJCMLh0axFBmtjFhA7zIO5mFRYaT3oa4aUhp68hMaswSYjNBHrreVm5RBY7TLOYTEbqzo0QwIvNiBfA==
   dependencies:
     "@noble/curves" "^1.9.7"
     "@noble/hashes" "^1.8.0"

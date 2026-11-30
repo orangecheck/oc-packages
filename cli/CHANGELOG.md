@@ -9,6 +9,17 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-01
+
+### Dependencies
+
+- `@orangecheck/chat-core` ^0.3.1: `oc chat` counts a channel version, the
+  genesis included, only by an authorized copy whose binding is live, so a
+  channel can resolve to an earlier version, or to none, than it did in
+  0.5.7 (OC Chat 0.6.0 SPEC §8.3.1). A liveness read with no answer for any
+  authorized copy is a can't-tell, not only the tip's.
+- `@orangecheck/me-client` ^0.66.0.
+
 ## [0.5.7] — 2026-11-24
 
 ### Dependencies
