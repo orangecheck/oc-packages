@@ -9,6 +9,19 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [3.0.0] — 2026-11-29
 
+### Changed — the federation codes are the spec's (FEDERATION.md §3.3, vectors v20–v24)
+
+**Breaking.** A refused federation delegation or revocation carries the code its
+vector names, and `AgentErrorCode` lists those codes in place of the old ones:
+
+| Before                        | Now                                 |
+| ----------------------------- | ----------------------------------- |
+| `E_THRESHOLD_NOT_MET`         | `E_FEDERATION_BELOW_THRESHOLD`      |
+| `E_DUPLICATE_GUARDIAN`        | `E_FEDERATION_DUPLICATE_GUARDIAN`   |
+| `E_UNKNOWN_GUARDIAN`          | `E_FEDERATION_UNKNOWN_GUARDIAN`     |
+| `E_BAD_FEDERATION_DESCRIPTOR` | `E_FEDERATION_DESCRIPTOR_MISMATCH`  |
+| `E_THRESHOLD_MISMATCH`        | `E_FEDERATION_THRESHOLD_MISMATCH`   |
+
 ### Changed — an anchor covers the signed envelope (oc-agent-protocol 2.0.0)
 
 **Breaking.** An audit can give a different result for the same envelopes, and
