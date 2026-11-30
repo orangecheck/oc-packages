@@ -43,7 +43,7 @@ import {
     shown,
     signatureVerifies,
 } from './guards.js';
-import { checkKeyHolder, judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
+import { checkKeyHolder, checkNoKeyHolder, judgeKeyHolders, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 import { revocationFlags } from './reason.js';
 import { delegationWindowError } from './verify.js';
 
@@ -377,7 +377,10 @@ export async function verifyFederationDelegation(
     if (input.keyHolder) {
         const judge = input.keyHolder;
         const m = parseThreshold(env.principal.descriptor.threshold)!.m;
-        const checks = await Promise.all(env.sig.signatures.map((s) => judgeKeyHolder(judge, s.guardian_address, {})));
+        const checks = await judgeKeyHolders(
+            judge,
+            env.sig.signatures.map((s) => ({ address: s.guardian_address, evidence: {} }))
+        );
         const accepted = checks.filter((c) => c.status === 'accepted');
         const unread = checks.filter((c) => c.status === 'unread').length;
         if (accepted.length + unread < m) {
@@ -485,8 +488,10 @@ async function verifyRevocationOf(
 // Revocation under a federation principal (FEDERATION.md §4)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface VerifyFederationRevocationInput extends VerifyFederationBase {
+export interface VerifyFederationRevocationInput extends Omit<VerifyFederationBase, 'keyHolder'> {
     envelope: FederationRevocationEnvelope;
+    /** A revocation is never judged (KEY-HOLDER.md §8): any keyHolder is a TypeError. */
+    keyHolder?: undefined;
     /** The delegation being revoked. Its federation is the one that may revoke it. */
     delegation: FederationDelegationEnvelope;
 }
@@ -495,6 +500,7 @@ export async function verifyFederationRevocation(
     input: VerifyFederationRevocationInput
 ): Promise<FederationVerifyResult> {
     if (!isPlainObject(input)) return fail('E_MALFORMED', 'verifyFederationRevocation takes an options object');
+    checkNoKeyHolder(input, 'verifyFederationRevocation');
     const env = input.envelope;
     if (!isPlainObject(env)) return fail('E_MALFORMED', 'the revocation must be an object');
     if (!isHex64(env.delegation_id)) return fail('E_MALFORMED', 'delegation_id must be 64-hex');

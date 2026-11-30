@@ -570,15 +570,19 @@ abandonments, and ochk.io sign-in.
 **One call for a verifier** (`keyHolderJudge`). A verifier passes the first
 issuer, its own relay read and its own header chain, and gets `judge(address,
 evidence)`, which reads and resolves the address and returns the verdict
-above, and `judgeMany`, the same for a list of signatures. `read(tag)` returns
+above, and `judgeMany`, the same for a list of signatures. `judge` carries
+`judgeMany` too, so a verb's core passed only `judge` judges every signature
+of one verification (a tally's ballots, a delegation chain, a federation's
+guardians) in one call. `read(tag)` returns
 every copy relays served under one `t` tag (`oc-attest-key:<address>`, or
 `ISSUER_TAG`) with each copy's proof checked (`Anchored`), and whether the
 read reached the floor; a read that throws is short of the floor.
 `blockHash(height)` may be async; one that throws gives no answer, which is
 not a block the chain lacks, so a verdict resting on it is `unread`, and a
 hand-over it would place ends no term, which leaves no terms. Each call,
-`judge` or `judgeMany`, reads the issuer tag once and each address's tag once,
-each tag on its own, so a flood under one address cannot cut another's read.
+`judge` or `judgeMany`, reads the issuer tag once, each address's tag once and
+each block once, each tag on its own, so a flood under one address cannot cut
+another's read.
 Reads stay eight at a time across calls. A call keeps nothing once it ends,
 so a later one sees a takeover published since. Issuer terms that do not
 resolve leave none: an address with a record it signed is then `unread`, and

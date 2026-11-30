@@ -15,9 +15,10 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - `keyHolderJudge({ issuer, read, blockHash })` (README §5): the key-holder
   rule as one call a verifier makes, `judge(address, evidence)` and
   `judgeMany(signatures)`, over the caller's own relay read and header chain.
-  Each call, `judge` or `judgeMany`, reads the issuer tag and each address's
-  tag once and keeps nothing after, so a later call sees a takeover published
-  since. It reads each tag on its own and eight at a time across calls, takes
+  `judge` carries `judgeMany`, so a core passed only `judge` judges a whole
+  verification's signatures in one call. Each call, `judge` or `judgeMany`,
+  reads the issuer tag, each address's tag and each block once and keeps
+  nothing after, so a later call sees a takeover published since. It reads each tag on its own and eight at a time across calls, takes
   a read that throws as short of the floor, and checks only the issuer
   hand-overs out of a key the first issuer reaches. A block read that throws
   is no answer, never a block the chain lacks: a verdict resting on one is

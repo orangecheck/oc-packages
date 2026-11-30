@@ -56,4 +56,10 @@ describe("keys' judge fits each core's structural type", { timeout: 60_000 }, ()
         const errors = compile(probe(`async (address: string, evidence: { anchoredAt: string }) => judge(address, {})`));
         expect(errors).toHaveLength(Object.keys(CORES).length);
     });
+
+    it("fails to compile a judgeMany that does not fit, in each core that batches through it", () => {
+        const errors = compile(probe(`Object.assign(async (address: string) => judge(address), { judgeMany: async (s: readonly { address: number }[]) => [] })`));
+        // agent-core, vote-core and chat-core judge many signatures in one verification; the others type no judgeMany.
+        expect(errors).toHaveLength(3);
+    });
 });

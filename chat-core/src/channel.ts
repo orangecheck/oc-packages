@@ -30,7 +30,7 @@ import { readPages, type Filter, type PageBounds, type PagedRead } from '@orange
 import { isValidAttachment, type Attachment } from './attachment';
 import { b64urlNoPad, canonicalBytes } from './canonical';
 import { signedBy, verifyNostrEvent, type NostrEvent } from './event';
-import { checkKeyHolder, judgeKeyHolder, type KeyHolderJudge } from './key-holder';
+import { checkKeyHolder, judgeKeyHolder, judgeKeyHolders, type KeyHolderEvidence, type KeyHolderJudge } from './key-holder';
 import {
     answeredEvents,
     meetsReadFloor,
@@ -1151,23 +1151,42 @@ export async function verifyChannelPosts(
     opts: Pick<VerifyPostOpts, 'tipHeight' | 'verifyBip322' | 'verifyOnChain' | 'keyHolder'> & { isBound: IsBound }
 ): Promise<ChannelPosts> {
     checkKeyHolder(opts, 'verifyChannelPosts');
-    const removed = new Set<string>();
-    const byPostId = new Map<string, ChannelPost>();
-    const unchecked = new Set<string>();
-    let removalsUnread = false;
+    const judge = opts.keyHolder;
+    // With a judge, each post's control signature is asked for as its post is read, and all of them are judged in one
+    // call after. The judge is a post's last check, so its verdict decides a post that reached it.
+    const read: { ev: NostrEvent; content: PostContent; v: PostVerify | 'unread'; asked?: number }[] = [];
+    const asked: { address: string; evidence: KeyHolderEvidence }[] = [];
     for (const ev of events) {
         const content = parsePost(ev);
         if (!content || content.channel_id !== descriptor.channel_id) continue;
         const controlSig = ev.tags.find((t) => t[0] === 'control_sig')?.[1];
-        let v: PostVerify;
+        const post: (typeof read)[number] = { ev, content, v: 'unread' };
+        const ask: KeyHolderJudge = async (address, evidence) => {
+            post.asked = asked.push({ address, evidence }) - 1;
+            return { accept: true, reason: 'asked' };
+        };
         try {
-            v = await verifyPost(content, descriptor, {
+            post.v = await verifyPost(content, descriptor, {
                 ...opts,
+                ...(judge ? { keyHolder: ask } : {}),
                 event: ev,
                 ...(controlSig ? { controlSig } : {}),
             });
         } catch (e) {
             if (!(e instanceof UnansweredReadError)) throw e;
+        }
+        read.push(post);
+    }
+    const checks = judge ? await judgeKeyHolders(judge, asked) : [];
+    const removed = new Set<string>();
+    const byPostId = new Map<string, ChannelPost>();
+    const unchecked = new Set<string>();
+    let removalsUnread = false;
+    for (const { ev, content, asked: i, ...post } of read) {
+        const k = i === undefined ? undefined : checks[i]!.status;
+        const v: PostVerify | 'unread' =
+            k === 'refused' ? { ok: false, error: 'E_CHAN_FLOOR' } : k === 'unread' ? 'unread' : post.v;
+        if (v === 'unread') {
             unchecked.add(postId(content));
             if (typeof content.removes === 'string') removalsUnread = true;
             continue;

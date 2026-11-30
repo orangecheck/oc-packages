@@ -79,6 +79,33 @@ describe('keyHolderJudge', () => {
         expect(reads.sort()).toEqual([D_TAG_PREFIX + taken.address, ISSUER_TAG].sort());
     });
 
+    it('carries judgeMany on judge, the same one call for many signatures', async () => {
+        const taken = ks('ks02');
+        const { reads, judges } = source(taken.address, taken.lookup);
+        expect(judges.judge.judgeMany).toBe(judges.judgeMany);
+        const out = await judges.judge.judgeMany([{ address: taken.address }, { address: taken.address, evidence: { anchoredAt: 977100 } }]);
+        expect(out).toEqual([
+            { accept: true, reason: 'ambiguous_window' },
+            { accept: false, reason: 'before_takeover' },
+        ]);
+        expect(reads.filter((t) => t === ISSUER_TAG)).toHaveLength(1);
+    });
+
+    it('reads each block once in one call, however many addresses ask for it', async () => {
+        const taken = ks('ks02');
+        const asked: number[] = [];
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            // A second address served the same records asks for the same blocks.
+            read: async (tag) => (tag === ISSUER_TAG ? file.issuer.lookup : taken.lookup),
+            blockHash: (h) => (asked.push(h), chain(h)),
+        });
+        const other = addressFromPrivateKey(sha256(utf8('a second address')), 'p2wpkh');
+        await judges.judgeMany([{ address: taken.address }, { address: other }, { address: taken.address, evidence: { anchoredAt: 977100 } }]);
+        expect(asked.length).toBeGreaterThan(0);
+        expect(asked).toEqual([...new Set(asked)]);
+    });
+
     it('sees in a later call a takeover published after an earlier one, and a block that answers since', async () => {
         const taken = ks('ks02');
         const [binding] = taken.lookup.records;
