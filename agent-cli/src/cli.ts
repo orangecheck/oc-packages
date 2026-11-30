@@ -62,7 +62,7 @@ program
     )
     .option(
         '--as-of-signed-at',
-        "audit a past action as of its own signed_at instead of now; that time is the agent's claim unless anchored",
+        "audit a past action as of its own signed_at instead of now; that time is the agent's own claim, and an anchor shows only that the signature existed by its block",
         false
     )
     .action(
@@ -421,7 +421,7 @@ function counted<T extends { ok: boolean; revocationsSkipped?: number }>(
     };
 }
 
-type AsOf = { basis: 'now'; now: string } | { basis: 'signed_at'; signedAt: string; anchored: boolean };
+type AsOf = { basis: 'now'; now: string } | { basis: 'signed_at'; signedAt: string; anchor: { height: number } | null };
 
 function report(
     result:
@@ -459,9 +459,8 @@ function report(
         if (notA > 0) notes.push(`${entries(notA)} in --revocations are not revocations`);
         if (asOf?.basis === 'signed_at') {
             notes.push(
-                asOf.anchored
-                    ? `checked as of signed_at ${asOf.signedAt}, fixed by a verified anchor`
-                    : `checked as of signed_at ${asOf.signedAt}, which is the agent's own claim (no verified anchor)`
+                `checked as of signed_at ${asOf.signedAt}, which is the agent's own claim` +
+                    (asOf.anchor ? `; its signature existed by block ${asOf.anchor.height}` : ' (no verified anchor)')
             );
         }
         if (asJson) {
@@ -498,8 +497,11 @@ function die(asJson: boolean, code: string, message: string): never {
     if (asJson) {
         console.error(JSON.stringify({ ok: false, code, message }));
     } else {
-        console.error(`REJECTED · ${code}`);
+        // Returned only once every other check passed: neither accepted nor refused (SPEC §9.3).
+        const unplaced = code === 'E_REVOCATION_UNPLACED';
+        console.error(`${unplaced ? 'UNDECIDED' : 'REJECTED'} · ${code}`);
         console.error(`  ${message}`);
+        if (unplaced) console.error('  every other check passed; when the revocation was signed is unknown');
     }
     process.exit(1);
 }

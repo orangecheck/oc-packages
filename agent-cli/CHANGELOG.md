@@ -9,6 +9,23 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-01
+
+### Changed — on agent-core 3 (oc-agent-protocol 2.0.0)
+
+- `verify --as-of-signed-at` orders a revocation by anchors only (SPEC
+  §9.3), and this CLI verifies none. A revocation dated at or before the
+  action gives `E_REVOCATION_UNPLACED`, printed `UNDECIDED`, not `REJECTED`:
+  every other check passed and when the revocation was signed is unknown.
+  One dated after the action has no effect. Without `--as-of-signed-at` a
+  revocation still refuses every action.
+- `as_of` in `--json` output is `{ basis: 'signed_at', signedAt, anchor }`,
+  `anchor` being `{ height }` or null; `anchored` is gone. The note says
+  signed_at is the agent's own claim either way: an anchor shows only that
+  the signature existed by its block.
+- Requires `@orangecheck/agent-core` `^3.0.1` and `@orangecheck/bip322`
+  `^1.3.0`.
+
 ## [0.3.5] — 2026-11-02
 
 ### Fixed

@@ -9,7 +9,27 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
-- _(no pending changes)_
+## [0.7.0] — 2026-12-01
+
+### Changed — on agent-core 3 (oc-agent-protocol 2.0.0)
+
+**Breaking**, through what this package re-exports:
+
+- `verifyActionAsOfSignedAt` orders an action against a revocation by
+  anchors over the signed envelopes (SPEC §9.3). A revocation with no
+  verified anchor, dated at or before the action, gives
+  `E_REVOCATION_UNPLACED`, revocation time unknown; dated after, it has no
+  effect. `asOf.anchored` is gone: `asOf.anchor` is the block the action's
+  signature existed by, or null.
+- `AgentErrorCode` carries the spec's federation codes
+  (`E_FEDERATION_BELOW_THRESHOLD` and four more) in place of the old ones.
+- Requires `@orangecheck/agent-core` `^3.0.1`.
+
+### Added
+
+- `actionAnchorDigest` and `revocationAnchorDigest`, the digest an OTS proof
+  must commit to for an envelope (SPEC §5.6), so a signer can anchor what it
+  signed. A proof over an envelope's `id` anchors nothing.
 
 ## [0.6.0] — 2026-10-25
 
