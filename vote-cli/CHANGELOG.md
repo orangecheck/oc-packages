@@ -13,7 +13,7 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ### Changed
 
-- On `@orangecheck/vote-core` 3.0.0 (OC Vote 0.3.0, SPEC §4.6, §7.4). A ballot
+- On `@orangecheck/vote-core` 3.0.1 (OC Vote 0.3.0, SPEC §4.6, §7.4). A ballot
   this CLI casts in an anchored poll is stamped over the signed ballot, its
   signature in canonical text. `oc-vote tally` looks up stamps by the anchor
   digest of each copy whose signature verifies, so a copy that fails adds no
