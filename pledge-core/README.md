@@ -163,6 +163,10 @@ For block-typed `resolves_at`, supply `chain.tip_height` and `chain.tip_time` so
 
 Pass every outcome you verified, in any order: the first as `outcome`, the rest as `contradictoryOutcomes`. Only the pledge's resolver settles it (the counterparty under `counterparty_signs`, else the deterministic computation). On a `counterparty_signs` pledge the swearer may counter-claim (`verifyOutcome` marks it `counterClaim: true`): any time before `expires_at` it can make the pledge `disputed`, but it never settles it. The resolver's own contradiction counts only when dated before the earliest settling outcome's `dispute_window_ends_at`. With no dispute mechanism, a dispute times out to `expired_unresolved` at `expires_at`.
 
+### Check key holders (optional, OC Pledge 3.1.0)
+
+Pass `keyHolder`, a judge such as `@orangecheck/keys` `keyHolderJudge(...).judge`, to `verifyPledge`, `verifyPledgeAsOfSwornAt`, `verifyOutcome` and `verifyAbandonment`, and each applies OC Attest KEY-HOLDER.md §8 to its signature with no evidence, since none of the three carries an anchored time (SPEC §9.1 steps 4, 6, 7; §11 item 16). The pledge is judged for the address it verified under, `agent_address` on the agent path, else `swearer.address`; a signed outcome for `resolved_by`; an abandonment for its swearer. A refusal fails the check: `E_PLEDGE_KEY_HOLDER_REFUSED` (the pledge does not verify), `E_OUTCOME_KEY_HOLDER_REFUSED` or `E_ABANDONMENT_KEY_HOLDER_REFUSED` (leave that envelope out, as any that fails). Each result carries `keyHolder`: `unchecked` without a judge, `unread` when the signer's records could not be read, else `accepted`. Keep an unread envelope, never drop it, and pass every check to `classifyState` as `keyHolders`: any `unread` gives `unchecked`, and its return type is then `JudgedPledgeState`. Without `keyHolder`, never report key holders as checked.
+
 ## Bond verification
 
 ```ts

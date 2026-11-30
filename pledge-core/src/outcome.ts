@@ -11,6 +11,7 @@ import {
     readOutcomeInput,
     validateOutcomeInput,
 } from './canonical.js';
+import { judgeKeyHolder, type KeyHolderCheck } from './key-holder.js';
 import {
     ENVELOPE_VERSION,
     type CreateOutcomeInput,
@@ -168,6 +169,9 @@ export function wrapOutcomeEnvelope(
 
 export async function verifyOutcome(input: VerifyOutcomeInput): Promise<VerifyOutcomeResult> {
     const env = input.envelope;
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError('verifyOutcome: keyHolder must be a function');
+    }
 
     if (env.v !== ENVELOPE_VERSION) {
         return err('E_UNSUPPORTED_VERSION', `outcome envelope v=${env.v} not supported`);
@@ -244,6 +248,16 @@ export async function verifyOutcome(input: VerifyOutcomeInput): Promise<VerifyOu
         }
     }
 
+    // SPEC §9.1 step 6: a signed outcome's key holder, for resolved_by, with no evidence.
+    let keyHolder: KeyHolderCheck = { status: 'unchecked' };
+    if (requiresSig && input.keyHolder) {
+        const k = await judgeKeyHolder(input.keyHolder, env.resolved_by, {});
+        if (k.status === 'refused') {
+            return err('E_OUTCOME_KEY_HOLDER_REFUSED', `the key holder of ${env.resolved_by} refuses the outcome (${k.reason})`);
+        }
+        keyHolder = k;
+    }
+
     const result: VerifyOutcomeOk = {
         ok: true,
         envelope: env,
@@ -251,6 +265,7 @@ export async function verifyOutcome(input: VerifyOutcomeInput): Promise<VerifyOu
         id: env.id,
         recomputeRequired: !requiresSig,
         counterClaim: input.pledge ? isCounterClaim(env, input.pledge) : false,
+        keyHolder,
     };
     return result;
 }

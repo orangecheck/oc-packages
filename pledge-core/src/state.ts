@@ -23,12 +23,18 @@
 
 import type {
     ClassifyStateInput,
+    JudgedClassifyStateInput,
+    JudgedPledgeState,
     OutcomeEnvelope,
     PledgeEnvelope,
     PledgeState,
 } from './types.js';
 
-export function classifyState(input: ClassifyStateInput): PledgeState {
+export function classifyState(input: JudgedClassifyStateInput): JudgedPledgeState;
+export function classifyState(input: ClassifyStateInput): PledgeState;
+export function classifyState(input: ClassifyStateInput | JudgedClassifyStateInput): JudgedPledgeState {
+    // SPEC §11 item 16: an unread key holder is never ignored, so no state rests on it.
+    if (input.keyHolders?.some((k) => k.status === 'unread')) return 'unchecked';
     const { pledge, now } = input;
     const nowMs = parseUtc(now);
 

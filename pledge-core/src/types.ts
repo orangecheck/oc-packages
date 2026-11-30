@@ -1,5 +1,9 @@
 // Wire types for OC Pledge v0.1 envelopes. SPEC.md §3, §4, §5.
 
+import type { KeyHolderCheck, KeyHolderJudge } from './key-holder.js';
+
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
+
 export const ENVELOPE_VERSION = 1 as const;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -322,6 +326,15 @@ export interface VerifyPledgeInput {
      * decide this.
      */
     now?: Date;
+    /**
+     * Optional (3.9.0, SPEC §11 item 16): a key-holder judge, such as
+     * @orangecheck/keys `keyHolderJudge(...).judge`. The pledge's signature is
+     * judged for the address it verified under, `agent_address` on the §7.3
+     * path, else `swearer.address`, with no evidence. A refusal is
+     * `E_PLEDGE_KEY_HOLDER_REFUSED`; records that could not be read give
+     * `keyHolder: { status: 'unread' }`, and the state is then unchecked.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 /** An audit of a past pledge as of its own sworn_at: no `now`. See verifyPledgeAsOfSwornAt. */
@@ -399,6 +412,14 @@ export interface VerifyOutcomeInput {
      */
     verifyBip322?: VerifyBip322;
     skipSignatureVerification?: boolean;
+    /**
+     * Optional (3.9.0, SPEC §9.1 step 6): judge a signed outcome for
+     * `resolved_by` with no evidence. A refusal is
+     * `E_OUTCOME_KEY_HOLDER_REFUSED`: ignore the outcome for classification.
+     * Unread is `keyHolder: { status: 'unread' }`: keep the outcome, and
+     * the state is unchecked.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 export interface VerifyAbandonmentInput {
@@ -418,6 +439,14 @@ export interface VerifyAbandonmentInput {
     skipPledgeBinding?: boolean;
     verifyBip322?: VerifyBip322;
     skipSignatureVerification?: boolean;
+    /**
+     * Optional (3.9.0, SPEC §9.1 step 7): judge the abandonment for its
+     * signer, the swearer, with no evidence. A refusal is
+     * `E_ABANDONMENT_KEY_HOLDER_REFUSED`: ignore it for classification.
+     * Unread is `keyHolder: { status: 'unread' }`: keep it, and the state is
+     * unchecked.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 export type PledgeErrorCode =
@@ -425,6 +454,7 @@ export type PledgeErrorCode =
     | 'E_PLEDGE_MALFORMED'
     | 'E_PLEDGE_BAD_ID'
     | 'E_PLEDGE_BAD_SIG'
+    | 'E_PLEDGE_KEY_HOLDER_REFUSED'
     | 'E_RESOLUTION_UNKNOWN'
     | 'E_RESOLUTION_NONDETERMINISTIC'
     | 'E_BOND_NOT_FOUND'
@@ -437,9 +467,11 @@ export type PledgeErrorCode =
     | 'E_OUTCOME_BAD_SIG'
     | 'E_OUTCOME_EVIDENCE_MISMATCH'
     | 'E_OUTCOME_RESOLVER_UNAUTHORIZED'
+    | 'E_OUTCOME_KEY_HOLDER_REFUSED'
     | 'E_ABANDONMENT_MALFORMED'
     | 'E_ABANDONMENT_BAD_ID'
     | 'E_ABANDONMENT_BAD_SIG'
+    | 'E_ABANDONMENT_KEY_HOLDER_REFUSED'
     | 'E_DELEGATION_NOT_FOUND'
     | 'E_DELEGATION_SCOPE_VIOLATED'
     | 'E_DELEGATION_EXPIRED';
@@ -455,6 +487,8 @@ export interface VerifyPledgeOk {
      * claims; `anchored` is false because only its signer says so.
      */
     asOf: { basis: 'now'; now: string } | { basis: 'sworn_at'; swornAt: string; anchored: boolean };
+    /** SPEC §11 item 16: `unchecked` without a judge. `unread` makes the pledge's state unchecked. */
+    keyHolder: KeyHolderCheck;
 }
 
 export interface VerifyOutcomeOk {
@@ -476,6 +510,8 @@ export interface VerifyOutcomeOk {
      * Always false when verifyOutcome was not given the pledge.
      */
     counterClaim: boolean;
+    /** SPEC §9.1 step 6: `unchecked` without a judge, and for an unsigned deterministic outcome. */
+    keyHolder: KeyHolderCheck;
 }
 
 export interface VerifyAbandonmentOk {
@@ -483,6 +519,8 @@ export interface VerifyAbandonmentOk {
     envelope: AbandonmentEnvelope;
     canonicalMessage: string;
     id: string;
+    /** SPEC §9.1 step 7: `unchecked` without a judge. */
+    keyHolder: KeyHolderCheck;
 }
 
 export interface VerifyErr {
@@ -506,6 +544,9 @@ export type PledgeState =
     | 'broken'
     | 'disputed'
     | 'expired_unresolved';
+
+/** A state, or `unchecked` when a signature it rests on has a key holder that could not be read (SPEC §11 item 16). */
+export type JudgedPledgeState = PledgeState | 'unchecked';
 
 export interface ClassifyStateInput {
     pledge: PledgeEnvelope;
@@ -537,6 +578,18 @@ export interface ClassifyStateInput {
      * `expired_unresolved` at `expires_at`.
      */
     contradictoryOutcomes?: OutcomeEnvelope[];
+    /** Only in JudgedClassifyStateInput: key-holder checks widen what classifyState can return. */
+    keyHolders?: undefined;
+}
+
+/**
+ * ClassifyStateInput with the key-holder checks of the pledge and of every
+ * outcome and abandonment that verified for it (3.9.0, SPEC §11 item 16):
+ * any `unread` makes the state `unchecked`. Refused envelopes are already out,
+ * since their checks failed.
+ */
+export interface JudgedClassifyStateInput extends Omit<ClassifyStateInput, 'keyHolders'> {
+    keyHolders: KeyHolderCheck[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
