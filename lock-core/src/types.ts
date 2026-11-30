@@ -1,5 +1,9 @@
 // Wire types for OC Lock v2 envelopes. See SPEC.md §4.
 
+import type { KeyHolderCheck, KeyHolderJudge } from './key-holder.js';
+
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
+
 export const ENVELOPE_VERSION = 2 as const;
 
 /** SPEC §3.5: a device record is revoked by republishing it with `device_pk`
@@ -98,6 +102,13 @@ export interface UnsealInput {
     verifyBip322?: (msg: string, signatureB64: string, address: string) => Promise<boolean>;
     /** Skip sender signature verification. Default false; true only for self-seals. */
     skipSenderVerification?: boolean;
+    /**
+     * Optional (1.6.0): judge the verified sender signature under OC Attest
+     * KEY-HOLDER.md §8 with no evidence (SPEC §4.3 step 2, OC Lock 2.7.0), as
+     * @orangecheck/keys `keyHolderJudge(...).judge` does. A refused or unread
+     * sender still opens, with `authenticated: false`.
+     */
+    keyHolder?: KeyHolderJudge;
     /** Current time; defaults to Date.now(). Used for expiry enforcement. */
     now?: () => Date;
 }
@@ -112,5 +123,12 @@ export interface UnsealResult {
      * `sender` is an unauthenticated claim and must be shown as one.
      */
     authenticated: boolean;
+    /**
+     * What the key-holder judge said of the sender (1.6.0). `refused` or
+     * `unread` leaves `authenticated` false: show `from.address` as a claim,
+     * and for `unread` check again later. `unchecked` with no judge, or when
+     * the signature was not verified.
+     */
+    keyHolder: KeyHolderCheck | { status: 'refused'; reason: string };
     matchedDeviceId: string;
 }

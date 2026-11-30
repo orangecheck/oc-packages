@@ -17,6 +17,7 @@ import {
 } from '@orangecheck/lock-crypto';
 
 import { canonicalBytes, canonicalize, type JsonValue } from './canonical.js';
+import { judgeKeyHolder } from './key-holder.js';
 import {
     ENVELOPE_VERSION,
     REVOKED_DEVICE_PK,
@@ -224,15 +225,19 @@ export async function unseal(input: UnsealInput): Promise<UnsealResult> {
         );
     }
 
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw makeError('E_MALFORMED', 'keyHolder must be a function');
+    }
+
     // Verify sender signature unless caller opts out (self-seal).
-    let authenticated = false;
+    let verified = false;
     if (!input.skipSenderVerification) {
         if (!input.verifyBip322) {
             throw makeError('E_BAD_SIG', 'no bip322 verifier supplied');
         }
         const ok = await input.verifyBip322(env.id, env.sig.value, env.sig.pubkey);
         if (!ok) throw makeError('E_BAD_SIG', 'sender signature did not verify');
-        authenticated = true;
+        verified = true;
     }
 
     // Find our recipient entry.
@@ -274,11 +279,17 @@ export async function unseal(input: UnsealInput): Promise<UnsealResult> {
     }
     zeroize(content_key);
 
+    // SPEC §4.3 step 2 (2.7.0), judged once it opens: a refused or unread sender opens unauthenticated.
+    let keyHolder: UnsealResult['keyHolder'] = { status: 'unchecked' };
+    if (verified && input.keyHolder) keyHolder = await judgeKeyHolder(input.keyHolder, env.sig.pubkey, {});
+    const authenticated = verified && (keyHolder.status === 'unchecked' || keyHolder.status === 'accepted');
+
     return {
         payload,
         envelopeId: env.id,
         sender: env.from,
         authenticated,
+        keyHolder,
         matchedDeviceId: mine.device_id,
     };
 }

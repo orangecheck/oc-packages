@@ -9,6 +9,20 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-11-30
+
+### Added — an optional sender key-holder check (oc-lock-protocol 2.7.0)
+
+- `unseal({ keyHolder })` judges a verified sender signature under OC Attest
+  KEY-HOLDER.md §8 with no evidence (SPEC §4.3 step 2), once the envelope has
+  opened, so one that fails costs no read. A refused or unread sender still
+  opens, with `authenticated: false`. A judge that throws, or answers no
+  verdict, is unread. A `keyHolder` that is not a function is `E_MALFORMED`.
+- `UnsealResult.keyHolder`: `accepted`, `refused` or `unread`, and
+  `{ status: 'unchecked' }` without a judge or when sender verification was
+  skipped. `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys`
+  is installed; keys' own tests check that its `keyHolderJudge` fits it.
+
 ## [1.5.1] — 2026-11-08
 
 ### Dependencies

@@ -38,7 +38,7 @@ const plaintext = new TextDecoder().decode(result.payload);
 ## Exports
 
 - `seal(input)` → `LockEnvelope`
-- `unseal(input)` → `{ payload, envelopeId, sender, matchedDeviceId }`
+- `unseal(input)` → `{ payload, envelopeId, sender, authenticated, keyHolder, matchedDeviceId }`. Pass `keyHolder`, a judge such as `@orangecheck/keys` `keyHolderJudge(...).judge`, and a sender whose signature verifies is judged under OC Attest KEY-HOLDER.md §8 with no evidence (SPEC §4.3 step 2, OC Lock 2.7.0). A refused or unread sender still opens, with `authenticated: false`: show `from.address` as a claim, and for `unread` check again later. `keyHolder` is `{ status: 'unchecked' }` without a judge or when the signature was skipped.
 - `computeEnvelopeId(envelope)` → the id bytes `unseal` checks and the signature covers (hex-encode to compare with `envelope.id`)
 - `canonicalize(value)` / `canonicalBytes(value)` — RFC 8785 JSON canonicalization with OC Lock's `recipients[]` sort rule
 - `LockError` — typed error class with protocol-defined `code`
