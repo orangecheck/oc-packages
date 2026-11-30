@@ -7,6 +7,31 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.1.0] — 2026-11-30
+
+### Added — an optional key-holder check (OC Vote 0.4.0, SPEC §8 steps 1a, 2a, 5a; §10 items 10–11)
+
+- `tally({ keyHolder })` judges signatures under OC Attest KEY-HOLDER.md §8:
+  the poll for `creator` with no evidence, and each ballot for `voter` with
+  its anchor height as `anchoredAt` in an anchored poll, none otherwise. A
+  refused poll throws `E_KEY_HOLDER_REFUSED`; an unread one gives
+  `{ state: 'unread', poll: 'key_holder_unread' }` with no count. A refused
+  ballot is dropped; an unread one is pending, never dropped and never counted.
+- A voter whose pending ballots could change its option is left out of
+  `turnout`, `tallies` and `counted`. The result keeps its state only when the
+  leading option holds whichever of them are read, with those voters under
+  `unread` (`key_holder_unread`) beside settled figures; otherwise the state is
+  `unread`. A pending voter whose coins could not be read holds the tally at
+  `unread` as any counted voter does.
+- `JudgedTallyOptions` and `JudgedTallyResult` (with `KeyHolderUnreadResult`
+  and `PollUnreadResult`): an overload gives that wider result type only when
+  `keyHolder` is passed, so a call without it still returns `TallyResult`.
+  `TalliedResult.unread` is optional and absent without a judge.
+- With `keyHolder`, a secret poll needs `unseal`, which also opens each pending
+  ballot that could stand. `KeyHolderJudge` is typed here, so nothing of
+  `@orangecheck/keys` is installed; keys' own tests check that its
+  `keyHolderJudge` fits it.
+
 ## [3.0.1] — 2026-11-30
 
 The code of 3.0.0, which was tagged but never published. Nothing else changes.

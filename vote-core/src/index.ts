@@ -29,7 +29,7 @@ export {
     isAnchoredPoll,
     lastAnchorHeight,
 } from './anchor.js';
-export type { TallyOptions } from './tally.js';
+export type { JudgedTallyOptions, TallyOptions } from './tally.js';
 export { isMainnetAddress, parseUtc, UtxoUnreadError, verifyBallot, verifyPoll, verifyReveal, VoteError } from './verify.js';
 export { MAX_NESTING_DEPTH, nestedTooDeep } from './depth.js';
 export {
@@ -48,9 +48,16 @@ export type {
     BallotSecret,
     BipSig,
     DeferredResult,
+    JudgedTallyResult,
+    KeyHolderCheck,
+    KeyHolderEvidence,
+    KeyHolderJudge,
+    KeyHolderUnreadResult,
+    KeyHolderVerdict,
     Poll,
     PollMode,
     PollOption,
+    PollUnreadResult,
     Reveal,
     TalliedResult,
     TallyResult,

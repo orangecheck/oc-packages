@@ -4,6 +4,8 @@
 /** SPEC §12. The `v: 0` on each interface below is a compile-time literal, and
  *  types are erased — these constants are what the runtime gates compare
  *  against, the same role `ENVELOPE_VERSION` plays in lock/stamp/pledge/agent. */
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
+
 export const POLL_VERSION = 0 as const;
 export const BALLOT_VERSION = 0 as const;
 export const REVEAL_VERSION = 0 as const;
@@ -122,6 +124,13 @@ export interface TalliedResult extends TallyResultHead {
     counted: string[];
     /** Provisional tallies only: how many counted ballots have no anchor at or below `H_close + G` yet. */
     unanchored?: number;
+    /**
+     * With a key-holder judge only (SPEC §8 step 5a): the voters left out
+     * because their pending ballots could change their option, ascending.
+     * `tallies` are then the settled figures, not final counts: never show
+     * them as final. Absent when there are none.
+     */
+    unread?: { voter: string; reason: 'key_holder_unread' }[];
 }
 
 export interface AwaitingRevealResult extends TallyResultHead {
@@ -148,6 +157,23 @@ export interface UnreadResult extends TallyResultHead {
 
 export type TallyResult = TalliedResult | AwaitingRevealResult | DeferredResult | UnreadResult;
 
+/** With a key-holder judge: `unread` also lists voters whose pending ballots could change the result (SPEC §8 step 5a). */
+export interface KeyHolderUnreadResult extends TallyResultHead {
+    state: 'unread';
+    snapshot_block: number;
+    /** Ascending by voter. */
+    unread: { voter: string; reason: UtxoUnreadReason | 'key_holder_unread' }[];
+}
+
+/** The poll's creator's key holder could not be read: no count (SPEC §8 step 1, §10 item 10). */
+export interface PollUnreadResult extends TallyResultHead {
+    state: 'unread';
+    poll: 'key_holder_unread';
+}
+
+/** What `tally` gives when passed `keyHolder`: TallyResult's states, and two more ways to be unread. */
+export type JudgedTallyResult = TalliedResult | AwaitingRevealResult | DeferredResult | KeyHolderUnreadResult | PollUnreadResult;
+
 /** Error codes per SPEC §9. Non-weight-returning conditions. */
 export type VoteErrorCode =
     | 'E_BAD_SIG'
@@ -159,4 +185,6 @@ export type VoteErrorCode =
     | 'E_NO_REVEAL'
     | 'E_NOT_ANCHORED'
     | 'E_REORG'
-    | 'E_UNSUPPORTED_MODE';
+    | 'E_UNSUPPORTED_MODE'
+    /** OC Attest KEY-HOLDER.md §8 refuses the poll's signature (SPEC §10 item 10; 3.1.0). */
+    | 'E_KEY_HOLDER_REFUSED';

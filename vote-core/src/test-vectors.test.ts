@@ -19,7 +19,7 @@ import { commit } from './commit.js';
 import { tally } from './tally.js';
 import { verifyBallot, verifyPoll, verifyReveal } from './verify.js';
 import type { SignatureVerifier } from './verify.js';
-import type { Ballot, Poll, Reveal, TallyResult, Utxo } from './types.js';
+import type { Ballot, JudgedTallyResult, KeyHolderVerdict, Poll, Reveal, TallyResult, Utxo } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -68,6 +68,13 @@ interface Vector {
             expected_error?: string;
         };
     };
+    /** v31-v40: the verdict OC Attest KEY-HOLDER.md §8 gives each signature, and the tally that follows. */
+    key_holder_check?: {
+        creator: KeyHolderBlock;
+        ballots: KeyHolderBlock[];
+        expected_result?: JudgedTallyResult;
+        expected_error?: string;
+    };
     /** v19-v24, v26, v27: real signatures from a disclosed burn key, and the verdict each must get. */
     signature_check?: {
         address_type: 'p2pkh' | 'p2sh_p2wpkh' | 'p2wpkh' | 'p2tr';
@@ -77,6 +84,13 @@ interface Vector {
         ballot?: SignedCheck;
         ballots?: SignedCheck[];
     };
+}
+
+interface KeyHolderBlock {
+    keys_vector: string;
+    keys_case?: number;
+    evidence: { anchoredAt?: number };
+    verdict: KeyHolderVerdict;
 }
 
 interface SignedCheck {
@@ -396,4 +410,78 @@ describe('tally rejects versions it does not support (SPEC §12)', () => {
         expect((r as { turnout: { voters: number } }).turnout.voters).toBe(1);
         expect((r as { tallies: Record<string, number> }).tallies.yes).toBeGreaterThan(0);
     });
+});
+
+describe('oc-vote-protocol key-holder vectors (SPEC §8 steps 1a, 2a, 5a; §10 items 10-11)', () => {
+    const judged = cases.filter(({ vector }) => vector.key_holder_check);
+
+    it('cover a refused and an unread poll, a refused ballot, and pending ballots that hold and that do not', () => {
+        const results = judged.map(({ vector }) => vector.key_holder_check!);
+        expect(results.some((k) => k.expected_error === 'E_KEY_HOLDER_REFUSED')).toBe(true);
+        expect(results.some((k) => k.expected_result && 'poll' in k.expected_result)).toBe(true);
+        expect(results.some((k) => k.ballots.some((b) => !b.verdict.accept && b.verdict.reason !== 'unread'))).toBe(true);
+        const pendingStates = results.flatMap((k) =>
+            k.expected_result && 'unread' in k.expected_result && k.expected_result.unread?.some((u) => u.reason === 'key_holder_unread')
+                ? [k.expected_result.state]
+                : []
+        );
+        expect(new Set(pendingStates)).toEqual(new Set(['unread', 'tallied']));
+        // A voter with two ballots, one read and one pending, is judged from one set of records.
+        expect(
+            judged.some(({ vector }) => {
+                const k = vector.key_holder_check!;
+                return vector.inputs.ballots.some((b, i) =>
+                    vector.inputs.ballots.some((c, j) => j !== i && c.voter === b.voter && k.ballots[i]!.verdict.accept && !k.ballots[j]!.verdict.accept)
+                );
+            })
+        ).toBe(true);
+    });
+
+    for (const { name, vector } of judged) {
+        it(`${name} — tallies as a tallier that checks key holders`, async () => {
+            const { poll, ballots, chain, anchors } = vector.inputs;
+            const k = vector.key_holder_check!;
+            // One verdict per address and evidence, from one set of records per address: what a real judge can give.
+            const answers = new Map<string, KeyHolderVerdict>();
+            const records = new Map<string, string>();
+            const put = (address: string, block: KeyHolderBlock) => {
+                const key = `${address} ${JSON.stringify(block.evidence)}`;
+                if (answers.has(key)) expect(answers.get(key)).toEqual(block.verdict);
+                answers.set(key, block.verdict);
+                const set = block.keys_vector;
+                if (records.has(address)) expect(records.get(address)).toBe(set);
+                records.set(address, set);
+            };
+            put(poll.creator, k.creator);
+            ballots.forEach((b, i) => put(b.voter, k.ballots[i]!));
+            const asked: string[] = [];
+            const keyHolder = async (address: string, evidence: { anchoredAt?: number }) => {
+                const key = `${address} ${JSON.stringify(evidence)}`;
+                asked.push(key);
+                const v = answers.get(key);
+                if (!v) throw new Error(`not in the vector: ${key}`);
+                return v;
+            };
+            const utxos = vector.expected.tally_with_utxos.utxo_snapshot;
+            const opts = {
+                poll,
+                ballots,
+                utxosAt: (addr: string) => utxos[addr] ?? [],
+                skipSignatures: true as const,
+                keyHolder,
+                ...(chain
+                    ? { closeHeight: chain.close_height, tipHeight: chain.tip_height, anchorOf: (d: string) => anchors?.[d] ?? null }
+                    : {}),
+            };
+            if (k.expected_error) {
+                await expect(tally(opts)).rejects.toMatchObject({ code: k.expected_error });
+                expect(asked).toEqual([`${poll.creator} {}`]);
+                return;
+            }
+            expect(await tally(opts)).toEqual(k.expected_result);
+            // Every signature was judged with the evidence the vector gives it, the creator's alone when its read fell short.
+            const want = 'poll' in k.expected_result! ? [`${poll.creator} {}`] : [...answers.keys()];
+            expect([...new Set(asked)].sort()).toEqual([...new Set(want)].sort());
+        });
+    }
 });
