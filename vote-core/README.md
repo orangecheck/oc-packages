@@ -73,8 +73,8 @@ if (isAnchoredPoll(poll)) {
     tipHeight: close.tip,
     closeHeight: close.height, // null while the poll is open
     // Asked per verified copy, by its anchor digest. Give it every stamp copy from every
-    // relay (REQ kinds 30083, #t sha256:<digest>); verifyAnchor rebuilds the stamp id and
-    // walks its OTS proof to a header you checked.
+    // relay (REQ kinds 30083, #t sha256:<digest>); verifyAnchor rebuilds the stamp id, checks
+    // the stamp's signature, then walks its OTS proof to a header you checked.
     anchorOf: (digest) => anchorHeightFromStamps(digest, stampsByDigest.get(digest) ?? [], verifyAnchor),
   });
   // { state: 'provisional', basis: 'anchored', close_height: null, ..., counted: [...], unanchored: 2 }

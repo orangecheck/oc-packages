@@ -29,11 +29,14 @@ const PASSES = 4;
 
 export interface KeyHolderSource {
     /**
-     * Every record copy relays served under one `t` tag, `oc-attest-key:<address>` or ISSUER_TAG, each with the proof
+     * The record copies relays served under one `t` tag, `oc-attest-key:<address>` or ISSUER_TAG, each with the proof
      * the caller checked against its own header chain (Anchored), and whether the read reached the floor (README §4).
-     * Read each tag on its own, so a flood under one cannot cut another's read. A read that throws is short of the floor.
+     * Check a copy's proof only once a signature gives it standing, and leave out every other copy: under ISSUER_TAG a
+     * hand-over handoversReached keeps, under an address's tag a copy addressSigned keeps, where the judge passes
+     * `issuers`, the keys its walk of the issuer read reaches. Read each tag on its own, so a flood under one cannot
+     * cut another's read. A read that throws is short of the floor.
      */
-    read: (tag: string) => Promise<RecordLookup>;
+    read: (tag: string, issuers?: Promise<readonly string[]>) => Promise<RecordLookup>;
     /** The hash of the block at `height` on the caller's header chain, or undefined where it has none. */
     blockHash: (height: number) => Promise<string | undefined> | string | undefined;
 }
@@ -87,10 +90,10 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             else active--;
         }
     };
-    const read = (tag: string): Promise<RecordLookup> =>
+    const read = (tag: string, issuers?: Promise<readonly string[]>): Promise<RecordLookup> =>
         limited(async () => {
             try {
-                const l = await o.read(tag);
+                const l = await (issuers ? o.read(tag, issuers) : o.read(tag));
                 return l && typeof l.complete === 'boolean' && Array.isArray(l.records) ? l : SHORT;
             } catch {
                 return SHORT;
@@ -152,7 +155,9 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         const state = (address: string): Promise<{ out: KeyHolderState; unread: boolean }> => {
             let s = states.get(address);
             if (!s) {
-                s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address)]).then(([ctx, lookup]) =>
+                // The address's read starts at once, and checks proofs only once the walk names the issuers.
+                const issuers = issuerTerms().then((t) => t.issuers.map((i) => i.address), (): string[] => []);
+                s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address, issuers)]).then(([ctx, lookup]) =>
                     withChain((blockHash) => resolveKeyHolder(address, lookup, { ...ctx, blockHash }))
                 );
                 states.set(address, s);
@@ -217,6 +222,34 @@ export function handoversReached<T extends { envelope: unknown }>(first: string,
         });
     }
     return keep;
+}
+
+/**
+ * Under `address`'s tag, the copies a signature gives standing: of a binding, takeover or retire of `address`, signed
+ * by the address's own key (address_sig) or by one of `issuers` (issuer_sig), the keys the issuer walk reaches. Any
+ * other copy anyone can make with no key of these, so it costs no proof check and asks for no block. resolveKeyHolder
+ * counts no copy this leaves out. Copies of one record cost one check of each signature.
+ */
+export function addressSigned<T extends { envelope: unknown }>(address: string, issuers: readonly string[], copies: readonly T[]): T[] {
+    const by = new Set(issuers);
+    const signed = new Map<string, boolean>();
+    const verified = (key: string, text: string, sig: unknown) => {
+        if (typeof sig !== 'string') return false;
+        const k = JSON.stringify([key, text, sig]);
+        let ok = signed.get(k);
+        if (ok === undefined) {
+            ok = verifySignature(key, text, sig);
+            signed.set(k, ok);
+        }
+        return ok;
+    };
+    return copies.filter((c) => {
+        const e = c.envelope as Record<string, unknown> | null;
+        if (!e || typeof e !== 'object' || typeof e.record !== 'string') return false;
+        const r = parseRecord(e.record);
+        if (!r || (r.type !== 'binding' && r.type !== 'takeover' && r.type !== 'retire') || r.address !== address) return false;
+        return (by.has(r.issuer) && verified(r.issuer, e.record, e.issuer_sig)) || verified(r.address, e.record, e.address_sig);
+    });
 }
 
 /** The issuer read cut to handoversReached. A copy whose proof the caller did not check is kept, for resolveIssuers to refuse the read. */

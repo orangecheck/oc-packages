@@ -591,7 +591,10 @@ a mainnet P2WPKH one, is plain Bitcoin with no read, and bech32 in capitals is
 read as its lowercase spelling. Of the issuer read, only hand-overs out of a
 key the first issuer reaches are checked, each record once however many copies
 carry it, so hand-overs between keys of anyone's own cost no signature check
-and ask for no block.
+and ask for no block. A `read` of your own checks a copy's proof only once a
+signature gives it standing: `handoversReached(issuer, copies)` keeps those
+under the issuer tag, and `addressSigned(address, issuers, copies)` those under
+an address's tag, for the `issuers` the judge passes that read.
 
 ```ts
 import { keyHolderJudge } from '@orangecheck/keys';
@@ -606,14 +609,17 @@ a stamp-ots `BlockHeaderSource`: your node's, or an explorer you name and then
 trust for the chain (`mempoolHeaderSource`). Each tag is read from `relays`,
 nostr-core's `DEFAULT_RELAYS` by default, where ochk.io publishes, and the
 read reaches the floor when `readFloor(asked)` of them, `asked -
-WRITE_QUORUM + 1`, sent all they hold under it. Only events whose signature
-verifies and that are under the tag count. Each copy's proof is checked on
-`headers`, and a since block's hash is read from them. Under the issuer tag
-only hand-overs the issuer reaches have a proof checked. A proof the chain
-gives no answer for, or one past `TAG_HEADER_READS` new blocks under one tag,
-leaves that tag's read short of the floor. So a flood under a tag, of events
-or of proofs on copies of its records, leaves what rests on it `unread`, never
-refused. Like the judge, the read keeps nothing between calls, so a header or
+WRITE_QUORUM + 1`, sent all they hold under it; a relay listed twice, in any
+spelling, is asked once. Only events whose signature verifies and that are
+under the tag count. A copy's proof is checked on `headers` only once a
+signature gives the copy standing, and the read keeps no other copy: under the
+issuer tag a hand-over the issuer reaches, under an address's tag a binding,
+takeover or retire of that address signed by its own key or by an issuer the
+walk reaches. A since block's hash is read from `headers` too. A proof the
+chain gives no answer for, or one past `TAG_HEADER_READS` new blocks under
+one tag, leaves that tag's read short of the floor. So a copy no such key
+signed costs no proof check, and a flood of proofs on copies one of them
+signed leaves what rests on it `unread`, never refused. Like the judge, the read keeps nothing between calls, so a header or
 relay with no answer in one call is asked again in the next. The root entry
 loads neither nostr-core nor stamp-ots.
 

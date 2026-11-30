@@ -207,6 +207,62 @@ describe('relaySource', () => {
         }
     });
 
+    it("checks no proof of a copy no signature gives standing, so a stranger's events leave a plain address plain", async () => {
+        const plain = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+        const [binding] = input.lookup.records;
+        const heights = Array.from({ length: TAG_HEADER_READS + 1 }, (_, i) => 700_000 + i);
+        /** Copies of `envelope` under `address`'s tag, one proof naming every height, or one event per height. */
+        const floods = (address: string, envelope: Any) => {
+            const ots = (hs: number[]) =>
+                base64Encode(serializeTimestamp({ msg: hexToBytes(anchorDigest(envelope)!), attestations: hs.map((height) => ({ kind: 'bitcoin' as const, height })), ops: [] }));
+            const t = D_TAG_PREFIX + address;
+            return [[event(t, { ...envelope, ots: ots(heights) })], heights.map((h, i) => event(t, { ...envelope, ots: ots([h]) }, 1_790_000_000 + i))];
+        };
+        const judgeWith = async (address: string, events: NostrEvent[]) => {
+            const { asked, headers } = chainOf({});
+            const { judge } = relayJudge({ issuer: file.issuer.named, headers, relays: RELAYS, query: relaysHolding(events) });
+            return { verdict: await judge(address, {}), flooded: asked.filter((h) => heights.includes(h)).length };
+        };
+        // ks02's binding with its address line changed: neither of its signatures covers the new text.
+        const moved = { ...binding.envelope, record: binding.envelope.record.replace(input.address, plain) };
+        for (const events of floods(plain, moved)) {
+            expect(await judgeWith(plain, events)).toEqual({ verdict: { accept: true, reason: 'unbound' }, flooded: 0 });
+        }
+        // The control: the binding as signed, under its own address, has every proof checked, and the flood leaves it unread.
+        for (const events of floods(input.address, binding.envelope)) {
+            expect(await judgeWith(input.address, events)).toEqual({ verdict: { accept: false, reason: 'unread' }, flooded: TAG_HEADER_READS });
+        }
+    });
+
+    it("keeps under an address's tag a copy only an issuer signed when the judge passes that issuer, and not without", async () => {
+        const ks04 = byId('ks04');
+        const own = ks04.input ?? ks04.cases[0].input;
+        const t = D_TAG_PREFIX + own.address;
+        const issuer = /^issuer: (\S+)$/m.exec(own.lookup.records[1].envelope.record)![1]!;
+        const { events, roots } = served(t, own.lookup.records);
+        const { headers } = chainOf(roots);
+        const src = relaySource({ headers, relays: RELAYS, query: relaysHolding(events) });
+        // The records each kept copy carries, in any order.
+        const kept = async (issuers?: Promise<readonly string[]>) =>
+            (await src.read(t, issuers)).records.map((r) => (r.envelope as { record: string }).record).sort();
+        const [binding, retire] = own.lookup.records.map((r: Any) => r.envelope.record as string);
+        expect(await kept(Promise.resolve([issuer]))).toEqual([binding, retire].sort());
+        expect(await kept()).toEqual([binding]);
+        expect(await kept(Promise.reject(new Error('no walk')))).toEqual([binding]);
+    });
+
+    it('asks a relay listed twice, in any spelling, once', async () => {
+        const asked: string[] = [];
+        const query = async (_f: Filter, relays: readonly string[]) => {
+            asked.push(relays[0]!);
+            return { events: [], relayStatus: [{ relay: relays[0]!, eose: true, events: 0, rejected: 0 }] };
+        };
+        const { headers } = chainOf({});
+        const relays = ['wss://a.example', 'WSS://A.EXAMPLE/', 'wss://a.example:443', ' wss://a.example ', 'wss://b.example'];
+        expect((await relaySource({ headers, relays, query }).read(tag)).complete).toBe(true);
+        expect(asked).toEqual(['wss://a.example', 'wss://b.example']);
+    });
+
     it('drops an event whose signature does not verify or that is not under the tag', async () => {
         const [binding] = input.lookup.records;
         const forged = { ...event(tag, binding.envelope), sig: '00'.repeat(64) };
