@@ -30,6 +30,7 @@ import { readPages, type Filter, type PageBounds, type PagedRead } from '@orange
 import { isValidAttachment, type Attachment } from './attachment';
 import { b64urlNoPad, canonicalBytes } from './canonical';
 import { signedBy, verifyNostrEvent, type NostrEvent } from './event';
+import { judgeKeyHolder, type KeyHolderJudge } from './key-holder';
 import {
     answeredEvents,
     meetsReadFloor,
@@ -455,6 +456,10 @@ export interface VerifyPostOpts {
      *  over an esplora API). Fail-closed: false drops the post; a read that got
      *  no answer throws UnansweredReadError. */
     verifyOnChain: VerifyOnChain;
+    /** Optional (0.4.0, SPEC §8.3.3 (5)): judge a utxo-floor post's control_sig for
+     *  its address with `madeAfter` the proof's anchor block. Refused, the post is
+     *  `E_CHAN_FLOOR`; unread, it throws UnansweredReadError, never a refusal. */
+    keyHolder?: KeyHolderJudge;
 }
 
 export type PostVerify =
@@ -475,6 +480,9 @@ export async function checkWritePolicy(
     opts: VerifyPostOpts
 ): Promise<PostVerify> {
     const verify = opts.verifyBip322;
+    if (opts.keyHolder !== undefined && typeof opts.keyHolder !== 'function') {
+        throw new TypeError('verifyPost: keyHolder must be a function');
+    }
 
     // (0) recipient-exclusion: a chat-channel post is public + recipient-less.
     if (opts.recipients && opts.recipients.length > 0) {
@@ -588,6 +596,16 @@ async function checkWritePermission(
             // value/age are unverified author claims (the §8.3.3 forgery). Fail-closed.
             if ((await opts.verifyOnChain(content.write_proof, content.author_address)) !== true) {
                 return 'E_CHAN_FLOOR';
+            }
+            // The control_sig was made after the coin's anchor block, which the chain fixed (§8.3.3 (5)).
+            if (opts.keyHolder) {
+                const k = await judgeKeyHolder(opts.keyHolder, content.author_address, {
+                    madeAfter: content.write_proof.anchor_block_height,
+                });
+                if (k.status === 'refused') return 'E_CHAN_FLOOR';
+                if (k.status === 'unread') {
+                    throw new UnansweredReadError(`the key holder of ${content.author_address} could not be read`);
+                }
             }
             return null;
         }
@@ -1131,7 +1149,7 @@ export function orderChannelPosts(posts: ChannelPost[]): ChannelPost[] {
 export async function verifyChannelPosts(
     events: readonly NostrEvent[],
     descriptor: DescriptorContent,
-    opts: Pick<VerifyPostOpts, 'tipHeight' | 'verifyBip322' | 'verifyOnChain'> & { isBound: IsBound }
+    opts: Pick<VerifyPostOpts, 'tipHeight' | 'verifyBip322' | 'verifyOnChain' | 'keyHolder'> & { isBound: IsBound }
 ): Promise<ChannelPosts> {
     const removed = new Set<string>();
     const byPostId = new Map<string, ChannelPost>();

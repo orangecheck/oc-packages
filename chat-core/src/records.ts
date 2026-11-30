@@ -13,6 +13,7 @@ import {
 
 import type { IsBound } from './channel';
 import { verifyNostrEvent } from './event';
+import { judgeKeyHolder, type KeyHolderJudge } from './key-holder';
 import {
     completeAnswers,
     meetsReadFloor,
@@ -75,6 +76,52 @@ export interface RecordReadOptions {
     verifyBip322: VerifyBip322;
     /** The reader's clock. */
     now?: () => Date;
+    /**
+     * Optional (0.4.0, SPEC §0, OC Lock SPEC §3.5): a key-holder judge, such as
+     * @orangecheck/keys `keyHolderJudge(...).judge`. A Bitcoin address's binds
+     * are judged with no evidence, once per address: refused, they bind no key
+     * and are not live; unread, the read has no answer, never a refusal. Every
+     * read here inherits it: the directory, a post's author, a version's
+     * binding and the step-up.
+     */
+    keyHolder?: KeyHolderJudge;
+}
+
+/** What the key-holder rule leaves of an address's binds: all, none, or no answer yet. */
+export type BindsVerdict = 'accept' | 'refuse' | 'unread';
+
+/**
+ * `boundKeys` with the key-holder rule applied (SPEC §0): a Bitcoin address
+ * that binds keys is judged with no evidence, once; refused, it binds none,
+ * and unread, the read has no answer. A did:oc is not judged. For binding
+ * reads that do not come from recordReads, such as a directory walk's.
+ */
+export function keyHolderBoundKeys(
+    boundKeys: (address: string) => Promise<string[] | 'no-answer'>,
+    verdict: (address: string) => Promise<BindsVerdict>
+): (address: string) => Promise<string[] | 'no-answer'> {
+    return async (address) => {
+        const keys = await boundKeys(address);
+        if (keys === 'no-answer' || keys.length === 0 || isDidOc(address)) return keys;
+        const v = await verdict(address);
+        return v === 'accept' ? keys : v === 'refuse' ? [] : 'no-answer';
+    };
+}
+
+/** A judge's verdict on an address's binds, asked once per address. */
+export function bindsVerdicts(judge: KeyHolderJudge): (address: string) => Promise<BindsVerdict> {
+    const asked = new Map<string, Promise<BindsVerdict>>();
+    return (address) => {
+        if (!asked.has(address)) {
+            asked.set(
+                address,
+                judgeKeyHolder(judge, address, {}).then((k) =>
+                    k.status === 'refused' ? 'refuse' : k.status === 'unread' ? 'unread' : 'accept'
+                )
+            );
+        }
+        return asked.get(address)!;
+    };
 }
 
 /** The binding reads a resolver needs, answered from looked-up records. */
@@ -104,7 +151,11 @@ function shortOfFloor(status: readonly RelayAnswer[], limit?: number): string {
 
 /** Binding reads over `lookup`, one lookup per principal for the life of the object. */
 export function recordReads(lookup: RecordLookup, opts: RecordReadOptions): RecordReads {
+    if (opts.keyHolder !== undefined && typeof opts.keyHolder !== 'function') {
+        throw new TypeError('recordReads: keyHolder must be a function');
+    }
     const now = () => (opts.now ? opts.now() : new Date());
+    const holder = opts.keyHolder ? bindsVerdicts(opts.keyHolder) : async (): Promise<BindsVerdict> => 'accept';
     const looked = new Map<string, ReturnType<RecordLookup>>();
     const records = (p: string) => {
         if (!looked.has(p)) looked.set(p, lookup(p));
@@ -140,7 +191,7 @@ export function recordReads(lookup: RecordLookup, opts: RecordReadOptions): Reco
         throw new UnansweredReadError(`${short()}, so a revocation of this binding may not have been seen`);
     };
     // Which keys are bound now rests on no revocation being seen: the read must meet the floor.
-    const boundKeys = async (principal: string): Promise<string[] | 'no-answer'> => {
+    const boundBefore = async (principal: string): Promise<string[] | 'no-answer'> => {
         if (isDidOc(principal)) {
             const { events, floor } = await sessionEvents(principal);
             if (!floor) return 'no-answer';
@@ -151,12 +202,15 @@ export function recordReads(lookup: RecordLookup, opts: RecordReadOptions): Reco
         if (!v.floor) return 'no-answer';
         return boundNostrKeys(v.verified, { now: now() });
     };
+    const boundKeys = keyHolderBoundKeys(boundBefore, holder);
     return {
         boundKeys,
         async isBound(pubkey, principal) {
             const keys = await boundKeys(principal);
             if (keys === 'no-answer') {
-                const { answered, short } = await read(principal);
+                const { answered, floor, short } = await read(principal);
+                // At the floor, only the key holder can have left it unanswered.
+                if (floor) throw new UnansweredReadError(`the key holder of ${principal} could not be read`);
                 throw new UnansweredReadError(
                     answered
                         ? `${short()}, so a record that binds or revokes this key may not have been seen`
@@ -172,6 +226,9 @@ export function recordReads(lookup: RecordLookup, opts: RecordReadOptions): Reco
                 const v = await verified(b.principal);
                 if (!v.answered) return 'unknown';
                 if (!btcBindingLive(b, v.verified, now())) return 'revoked';
+                // A refused key holder leaves no bind live; an unread one, no answer.
+                const h = await holder(b.principal);
+                if (h !== 'accept') return h === 'refuse' ? 'revoked' : 'unknown';
                 return v.floor ? 'live' : unseenRevocation(v.short);
             }
             const { events, answered, floor, short } = await sessionEvents(b.principal);

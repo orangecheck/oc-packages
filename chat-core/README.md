@@ -79,9 +79,24 @@ missed.
 From a shell, `oc chat verify` in [`@orangecheck/cli`](https://www.npmjs.com/package/@orangecheck/cli)
 runs these checks against live relays and the chain.
 
+### Key holders (optional, OC Chat 0.7.0)
+
+Pass `keyHolder`, a judge such as `@orangecheck/keys` `keyHolderJudge(...).judge`,
+to `recordReads`, and every binding read applies OC Attest KEY-HOLDER.md §8 as OC
+Lock SPEC §3.5 does (SPEC §0): a Bitcoin address that binds keys is judged once,
+with no evidence. Refused, it binds no key and no version it bound is live;
+unread, the read has no answer (`'no-answer'`, `'unknown'`, `UnansweredReadError`),
+never a refusal, and a channel resting on it is not resolved to an earlier version.
+The directory, a post's author, a version's binding and the step-up all inherit
+it; `keyHolderBoundKeys` applies it to binding reads that do not come from
+`recordReads`. `verifyPost` and `checkWritePolicy` take `keyHolder` too, and judge
+a `utxo-floor` post's `control_sig` with `madeAfter` its anchor block (§8.3.3 (5)):
+refused, `E_CHAN_FLOOR`; unread, `UnansweredReadError`. A `did:oc` is not judged.
+Without `keyHolder`, never report key holders as checked.
+
 ## Conformance
 
-The tests run the spec's vectors `vc07`, `vc08` and `vc14`–`vc20` from an
+The tests run the spec's vectors `vc07`, `vc08`, `vc14`–`vc20` and `vc26` from an
 `oc-chat-protocol` checkout (`OC_CHAT_VECTORS_DIR`). In CI a missing checkout
 fails the build. The directory walk itself is `@orangecheck/lock-core/directory`,
 which runs `vc22`–`vc25`.

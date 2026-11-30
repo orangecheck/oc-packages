@@ -1125,6 +1125,22 @@ describe('channels — a gated feed when a read gets no answer (verifyChannelPos
         expect([got.posts.length, got.unchecked]).toEqual([0, 0]);
     });
 
+    it("a control_sig its key holder refuses is dropped, and one whose key holder was not read is unchecked (0.4.0)", async () => {
+        const calls: unknown[] = [];
+        const judged = (verdict: { accept: boolean; reason: string }) => async (address: string, evidence: object) => {
+            calls.push([address, evidence]);
+            return verdict;
+        };
+        const at = async (verdict: { accept: boolean; reason: string }) => {
+            const got = await feed([gated('a', 1)], { keyHolder: judged(verdict) });
+            return [got.posts.length, got.unchecked];
+        };
+        expect(await at({ accept: true, reason: 'unbound' })).toEqual([1, 0]);
+        expect(await at({ accept: false, reason: 'orangecheck_held' })).toEqual([0, 0]);
+        expect(await at({ accept: false, reason: 'unread' })).toEqual([0, 1]);
+        expect(calls).toEqual(Array(3).fill([STRANGER, { madeAfter: POST.write_proof!.anchor_block_height }]));
+    });
+
     it('a binding read no relay answered leaves the post unchecked, not refused', async () => {
         const got = await feed([gated('a', 1)], { isBound: unread });
         expect([got.posts.length, got.unchecked]).toEqual([0, 1]);
