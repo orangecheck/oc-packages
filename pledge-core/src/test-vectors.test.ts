@@ -45,6 +45,9 @@ import {
     type PledgeBond,
     type PledgeCanonicalInput,
     type PledgeEnvelope,
+    type JudgedPledgeState,
+    type KeyHolderCheck,
+    type KeyHolderVerdict,
     type ResolutionMechanism,
     type VerifyBip322,
 } from './types.js';
@@ -72,6 +75,21 @@ interface AnyVector {
         signed_message: string;
         expected: { outcome: 'ACCEPT' } | { outcome: 'REJECT'; error_code: 'E_PLEDGE_BAD_SIG' };
     };
+    // v78-v83: the verdict OC Attest KEY-HOLDER.md §8 gives each signature, and the state that follows.
+    key_holder_check?: {
+        pledge: KeyHolderBlock;
+        outcomes?: KeyHolderBlock[];
+        abandonment?: KeyHolderBlock;
+        expected: { state: JudgedPledgeState } | { error: string };
+    };
+}
+
+interface KeyHolderBlock {
+    signer: string;
+    keys_vector: string;
+    keys_case?: number;
+    evidence: Record<string, never>;
+    verdict: KeyHolderVerdict;
 }
 
 /** The real BIP-322 verifier, never a stub that answers true. */
@@ -122,6 +140,22 @@ describe('oc-pledge-protocol test vectors', () => {
             }
         });
     }
+
+    for (const { name, data } of vectors.filter(({ data }) => data.key_holder_check)) {
+        it(`${name} — with key holders checked`, async () => {
+            await runKeyHolderVector(data);
+        });
+    }
+
+    it('key-holder vectors refuse a pledge, ignore a refused outcome, and leave unread pledges and outcomes unchecked', () => {
+        const ks = vectors.flatMap(({ data }) => (data.key_holder_check ? [data.key_holder_check] : []));
+        expect(ks.some((k) => 'error' in k.expected && k.expected.error === 'E_PLEDGE_KEY_HOLDER_REFUSED')).toBe(true);
+        const unchecked = ks.filter((k) => 'state' in k.expected && k.expected.state === 'unchecked');
+        expect(unchecked.some((k) => k.pledge.verdict.reason === 'unread')).toBe(true);
+        expect(unchecked.some((k) => k.outcomes?.some((o) => o.verdict.reason === 'unread'))).toBe(true);
+        expect(ks.some((k) => k.outcomes?.some((o) => !o.verdict.accept && o.verdict.reason !== 'unread'))).toBe(true);
+        expect(ks.some((k) => k.abandonment?.verdict.accept)).toBe(true);
+    });
 
     it('signed vectors cover every address type, and one tampered signature is refused', () => {
         const checks = vectors.flatMap(({ data }) => (data.signature_check ? [data.signature_check] : []));
@@ -498,6 +532,100 @@ async function runStateTransitionVector(vec: AnyVector) {
             }),
         ).toBe(expectedState);
     }
+}
+
+// ─── Shape B with key_holder_check — v78-v83 ─────────────────────────────────
+//
+// The pledge, each outcome and the abandonment are verified with a judge that
+// answers from the block, then classified with their checks: a refused
+// envelope fails its check and is left out, and any unread one makes the
+// state unchecked (SPEC §9.1 steps 4, 6, 7; §11 item 16).
+async function runKeyHolderVector(vec: AnyVector) {
+    const k = vec.key_holder_check!;
+    const i = vec.inputs;
+    const blocks = [k.pledge, ...(k.outcomes ?? []), ...(k.abandonment ? [k.abandonment] : [])];
+    // One verdict per signer and evidence, from one set of records per signer: what a real judge can give.
+    const answers = new Map<string, KeyHolderVerdict>();
+    for (const b of blocks) {
+        const prev = answers.get(b.signer);
+        if (prev) expect(prev).toEqual(b.verdict);
+        answers.set(b.signer, b.verdict);
+        expect(b.evidence).toEqual({});
+    }
+    const asked: string[] = [];
+    const keyHolder = async (address: string, evidence: object) => {
+        expect(evidence).toEqual({});
+        asked.push(address);
+        const v = answers.get(address);
+        if (!v) throw new Error(`not in the vector: ${address}`);
+        return v;
+    };
+
+    const pledgeInputs = i['pledge'] as Record<string, unknown>;
+    const pledge = pledgeEnvelopeFromInputs(pledgeInputs);
+    const canon = pledgeCanonFromInputs(pledgeInputs);
+    const p = await verifyPledge({ envelope: pledge, skipSignatureVerification: true, skipDelegationVerification: true, keyHolder });
+    expect(asked).toEqual([k.pledge.signer]);
+    if ('error' in k.expected) {
+        expect(p).toMatchObject({ ok: false, code: k.expected.error });
+        return;
+    }
+    if (!p.ok) throw new Error(`${p.code}: ${p.message}`);
+    const checks: KeyHolderCheck[] = [p.keyHolder];
+
+    const outcomeInputs = (i['outcome_envelopes'] as Record<string, unknown>[] | undefined) ??
+        (i['outcome_envelope'] ? [i['outcome_envelope'] as Record<string, unknown>] : []);
+    expect(outcomeInputs.length).toBe(k.outcomes?.length ?? 0);
+    const outcomes: OutcomeEnvelope[] = [];
+    for (const [n, o] of outcomeInputs.entries()) {
+        const built = outcomeEnvelopeFromInputs(o);
+        const env: OutcomeEnvelope =
+            built.resolved_by === 'deterministic' ? built : { ...built, sig: { alg: 'bip322', pubkey: built.resolved_by, value: 'AAAA' } };
+        expect(env.resolved_by).toBe(k.outcomes![n]!.signer);
+        const r = await verifyOutcome({ envelope: env, pledge: canon, skipSignatureVerification: true, keyHolder });
+        const refused = !k.outcomes![n]!.verdict.accept && k.outcomes![n]!.verdict.reason !== 'unread';
+        if (refused) {
+            expect(r).toMatchObject({ ok: false, code: 'E_OUTCOME_KEY_HOLDER_REFUSED' });
+            continue;
+        }
+        if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+        checks.push(r.keyHolder);
+        outcomes.push(env);
+    }
+
+    const abandonmentInputs = i['abandonment_envelope'] as Record<string, unknown> | null;
+    expect(Boolean(abandonmentInputs)).toBe(Boolean(k.abandonment));
+    let abandonment: AbandonmentEnvelope | null = null;
+    if (abandonmentInputs) {
+        const env = abandonmentEnvelopeFromInputs(abandonmentInputs, pledge.swearer.address);
+        expect(env.sig.pubkey).toBe(k.abandonment!.signer);
+        const r = await verifyAbandonment({ envelope: env, pledge: canon, skipSignatureVerification: true, keyHolder });
+        if (!k.abandonment!.verdict.accept && k.abandonment!.verdict.reason !== 'unread') {
+            expect(r).toMatchObject({ ok: false, code: 'E_ABANDONMENT_KEY_HOLDER_REFUSED' });
+        } else {
+            if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+            checks.push(r.keyHolder);
+            abandonment = env;
+        }
+    }
+    expect(asked.sort()).toEqual(blocks.map((b) => b.signer).sort());
+
+    const now = i['now'] as string;
+    const chainHeight = i['chain_height'] as number | undefined;
+    const chain = chainHeight !== undefined ? { tip_height: chainHeight, tip_time: now } : undefined;
+    const state = classifyState({
+        pledge,
+        outcome: outcomes[0] ?? null,
+        abandonment,
+        now,
+        chain,
+        contradictoryOutcomes: outcomes.slice(1),
+        keyHolders: checks,
+    });
+    expect(state).toBe(k.expected.state);
+    // Accepted throughout, the state is the one a verifier without key holders gets; otherwise it moves.
+    if (blocks.every((b) => b.verdict.accept)) expect(state).toBe(vec.expected['state']);
+    else expect(state).not.toBe(vec.expected['state']);
 }
 
 function pledgeEnvelopeFromInputs(p: Record<string, unknown>): PledgeEnvelope {

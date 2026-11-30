@@ -8,6 +8,28 @@ changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
 
+## [3.9.0] — 2026-11-30
+
+### Added — an optional key-holder check (OC Pledge 3.1.0, SPEC §9.1 steps 4, 6, 7; §11 item 16)
+
+- `verifyPledge`, `verifyPledgeAsOfSwornAt`, `verifyOutcome` and
+  `verifyAbandonment` take `keyHolder`, a judge such as `@orangecheck/keys`
+  `keyHolderJudge(...).judge`, and judge their signature under OC Attest
+  KEY-HOLDER.md §8 with no evidence: the pledge for `agent_address` on the
+  §7.3 path, else `swearer.address`; a signed outcome for `resolved_by`; an
+  abandonment for its signer. An unsigned deterministic outcome is not judged.
+- A refusal fails the check: `E_PLEDGE_KEY_HOLDER_REFUSED`,
+  `E_OUTCOME_KEY_HOLDER_REFUSED`, `E_ABANDONMENT_KEY_HOLDER_REFUSED`. A refused
+  outcome or abandonment is left out of classification, as any that fails.
+- Every ok result carries `keyHolder`: `unchecked`, `unread` or `accepted`
+  (with `read: 'partial'` when the judge says so). A judge that throws, or
+  answers with no verdict, gives `unread`, which is never a refusal.
+- `classifyState({ ..., keyHolders })` gives `unchecked` when any check is
+  `unread`, so no state rests on a signature whose key holder was not read.
+  An overload widens the return type to `JudgedPledgeState` only when
+  `keyHolders` is passed. `KeyHolderJudge` is typed here, so nothing of
+  `@orangecheck/keys` is installed; keys' own tests check that its judge fits.
+
 ## [3.8.0] — 2026-11-29
 
 ### Changed — stamp_published is refused

@@ -11,6 +11,7 @@ import {
     validatePledgeInput,
 } from './canonical.js';
 import { checkPledgeCreateScope, isoUtcGreaterThan } from './delegation.js';
+import { judgeKeyHolder, type KeyHolderCheck } from './key-holder.js';
 import { sha256 } from '@noble/hashes/sha256';
 import {
     ENVELOPE_VERSION,
@@ -281,6 +282,9 @@ async function verifyPledgeAt(
     now: Date | null,
 ): Promise<VerifyPledgeResult> {
     const env = input.envelope;
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError('verifyPledge: keyHolder must be a function');
+    }
     // Seconds precision, the form every pledge and delegation timestamp takes.
     const at = now === null ? env.sworn_at : now.toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -374,6 +378,17 @@ async function verifyPledgeAt(
         }
     }
 
+    // 4, the key holder (SPEC §11 item 16): for the address the signature verified under, with no evidence.
+    let keyHolder: KeyHolderCheck = { status: 'unchecked' };
+    if (input.keyHolder) {
+        const signer = env.via_delegation && env.agent_address ? env.agent_address : env.sig.pubkey;
+        const k = await judgeKeyHolder(input.keyHolder, signer, {});
+        if (k.status === 'refused') {
+            return err('E_PLEDGE_KEY_HOLDER_REFUSED', `the key holder of ${signer} refuses the pledge (${k.reason})`);
+        }
+        keyHolder = k;
+    }
+
     const result: VerifyPledgeOk = {
         ok: true,
         envelope: env,
@@ -383,6 +398,7 @@ async function verifyPledgeAt(
             now === null
                 ? { basis: 'sworn_at', swornAt: env.sworn_at, anchored: false }
                 : { basis: 'now', now: at },
+        keyHolder,
     };
     return result;
 }

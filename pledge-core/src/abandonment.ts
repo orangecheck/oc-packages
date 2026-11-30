@@ -11,6 +11,7 @@ import {
     readAbandonmentInput,
     validateAbandonmentInput,
 } from './canonical.js';
+import { judgeKeyHolder, type KeyHolderCheck } from './key-holder.js';
 import {
     ENVELOPE_VERSION,
     type AbandonmentCanonicalInput,
@@ -102,6 +103,9 @@ export async function verifyAbandonment(
     input: VerifyAbandonmentInput,
 ): Promise<VerifyAbandonmentResult> {
     const env = input.envelope;
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError('verifyAbandonment: keyHolder must be a function');
+    }
 
     if (env.v !== ENVELOPE_VERSION) {
         return err('E_UNSUPPORTED_VERSION', `abandonment envelope v=${env.v} not supported`);
@@ -147,11 +151,22 @@ export async function verifyAbandonment(
         if (!ok) return err('E_ABANDONMENT_BAD_SIG', 'BIP-322 signature did not verify');
     }
 
+    // SPEC §9.1 step 7: the abandonment's key holder, for its signer, with no evidence.
+    let keyHolder: KeyHolderCheck = { status: 'unchecked' };
+    if (input.keyHolder) {
+        const k = await judgeKeyHolder(input.keyHolder, env.sig.pubkey, {});
+        if (k.status === 'refused') {
+            return err('E_ABANDONMENT_KEY_HOLDER_REFUSED', `the key holder of ${env.sig.pubkey} refuses the abandonment (${k.reason})`);
+        }
+        keyHolder = k;
+    }
+
     const result: VerifyAbandonmentOk = {
         ok: true,
         envelope: env,
         canonicalMessage: reconstructed,
         id: env.id,
+        keyHolder,
     };
     return result;
 }
