@@ -8,6 +8,10 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-11-30
+
+The code of 0.1.0, which was tagged but never published. Nothing else changes.
+
 ## [0.1.0] — 2026-11-30
 
 ### Added

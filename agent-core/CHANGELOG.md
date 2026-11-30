@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.0.1] — 2026-11-30
+
+The code of 3.0.0, which was tagged but never published. Nothing else changes.
+
 ## [3.0.0] — 2026-11-29
 
 ### Changed — the federation codes are the spec's (FEDERATION.md §3.3, vectors v20–v24)
