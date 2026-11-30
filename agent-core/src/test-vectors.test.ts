@@ -529,6 +529,76 @@ describe('oc-agent-protocol anchor vectors (SPEC §5.6, §9.3), through the real
     }
 });
 
+/** v94-v99: the verdicts OC Attest KEY-HOLDER.md §8 gives each signature, and what the verifier returns. */
+interface KeyHolderCheckBlock {
+    checks: {
+        subject: 'delegation' | 'action';
+        address: string;
+        evidence: { anchoredAt?: number };
+        verdict: { accept: true; reason: string } | { accept: false; reason: string };
+        expected: { outcome: 'ACCEPT' | 'UNCHECKED' } | { outcome: 'REJECT'; error_code: AgentErrorCode };
+    }[];
+    anchors?: Record<string, number>;
+    expected: { outcome: 'ACCEPT' | 'UNCHECKED' } | { outcome: 'REJECT'; error_code: AgentErrorCode };
+}
+
+describe('oc-agent-protocol key-holder vectors (SPEC §8.1 step 5a, §8.2 step 8a)', () => {
+    const judgedVectors = vectors.filter(
+        (v): v is { name: string; data: SignedVector & { key_holder_check: KeyHolderCheckBlock } } =>
+            !!(v.data as { key_holder_check?: unknown }).key_holder_check && !isFederation(v.data)
+    );
+    const byName = new Map(vectors.map((v) => [v.name, v.data]));
+
+    it('cover a refused, an accepted and an unread delegation, and an anchored action refused and accepted', () => {
+        if (vectors.length === 0) return;
+        const seen = new Set(judgedVectors.map((v) => `${v.data.kind} ${v.data.key_holder_check.expected.outcome}`));
+        expect(seen).toEqual(new Set(['delegation REJECT', 'delegation ACCEPT', 'delegation UNCHECKED', 'action REJECT', 'action ACCEPT']));
+        expect(judgedVectors.some((v) => v.data.key_holder_check.checks.some((c) => c.evidence.anchoredAt !== undefined))).toBe(true);
+    });
+
+    for (const { name, data } of judgedVectors) {
+        const kc = data.key_holder_check;
+        it(`${name} — judges ${kc.checks.map((c) => c.subject).join(', ')} and gives ${kc.expected.outcome}`, async () => {
+            const calls: [string, object][] = [];
+            const keyHolder = async (address: string, evidence: object) => {
+                calls.push([address, evidence]);
+                const c = kc.checks[calls.length - 1];
+                return c && c.address === address && JSON.stringify(c.evidence) === JSON.stringify(evidence)
+                    ? c.verdict
+                    : { accept: false as const, reason: 'not the vector' };
+            };
+            let r;
+            if (data.kind === 'delegation') {
+                r = await verifyDelegation({
+                    envelope: data.expected.envelope,
+                    verifyBip322: realBip322,
+                    skipTemporalCheck: true,
+                    skipRevocationCheck: true,
+                    keyHolder,
+                });
+            } else {
+                const cited = byName.get(data.cross_refs?.delegation_vector ?? '');
+                if (cited?.kind !== 'delegation') throw new Error(`${name} cites no delegation`);
+                r = await verifyActionAsOfSignedAt({
+                    action: data.expected.envelope,
+                    delegation: cited.expected.envelope,
+                    verifyBip322: realBip322,
+                    verifyOtsAnchor: async (_p: string, h: number, _b: string, digest: string) => kc.anchors?.[digest] === h,
+                    skipRevocationCheck: true,
+                    keyHolder,
+                });
+            }
+            // Each check in order, up to the first that does not accept.
+            const stop = kc.checks.findIndex((c) => !c.verdict.accept);
+            const judgedUpTo = stop === -1 || kc.checks[stop]!.verdict.reason === 'unread' ? kc.checks.length : stop + 1;
+            expect(calls).toEqual(kc.checks.slice(0, judgedUpTo).map((c) => [c.address, c.evidence]));
+            const e = kc.expected;
+            if (e.outcome === 'REJECT') expect(r).toMatchObject({ ok: false, code: e.error_code });
+            else expect(r).toMatchObject({ ok: true, keyHolder: { status: e.outcome === 'ACCEPT' ? 'accepted' : 'unread' } });
+        });
+    }
+});
+
 type PositiveVector =
     | DelegationVector
     | ActionVector

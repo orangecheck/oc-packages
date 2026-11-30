@@ -12,6 +12,7 @@ const PROBE = join(__dirname, '__core_types_probe__.ts');
 /** Each core's file that types the judge, with no imports of its own. */
 const CORES: Record<string, string> = {
     'stamp-core': 'stamp-core/src/key-holder',
+    'agent-core': 'agent-core/src/key-holder',
 };
 
 /** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */

@@ -1,5 +1,9 @@
 // Wire types for OC Agent v1 envelopes. See SPEC.md §4, §5, §9.
 
+import type { KeyHolderCheck } from './key-holder.js';
+
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
+
 export const ENVELOPE_VERSION = 1 as const;
 
 export type EnvelopeKind =
@@ -263,7 +267,9 @@ export type AgentErrorCode =
     | 'E_FEDERATION_THRESHOLD_MISMATCH'
     | 'E_FEDERATION_BELOW_THRESHOLD'
     | 'E_FEDERATION_UNKNOWN_GUARDIAN'
-    | 'E_FEDERATION_DUPLICATE_GUARDIAN';
+    | 'E_FEDERATION_DUPLICATE_GUARDIAN'
+    // 2.1.0: OC Attest KEY-HOLDER.md §8 refuses a signature (SPEC §8.1 step 5a, §8.2 step 8a, FEDERATION.md §3.3 step 9)
+    | 'E_KEY_HOLDER_REFUSED';
 
 export interface VerifyOk<T> {
     ok: true;
@@ -288,13 +294,18 @@ export interface RevocationsRead {
     revocationsSkipped?: number;
 }
 
-export type VerifyDelegationResult = (VerifyOk<DelegationEnvelope> & RevocationsRead) | VerifyErr;
+/** On a verdict over signatures a key-holder judge may judge: what it made of them, `unchecked` without one. */
+export interface KeyHolderRead {
+    keyHolder: KeyHolderCheck;
+}
+
+export type VerifyDelegationResult = (VerifyOk<DelegationEnvelope> & RevocationsRead & KeyHolderRead) | VerifyErr;
 /** What a verifier notes about a revocation it accepts. A flag never voids one (SPEC §9.1). */
 export type RevocationFlag = 'id_mismatch' | 'kind_nonconforming' | 'reason_nonconforming';
 
 /** `id` is computed from the signed fields; the envelope's own `id` is a copy, and `flags` say where copies differ. */
 export type VerifyRevocationResult = (VerifyOk<RevocationEnvelope> & { flags: RevocationFlag[] }) | VerifyErr;
-export type VerifySubdelegationResult = VerifyOk<SubdelegationEnvelope> | VerifyErr;
+export type VerifySubdelegationResult = (VerifyOk<SubdelegationEnvelope> & KeyHolderRead) | VerifyErr;
 
 export interface VerifyActionOkExtra {
     /** The ROOT delegation rooting the authority chain. */
@@ -328,5 +339,5 @@ export interface VerifyActionOkExtra {
 }
 
 export type VerifyActionResult =
-    | (VerifyOk<ActionEnvelope> & VerifyActionOkExtra & RevocationsRead)
+    | (VerifyOk<ActionEnvelope> & VerifyActionOkExtra & RevocationsRead & KeyHolderRead)
     | VerifyErr;

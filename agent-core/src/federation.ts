@@ -43,6 +43,7 @@ import {
     shown,
     signatureVerifies,
 } from './guards.js';
+import { judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 import { revocationFlags } from './reason.js';
 import { delegationWindowError } from './verify.js';
 
@@ -107,13 +108,28 @@ export interface FederationRevocationEnvelope {
 }
 
 export type FederationVerifyResult =
-    | ({ ok: true; id: string; canonicalMessage: string; flags?: RevocationFlag[] } & RevocationsRead)
+    | ({
+          ok: true;
+          id: string;
+          canonicalMessage: string;
+          flags?: RevocationFlag[];
+          /** On a delegation: what the key-holder judge made of the guardians' signatures (§3.3 step 9). */
+          keyHolder?: KeyHolderCheck;
+      } & RevocationsRead)
     | { ok: false; code: AgentErrorCode; message: string };
 
 export interface VerifyFederationBase {
     /** Injected BIP-322 verifier. Required unless `skipSignatureVerification`. */
     verifyBip322?: (msg: string, signatureB64: string, address: string) => Promise<boolean>;
     skipSignatureVerification?: boolean;
+    /**
+     * Optional (2.1.0): on a delegation, judge each guardian's signature under
+     * OC Attest KEY-HOLDER.md §8 with no evidence, and count toward M only the
+     * ones it accepts (§3.3 step 9). Fewer than M even with the unread ones is
+     * `E_KEY_HOLDER_REFUSED`; M only with them is `keyHolder: { status: 'unread' }`.
+     * A revocation's guardians are never judged.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -352,8 +368,34 @@ export async function verifyFederationDelegation(
         return fail('E_BAD_ID', `reconstructed id (${reconstructedId}) != envelope.id (${env.id})`);
     }
 
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        return fail('E_MALFORMED', 'keyHolder must be a function');
+    }
     const quorum = await checkFederationQuorum(env.principal, env.sig, env.id, input);
     if (!quorum.ok) return quorum;
+
+    // §3.3 step 9, once steps 1–8 pass: only the signatures the key-holder rule accepts count toward M.
+    let keyHolder: KeyHolderCheck = { status: 'unchecked' };
+    if (input.keyHolder) {
+        const judge = input.keyHolder;
+        const m = parseThreshold(env.principal.descriptor.threshold)!.m;
+        const checks = await Promise.all(env.sig.signatures.map((s) => judgeKeyHolder(judge, s.guardian_address, {})));
+        const accepted = checks.filter((c) => c.status === 'accepted');
+        const unread = checks.filter((c) => c.status === 'unread').length;
+        if (accepted.length + unread < m) {
+            return fail(
+                'E_KEY_HOLDER_REFUSED',
+                `${accepted.length} guardian signature(s) the key-holder rule accepts, and ${unread} unread, below threshold M=${m}`
+            );
+        }
+        const partial = accepted.some((c) => c.status === 'accepted' && c.read === 'partial');
+        keyHolder =
+            accepted.length < m
+                ? { status: 'unread' }
+                : partial
+                  ? { status: 'accepted', reason: 'threshold', read: 'partial' }
+                  : { status: 'accepted', reason: 'threshold' };
+    }
 
     // Revocation — the same rule as verifyDelegation: check unless told not to.
     if (!input.skipRevocationCheck && !input.revocations) {
@@ -393,6 +435,7 @@ export async function verifyFederationDelegation(
         id: env.id,
         canonicalMessage: delegationCanonicalMessage(canonInput),
         revocationsSkipped,
+        keyHolder,
     };
 }
 

@@ -7,6 +7,25 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.1.0] — 2026-11-30
+
+### Added — an optional key-holder check (oc-agent-protocol 2.1.0)
+
+- `keyHolder` on `verifyDelegation`, `verifyAction`, `verifyActionAsOfSignedAt`,
+  `verifySubdelegation` and `verifyFederationDelegation` judges each signature
+  under OC Attest KEY-HOLDER.md §8: a delegation's and every chain link's
+  principal with no evidence (SPEC §8.1 step 5a, SUB-DELEGATION.md §2.2 step
+  3c), the action's agent with its verified anchor (§8.2 step 8a), and each
+  federation guardian with no evidence, counting toward M only the accepted
+  ones once steps 1–8 pass (FEDERATION.md §3.3 step 9). A revocation is never
+  judged. A refusal is the new `E_KEY_HOLDER_REFUSED`. Records that could not
+  be read, a judge that throws, or an answer that is no verdict are unread,
+  never a refusal; a `keyHolder` that is not a function is `E_MALFORMED`.
+- Every `ok` result of those calls carries `keyHolder`, `{ status: 'unchecked' }`
+  without a judge. `KeyHolderJudge` is typed here, so nothing of
+  `@orangecheck/keys` is installed; keys' own tests check that its
+  `keyHolderJudge` fits it.
+
 ## [3.0.1] — 2026-11-30
 
 The code of 3.0.0, which was tagged but never published. Nothing else changes.
