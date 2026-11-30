@@ -89,35 +89,47 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         });
 
     const hashes = new Map<number, string | undefined>();
+    // Blocks whose read threw: the chain gave no answer, which is not a block it lacks.
+    const unanswered = new Set<number>();
     const hash = async (h: number) => {
         let v: unknown;
         try {
             v = await o.blockHash(h);
         } catch {
-            v = undefined;
+            unanswered.add(h);
         }
         hashes.set(h, typeof v === 'string' ? v : undefined);
     };
     // The resolvers are pure and take the chain synchronously: run one, read the blocks it asked for, and run it again.
-    const withChain = async <T>(run: (blockHash: (h: number) => string | undefined) => T): Promise<T> => {
-        for (let pass = 0; pass < PASSES; pass++) {
+    // `unread` when the answer rests on a block the chain gave no answer for, or one never read in PASSES.
+    const withChain = async <T>(run: (blockHash: (h: number) => string | undefined) => T): Promise<{ out: T; unread: boolean }> => {
+        for (let pass = 0; ; pass++) {
             const wanted = new Set<number>();
-            const out = run((h) => (hashes.has(h) ? hashes.get(h) : (wanted.add(h), undefined)));
-            if (!wanted.size) return out;
+            let unread = false;
+            const out = run((h) => {
+                if (!hashes.has(h)) {
+                    if (pass === PASSES) unread = true;
+                    else wanted.add(h);
+                    return undefined;
+                }
+                if (unanswered.has(h)) unread = true;
+                return hashes.get(h);
+            });
+            if (!wanted.size) return { out, unread };
             await Promise.all([...wanted].map(hash));
         }
-        return run((h) => hashes.get(h));
     };
 
     let terms: Promise<{ issuers: IssuerTerm[]; suspects: string[] }> | undefined;
     const issuerTerms = () =>
         (terms ??= read(ISSUER_TAG).then(async (lookup) => {
-            const r = await withChain((blockHash) => resolveIssuers(o.issuer, reached(o.issuer, lookup), blockHash));
+            // A hand-over whose since block got no answer cannot end a term, so the walk fails; one set aside names a suspect either way.
+            const { out: r } = await withChain((blockHash) => resolveIssuers(o.issuer, reached(o.issuer, lookup), blockHash));
             return r.ok ? { issuers: r.terms, suspects: r.suspects } : { issuers: [], suspects: [] };
         }));
 
-    const states = new Map<string, Promise<KeyHolderState>>();
-    const state = (address: string): Promise<KeyHolderState> => {
+    const states = new Map<string, Promise<{ out: KeyHolderState; unread: boolean }>>();
+    const state = (address: string): Promise<{ out: KeyHolderState; unread: boolean }> => {
         let s = states.get(address);
         if (!s) {
             s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address)]).then(([ctx, lookup]) =>
@@ -132,7 +144,9 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         // Bech32 in capitals is the same address; records are only ever written in lowercase.
         const a = typeof address === 'string' ? normalizeAddress(address) : null;
         if (a === null || !isMainnetP2wpkh(a)) return { accept: true, reason: 'unbound' };
-        return judgeSignature(await state(a), evidence);
+        const { out, unread } = await state(a);
+        // A record's since block the chain gave no answer for is not one it lacks (README §4 step 8): no verdict rests on it.
+        return unread ? { accept: false, reason: 'unread' } : judgeSignature(out, evidence);
     };
     return { judge, judgeMany: (signatures) => Promise.all(signatures.map((s) => judge(s.address, s.evidence))) };
 }

@@ -18,7 +18,9 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   It reads the issuer tag and each address's tag once per judge, each tag on
   its own and eight at a time, takes a read that throws as short of the
   floor, and checks only the issuer hand-overs out of a key the first issuer
-  reaches. `ISSUER_TAG` is the issuer records' tag.
+  reaches. A block read that throws is no answer, never a block the chain
+  lacks: a verdict resting on one is `unread`, and a term it would end is
+  not resolved, so there are none. `ISSUER_TAG` is the issuer records' tag.
 
 ### Changed
 

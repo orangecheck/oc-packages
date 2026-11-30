@@ -99,10 +99,40 @@ describe('keyHolderJudge', () => {
         expect(await judges.judge(ks('ks06').address)).toEqual({ accept: true, reason: 'unbound' });
     });
 
-    it('takes a block read that fails as a block the chain lacks, which leaves the custodial key unread', async () => {
+    it('takes a block read that fails as no answer, which leaves the custodial key unread', async () => {
         const held = ks('ks01');
         const { judges } = source(held.address, held.lookup, { blockHash: async () => Promise.reject(new Error('explorer down')) });
         expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+    });
+
+    it("leaves unread, never refused or accepted, a verdict resting on a takeover's or retire's since block with no answer", async () => {
+        // ks02's takeover and ks04's retire name since block 977100; the issuer's and the bindings' are 977000.
+        const v02 = byId('ks02');
+        const after = v02.cases[2];
+        expect(after.expected).toEqual({ accept: true, reason: 'after_takeover' });
+        const cases: [Any, Any][] = [
+            [v02.cases[2].input ?? v02.input, after.evidence],
+            [v02.cases[0].input ?? v02.input, v02.cases[0].evidence],
+            [ks('ks04'), {}],
+        ];
+        for (const [input, evidence] of cases) {
+            const down = async (h: number) => (h === 977100 ? Promise.reject(new Error('explorer down')) : chain(h));
+            const { judges } = source(input.address, input.lookup, { blockHash: down });
+            expect(await judges.judge(input.address, evidence)).toEqual({ accept: false, reason: 'unread' });
+            // A block the chain says it lacks is another matter: the record does not verify (README §4 step 8).
+            const lacks = async (h: number) => (h === 977100 ? undefined : chain(h));
+            const v = await source(input.address, input.lookup, { blockHash: lacks }).judges.judge(input.address, evidence);
+            expect(v.accept === false && v.reason !== 'unread').toBe(true);
+        }
+    });
+
+    it('resolves no issuer terms over a hand-over whose block got no answer: an address with a record is unread, one with none plain Bitcoin', async () => {
+        const held = ks('ks03');
+        const issuerSince = new Set(file.issuer.lookup.records.map((r: Any) => Number(/since_height: (\d+)/.exec(r.envelope.record)![1])));
+        const blockHash = async (h: number) => (issuerSince.has(h) ? Promise.reject(new Error('explorer down')) : chain(h));
+        const { judges } = source(held.address, held.lookup, { blockHash });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+        expect(await judges.judge('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4')).toEqual({ accept: true, reason: 'unbound' });
     });
 
     it('reads nothing for an address that cannot have a record', async () => {

@@ -574,9 +574,12 @@ above, and `judgeMany`, the same for a list of signatures. `read(tag)` returns
 every copy relays served under one `t` tag (`oc-attest-key:<address>`, or
 `ISSUER_TAG`) with each copy's proof checked (`Anchored`), and whether the
 read reached the floor; a read that throws is short of the floor.
-`blockHash(height)` may be async. One judge reads the issuer tag once and
-each address's tag once, never more than eight at a time and each tag on its
-own, so a flood under one address cannot cut another's read. It keeps what
+`blockHash(height)` may be async; one that throws gives no answer, which is
+not a block the chain lacks, so a verdict resting on it is `unread`, and a
+hand-over it would place ends no term, which leaves no terms. One judge reads
+the issuer tag once and each address's tag once, never more than eight at a
+time and each tag on its own, so a flood under one address cannot cut
+another's read. It keeps what
 it read, so a verifier makes one per verification. Issuer terms that do not
 resolve leave none: an address with a record it signed is then `unread`, and
 one with none is plain Bitcoin. An address that cannot have a record, any but
