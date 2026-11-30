@@ -1,7 +1,7 @@
 // OC Lock test vectors b01, r01 and r02 (oc-lock-protocol test-vectors/device-binding at
-// 103ff4b, vendored byte for byte): this package's builders reproduce each statement, tag
-// list and event id, and its readers (verifyDeviceRecords, then liveDevices and
-// pendingDevices) judge each case as the vector does.
+// 103ff4b, vendored byte for byte), and k01 (oc-lock-protocol 2.7.0): this package's builders
+// reproduce each statement, tag list and event id, and its readers (verifyDeviceRecords, then
+// liveDevices, pendingDevices and liveDevicesWithKeyHolder) judge each case as the vector does.
 import { readFileSync } from 'node:fs';
 
 import { x25519 } from '@noble/curves/ed25519';
@@ -17,6 +17,7 @@ import {
     deriveNostrKey,
     finalizeDeviceEvent,
     liveDevices,
+    liveDevicesWithKeyHolder,
     parseDeviceEvent,
     pendingDevices,
     revokedAtFor,
@@ -31,6 +32,7 @@ const load = (name: string) =>
 const b01 = load('b01-bind-v3');
 const r01 = load('r01-revoke-k2');
 const r02 = load('r02-bind-ahead');
+const k01 = load('k01-key-holder');
 
 const hex = (u: Uint8Array) => Buffer.from(u).toString('hex');
 const bytes = (h: string) => Uint8Array.from(Buffer.from(h, 'hex'));
@@ -166,22 +168,25 @@ describe('test vector b01: a v3 bind', () => {
     });
 });
 
+const r01Fields = { address: r01.inputs.address, device_id: r01.inputs.device_id };
+const r01Revocation = (bindingSig = r01.expected.revocation.binding_sig) =>
+    carried(
+        r01.inputs.carrier_nostr_sk,
+        { ...r01Fields, revoked_at: r01.inputs.revoked_at },
+        { ...r01.expected.revocation, binding_sig: bindingSig },
+        r01.inputs.revocation_event_created_at
+    );
+const r01Rebind = () =>
+    bindFrom(
+        r01.inputs.rebind_device_sk,
+        { ...r01Fields, created_at: r01.inputs.rebind_created_at },
+        r01.expected.rebind,
+        r01.inputs.rebind_event_created_at
+    );
+
 describe('test vector r01: a revocation carried by another key', () => {
-    const fields = { address: r01.inputs.address, device_id: r01.inputs.device_id };
-    const revocation = (bindingSig = r01.expected.revocation.binding_sig) =>
-        carried(
-            r01.inputs.carrier_nostr_sk,
-            { ...fields, revoked_at: r01.inputs.revoked_at },
-            { ...r01.expected.revocation, binding_sig: bindingSig },
-            r01.inputs.revocation_event_created_at
-        );
-    const rebind = () =>
-        bindFrom(
-            r01.inputs.rebind_device_sk,
-            { ...fields, created_at: r01.inputs.rebind_created_at },
-            r01.expected.rebind,
-            r01.inputs.rebind_event_created_at
-        );
+    const revocation = r01Revocation;
+    const rebind = r01Rebind;
 
     it('builds the revocation under the carrier key, byte for byte', () => {
         const ev = revocation();
@@ -219,6 +224,66 @@ describe('test vector r01: a revocation carried by another key', () => {
             expect((await judge(events, c.records, now)).live).toEqual([...c.live].sort());
         }
     );
+});
+
+describe('test vector k01: the key-holder step (SPEC §3.5, 2.7.0)', () => {
+    type Verdict = { accept: boolean; reason: string };
+    type Case = {
+        records: string[];
+        verdict: Verdict;
+        evidence: object;
+        live_by_dates: string[];
+        live: string[];
+        sender: { seals: true } | { seals: false; error_code: string };
+    };
+    const cases = k01.key_holder_check.cases as Case[];
+    const events: Record<string, NostrEvent> = { b01: b01Event(), revocation: r01Revocation(), rebind: r01Rebind() };
+    const name = new Map(Object.entries(events).map(([n, e]) => [e.id, n]));
+    const names = (rs: { eventId: string }[]) => rs.map((r) => name.get(r.eventId)!).sort();
+    const now = new Date(r01.inputs.rebind_created_at);
+
+    it('covers plain Bitcoin, a refusal, an unread read and a revoked bind', () => {
+        expect(k01.inputs.address).toBe(b01.inputs.address);
+        const reasons = new Set(cases.map((c) => c.verdict.reason));
+        for (const r of ['unbound', 'orangecheck_held', 'unread']) expect(reasons).toContain(r);
+        expect(cases.some((c) => !c.sender.seals && c.sender.error_code === 'E_REVOKED')).toBe(true);
+    });
+
+    it.each(cases)('$records, $verdict.reason', async (c) => {
+        const verified = await verifyDeviceRecords(
+            c.records.map((r) => events[r]!),
+            k01.inputs.address,
+            { verifyBip322 }
+        );
+        expect(names(liveDevices(verified, { now }))).toEqual([...c.live_by_dates].sort());
+        const calls: [string, object][] = [];
+        const keyHolder = async (address: string, evidence: object) => (calls.push([address, evidence]), c.verdict);
+        const r = await liveDevicesWithKeyHolder(verified, k01.inputs.address, { now, keyHolder });
+        expect(calls).toEqual([[k01.inputs.address, c.evidence]]);
+        expect(names(r.live)).toEqual([...c.live].sort());
+        const code =
+            r.keyHolder.status === 'refused'
+                ? 'E_KEY_HOLDER_REFUSED'
+                : r.keyHolder.status === 'unread'
+                  ? 'E_KEY_HOLDER_UNREAD'
+                  : 'E_REVOKED';
+        expect(r.live.length > 0 ? { seals: true } : { seals: false, error_code: code }).toEqual(c.sender);
+    });
+
+    it('skips the step without a judge, and says so', async () => {
+        const verified = await verifyDeviceRecords([events.b01!], k01.inputs.address, { verifyBip322 });
+        const r = await liveDevicesWithKeyHolder(verified, k01.inputs.address, { now });
+        expect(names(r.live)).toEqual(['b01']);
+        expect(r.keyHolder).toEqual({ status: 'unchecked' });
+    });
+
+    it("refuses records of another address, a keyHolder that is not a function, and an option it does not read", async () => {
+        const verified = await verifyDeviceRecords([events.b01!], k01.inputs.address, { verifyBip322 });
+        const keyHolder = async () => ({ accept: true as const, reason: 'unbound' });
+        await expect(liveDevicesWithKeyHolder(verified, 'bc1qother', { keyHolder })).rejects.toThrow(TypeError);
+        await expect(liveDevicesWithKeyHolder(verified, k01.inputs.address, { keyHolder: 'yes' as never })).rejects.toThrow(TypeError);
+        await expect(liveDevicesWithKeyHolder(verified, k01.inputs.address, { judge: keyHolder } as never)).rejects.toThrow(TypeError);
+    });
 });
 
 describe('test vector r02: a bind dated ahead of the clock', () => {

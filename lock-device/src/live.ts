@@ -2,6 +2,7 @@
 // are applied. See OC Lock SPEC §3.5 and LIFECYCLE §1.1.
 
 import type { ParsedDeviceEvent } from './index.js';
+import { judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 
 /** A timestamp line from a signed device statement, as epoch ms, or null. */
 export function signedTime(statement: string, field: 'created_at' | 'revoked_at'): number | null {
@@ -61,6 +62,52 @@ export function liveDevices(
 ): ParsedDeviceEvent[] {
     const limit = limitOf(opts);
     return standing(records).filter((r) => signedTime(r.bindingStatement, 'created_at')! <= limit);
+}
+
+export interface KeyHolderLiveOptions extends LiveOptions {
+    /** Judges the address's key holder, as @orangecheck/keys `keyHolderJudge(...).judge` does. Without one the step is skipped. */
+    keyHolder?: KeyHolderJudge;
+}
+
+export interface KeyHolderLive {
+    /** The binds a sender may seal to. */
+    live: ParsedDeviceEvent[];
+    /**
+     * `refused`: no bind is live, and a sender reports `E_KEY_HOLDER_REFUSED`.
+     * `unread`: no bind is live yet, and a sender reports `E_KEY_HOLDER_UNREAD`,
+     * never a refusal. `unchecked` (no judge) or `accepted`: liveDevices decides.
+     */
+    keyHolder: KeyHolderCheck | { status: 'refused'; reason: string };
+}
+
+/**
+ * liveDevices with SPEC §3.5's key-holder step (2.7.0). A bind carries no
+ * evidence of when it was signed, so every bind of `address` gets one verdict,
+ * judged with no evidence. A revocation is not judged: it retires binds
+ * whoever held the key. `records` are verified records of `address` alone. A
+ * reader that skips the step MUST NOT report the key holder as checked, which
+ * `unchecked` says.
+ */
+export async function liveDevicesWithKeyHolder(
+    records: readonly ParsedDeviceEvent[],
+    address: string,
+    opts: KeyHolderLiveOptions = {}
+): Promise<KeyHolderLive> {
+    for (const k of Object.keys(opts)) {
+        if (k !== 'now' && k !== 'maxSkewMs' && k !== 'keyHolder') {
+            throw new TypeError(`liveDevicesWithKeyHolder does not read option "${k}"`);
+        }
+    }
+    if (opts.keyHolder !== undefined && typeof opts.keyHolder !== 'function') {
+        throw new TypeError('keyHolder must be a function');
+    }
+    if (records.some((r) => r.address !== address)) {
+        throw new TypeError(`every record must be of ${address}: its key holder is the one judged`);
+    }
+    const live = liveDevices(records, opts);
+    if (!opts.keyHolder) return { live, keyHolder: { status: 'unchecked' } };
+    const keyHolder = await judgeKeyHolder(opts.keyHolder, address, {});
+    return { live: keyHolder.status === 'accepted' ? live : [], keyHolder };
 }
 
 /**
