@@ -8,6 +8,23 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-30
+
+### Added
+
+- `keyHolderJudge({ issuer, read, blockHash })` (README §5): the key-holder
+  rule as one call a verifier makes, `judge(address, evidence)` and
+  `judgeMany(signatures)`, over the caller's own relay read and header chain.
+  It reads the issuer tag and each address's tag once per judge, each tag on
+  its own and eight at a time, takes a read that throws as short of the
+  floor, and checks only the issuer hand-overs out of a key the first issuer
+  reaches. `ISSUER_TAG` is the issuer records' tag.
+
+### Changed
+
+- README §5 lists every signature the verbs judge, and that a revocation is
+  not judged (KEY-HOLDER 1.0-draft-14 §8).
+
 ## [0.1.1] — 2026-11-30
 
 The code of 0.1.0, which was tagged but never published. Nothing else changes.

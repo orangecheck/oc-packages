@@ -40,6 +40,8 @@ export type {
     HandoverFields,
     HandoverOpened,
 } from './handover';
+export { ISSUER_TAG, keyHolderJudge } from './judge';
+export type { KeyHolderJudge, KeyHolderJudgeOptions, KeyHolderJudges, KeyHolderSource } from './judge';
 export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, RESEAL_TEXT_V1, requestText, resealJobText } from './opener';
 export type { OpenerJobFields, ResealJobFields } from './opener';
 export { countersignTakeover, issueCustodialBinding, issueRetire, readBack, signTakeover } from './issue';
