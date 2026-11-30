@@ -372,6 +372,8 @@ export {
     computeRevocationId,
     verifyAction,
     verifyActionAsOfSignedAt,
+    actionAnchorDigest,
+    revocationAnchorDigest,
     createReplayGuard,
     DEFAULT_MAX_SKEW_MS,
     verifyDelegation,

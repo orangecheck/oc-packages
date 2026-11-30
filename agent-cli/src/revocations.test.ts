@@ -86,7 +86,7 @@ function revocation(d: DelegationEnvelope): RevocationEnvelope {
 }
 
 /** An action the agent signs under `d`, now. */
-function action(d: DelegationEnvelope): ActionEnvelope {
+function action(d: DelegationEnvelope, signedAgoMs = 10_000): ActionEnvelope {
     const content = {
         hash: 'sha256:' + '3'.repeat(64),
         length: 1024,
@@ -98,7 +98,7 @@ function action(d: DelegationEnvelope): ActionEnvelope {
         content_hash: content.hash,
         content_length: content.length,
         content_mime: content.mime,
-        signed_at: new Date(Date.now() - 10_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+        signed_at: new Date(Date.now() - signedAgoMs).toISOString().replace(/\.\d{3}Z$/, 'Z'),
         delegation_id: d.id,
         scope_exercised: d.scopes![0]!,
     };
@@ -131,10 +131,11 @@ const asEvent = (rev: RevocationEnvelope) => ({
 function verify(
     d: DelegationEnvelope | [DelegationEnvelope, ActionEnvelope],
     revocations?: unknown,
+    flags: string[] = ['--json'],
 ) {
     const dir = mkdtempSync(join(tmpdir(), 'oc-agent-cli-'));
     writeFileSync(join(dir, 'd.json'), JSON.stringify(d));
-    const args = [bin, 'verify', join(dir, 'd.json'), '--json'];
+    const args = [bin, 'verify', join(dir, 'd.json'), ...flags];
     if (revocations !== undefined) {
         writeFileSync(join(dir, 'revs.json'), JSON.stringify(revocations));
         args.push('--revocations', join(dir, 'revs.json'));
@@ -313,6 +314,30 @@ describe('oc-agent verify --revocations', () => {
         const revoked = verify(pair, [asEvent(rev)]);
         expect(revoked.status, revoked.out).toBe(1);
         expect(revoked.out).toContain('E_REVOKED');
+    });
+
+    // An audit orders by anchors only (SPEC §9.3); this CLI verifies none, so signed_at decides nothing.
+    it('an audit with an unanchored revocation dated before the action is undecided, not refused', () => {
+        const pair: [DelegationEnvelope, ActionEnvelope] = [d, action(d)];
+        const json = verify(pair, [asEvent(rev)], ['--json', '--as-of-signed-at']);
+        expect(json.status, json.out).toBe(1);
+        expect(JSON.parse(json.out)).toMatchObject({ ok: false, code: 'E_REVOCATION_UNPLACED' });
+        const text = verify(pair, [asEvent(rev)], ['--as-of-signed-at']);
+        expect(text.status, text.out).toBe(1);
+        expect(text.out).toContain('UNDECIDED · E_REVOCATION_UNPLACED');
+        expect(text.out).toContain('every other check passed');
+        expect(text.out).not.toContain('REJECTED');
+    });
+
+    it('an audit with an unanchored revocation dated after the action passes, and says signed_at is a claim', () => {
+        const pair: [DelegationEnvelope, ActionEnvelope] = [d, action(d, 120_000)];
+        const r = verify(pair, [asEvent(rev)], ['--json', '--as-of-signed-at']);
+        expect(r.status, r.out).toBe(0);
+        const out = JSON.parse(r.out);
+        expect(out).toMatchObject({ ok: true, as_of: { basis: 'signed_at', anchor: null } });
+        expect(out.notes).toContain(
+            `checked as of signed_at ${pair[1].signed_at}, which is the agent's own claim (no verified anchor)`,
+        );
     });
 });
 
