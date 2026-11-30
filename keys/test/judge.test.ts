@@ -1,0 +1,192 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { sha256 } from '@noble/hashes/sha2';
+import { addressFromPrivateKey } from '@orangecheck/bip322';
+
+import { utf8 } from '../src/bytes';
+import { ISSUER_TAG, keyHolderJudge, type KeyHolderSource } from '../src/judge';
+import { D_TAG_PREFIX, issuerRecord, resolveIssuers, rotationSign, type RecordLookup } from '../src/records';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const file: Any = JSON.parse(readFileSync(join(__dirname, '..', 'test-vectors', 'keys-v1.json'), 'utf8'));
+const byId = (id: string): Any => file.vectors.find((v: Any) => v.id === id);
+const headers = file.chain.headers as Record<string, string>;
+const chain = async (h: number) => headers[String(h)];
+const SHORT: RecordLookup = { complete: false, records: [] };
+
+/** A source serving the file's issuer read and one address's read, counting every read by tag. */
+function source(address: string, lookup: RecordLookup, over: Partial<KeyHolderSource> = {}) {
+    const reads: string[] = [];
+    const src: KeyHolderSource = {
+        read: async (tag) => {
+            reads.push(tag);
+            if (tag === ISSUER_TAG) return file.issuer.lookup;
+            return tag === D_TAG_PREFIX + address ? lookup : { complete: true, records: [] };
+        },
+        blockHash: chain,
+        ...over,
+    };
+    return { reads, judges: keyHolderJudge({ issuer: file.issuer.named, ...src }) };
+}
+
+// A binding the account names is the auth host's to know; no verb's verifier has one.
+const signatureCases: Any[] = file.vectors
+    .filter((v: Any) => v.category === 'signature')
+    .flatMap((v: Any) => v.cases.map((c: Any, n: number) => ({ id: v.id, n, input: c.input ?? v.input, evidence: c.evidence, expected: c.expected })))
+    .filter((c: Any) => !c.input.namedBinding);
+
+const ks = (id: string, n?: number) => {
+    const v = byId(id);
+    return n === undefined ? v.input : v.cases[n].input;
+};
+
+describe('keyHolderJudge', () => {
+    it.each(signatureCases)('gives $id case $n its verdict from reads of its tags', async ({ input, evidence, expected }) => {
+        // No issuer terms: the issuer read fell short.
+        const over: Partial<KeyHolderSource> =
+            input.issuers?.length === 0 ? { read: async (tag) => (tag === ISSUER_TAG ? SHORT : input.lookup) } : {};
+        const { judges } = source(input.address, input.lookup, over);
+        expect(await judges.judge(input.address, evidence)).toEqual(expected);
+    });
+
+    it('runs every signature vector but the one with a binding the account names', () => {
+        expect(signatureCases).toHaveLength(85);
+        expect(signatureCases.every((c) => c.input.issuers === undefined || c.input.issuers.length === 0)).toBe(true);
+    });
+
+    it('reads the issuer tag and each address once, and judges each signature with its own evidence, in order', async () => {
+        const taken = ks('ks02');
+        const { reads, judges } = source(taken.address, taken.lookup);
+        const free = ks('ks06');
+        const out = await judges.judgeMany([
+            { address: taken.address },
+            { address: free.address },
+            { address: taken.address, evidence: { anchoredAt: 977100 } },
+        ]);
+        expect(out).toEqual([
+            { accept: true, reason: 'ambiguous_window' },
+            { accept: true, reason: 'unbound' },
+            { accept: false, reason: 'before_takeover' },
+        ]);
+        expect(await judges.judge(taken.address, { anchoredAt: 977002 })).toEqual({ accept: true, reason: 'before_binding' });
+        expect(reads.sort()).toEqual([D_TAG_PREFIX + taken.address, D_TAG_PREFIX + free.address, ISSUER_TAG].sort());
+    });
+
+    it('takes an address read that throws as short of the floor: unread, never plain Bitcoin', async () => {
+        const held = ks('ks01');
+        const { judges } = source(held.address, held.lookup, {
+            read: async (tag) => {
+                if (tag === ISSUER_TAG) return file.issuer.lookup;
+                throw new Error('relay down');
+            },
+        });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+    });
+
+    it('with issuer terms that do not resolve, an address with a record it signed is unread and one with none is plain Bitcoin', async () => {
+        const held = ks('ks01');
+        const { judges } = source(held.address, held.lookup, {
+            read: async (tag) => {
+                if (tag === ISSUER_TAG) throw new Error('relay down');
+                return tag === D_TAG_PREFIX + held.address ? held.lookup : { complete: true, records: [] };
+            },
+        });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+        expect(await judges.judge(ks('ks06').address)).toEqual({ accept: true, reason: 'unbound' });
+    });
+
+    it('takes a block read that fails as a block the chain lacks, which leaves the custodial key unread', async () => {
+        const held = ks('ks01');
+        const { judges } = source(held.address, held.lookup, { blockHash: async () => Promise.reject(new Error('explorer down')) });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+    });
+
+    it('reads nothing for an address that cannot have a record', async () => {
+        const { reads, judges } = source('', SHORT);
+        for (const a of [
+            'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+            '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2',
+            'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr',
+            'not an address',
+        ]) {
+            expect(await judges.judge(a)).toEqual({ accept: true, reason: 'unbound' });
+        }
+        expect(reads).toEqual([]);
+    });
+
+    it('reads bech32 in capitals under its lowercase tag', async () => {
+        const held = ks('ks01');
+        const { reads, judges } = source(held.address, held.lookup);
+        expect(await judges.judge(held.address.toUpperCase())).toEqual({ accept: false, reason: 'orangecheck_held' });
+        expect(reads).toContain(D_TAG_PREFIX + held.address);
+    });
+
+    it('has no more than eight reads in flight', async () => {
+        let now = 0;
+        let most = 0;
+        const pending: (() => void)[] = [];
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            blockHash: chain,
+            read: (tag) =>
+                new Promise<RecordLookup>((done) => {
+                    most = Math.max(most, ++now);
+                    pending.push(() => {
+                        now--;
+                        done(tag === ISSUER_TAG ? file.issuer.lookup : { complete: true, records: [] });
+                    });
+                }),
+        });
+        const addresses = Array.from({ length: 20 }, (_, i) => addressFromPrivateKey(sha256(utf8(`judge reads ${i}`)), 'p2wpkh'));
+        const all = judges.judgeMany(addresses.map((address) => ({ address })));
+        for (let i = 0; i < 100 && (pending.length || now); i++) {
+            pending.splice(0).forEach((go) => go());
+            await new Promise((r) => setTimeout(r, 0));
+        }
+        expect((await all).every((v) => v.accept && v.reason === 'unbound')).toBe(true);
+        expect(most).toBe(8);
+    });
+
+    it('asks for no block named by hand-overs between keys outside the issuer walk', async () => {
+        const junk = Array.from({ length: 6 }, (_, i) => {
+            const [a, b] = [sha256(utf8(`junk old ${i}`)), sha256(utf8(`junk new ${i}`))];
+            const record = issuerRecord({
+                old: addressFromPrivateKey(a, 'p2wpkh'),
+                new: addressFromPrivateKey(b, 'p2wpkh'),
+                since: { height: 700000 + i, block: '00'.repeat(32) },
+            });
+            return { envelope: { record, ...rotationSign(record, a, b) }, anchor: null };
+        });
+        const lookup: RecordLookup = { complete: true, records: [...file.issuer.lookup.records, ...junk] };
+        const asked: number[] = [];
+        const blockHash = (h: number) => (asked.push(h), headers[String(h)]);
+        // Unfiltered, the walk asks for every one of their blocks.
+        resolveIssuers(file.issuer.named, lookup, blockHash);
+        expect(asked.filter((h) => h >= 700000 && h < 700006)).toHaveLength(6);
+        asked.length = 0;
+        const held = ks('ks01');
+        const { judges } = source(held.address, held.lookup, {
+            read: async (tag) => (tag === ISSUER_TAG ? lookup : held.lookup),
+            blockHash,
+        });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'orangecheck_held' });
+        expect(asked.filter((h) => h >= 700000 && h < 700006)).toEqual([]);
+        expect(asked.length).toBeGreaterThan(0);
+    });
+
+    it("still refuses an issuer read whose proofs the caller did not check, a hand-over's outside the walk included", async () => {
+        const held = ks('ks01');
+        const [hand] = file.issuer.lookup.records;
+        const { envelope } = hand;
+        const unchecked = { envelope: { ...envelope, record: envelope.record.replace(file.issuer.named, held.address) } };
+        const { judges } = source(held.address, held.lookup, {
+            read: async (tag) =>
+                tag === ISSUER_TAG ? ({ complete: true, records: [hand, unchecked] } as unknown as RecordLookup) : held.lookup,
+        });
+        expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+    });
+});

@@ -560,8 +560,37 @@ takeover's own anchor is in an ambiguous window and is accepted, which adds
 nothing beyond the named residual: orangecheck says it deleted its copy, and
 that cannot be proven, so a copy it kept could sign after the takeover anyway.
 The same holds for a signature with no anchor at all. Every verb applies this
-rule to every signature by a bound address: Attest, Lock and Chat device
-binds, Stamp, Agent delegations, Vote ballots, Pledge, and ochk.io sign-in.
+rule to every signature by a bound address, except a revocation, which only
+ends what its signer granted (KEY-HOLDER §8): Attest attestations and bonds,
+Lock and Chat device binds and a Chat channel's control signature, Stamp
+stamps, Agent delegations, actions, sub-delegation links and federation
+guardians' signatures, Vote polls and ballots, Pledge pledges, outcomes and
+abandonments, and ochk.io sign-in.
+
+**One call for a verifier** (`keyHolderJudge`). A verifier passes the first
+issuer, its own relay read and its own header chain, and gets `judge(address,
+evidence)`, which reads and resolves the address and returns the verdict
+above, and `judgeMany`, the same for a list of signatures. `read(tag)` returns
+every copy relays served under one `t` tag (`oc-attest-key:<address>`, or
+`ISSUER_TAG`) with each copy's proof checked (`Anchored`), and whether the
+read reached the floor; a read that throws is short of the floor.
+`blockHash(height)` may be async. One judge reads the issuer tag once and
+each address's tag once, never more than eight at a time and each tag on its
+own, so a flood under one address cannot cut another's read. It keeps what
+it read, so a verifier makes one per verification. Issuer terms that do not
+resolve leave none: an address with a record it signed is then `unread`, and
+one with none is plain Bitcoin. An address that cannot have a record, any but
+a mainnet P2WPKH one, is plain Bitcoin with no read, and bech32 in capitals is
+read as its lowercase spelling. Of the issuer read, only hand-overs out of a
+key the first issuer reaches are checked, so hand-overs between keys of
+anyone's own cost no signature check and ask for no block.
+
+```ts
+import { keyHolderJudge } from '@orangecheck/keys';
+
+const { judge } = keyHolderJudge({ issuer, read, blockHash });
+const verdict = await judge(address, { anchoredAt }); // { accept: true, reason } or { accept: false, reason }
+```
 
 ## §6 Wallet links
 
