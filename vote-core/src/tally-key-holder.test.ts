@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ballotAnchorDigest } from './anchor.js';
 import { commit } from './commit.js';
+import { judgeKeyHolders } from './key-holder.js';
 import { pollId } from './ids.js';
 import { tally } from './tally.js';
 import type { Ballot, KeyHolderVerdict, Poll, Utxo } from './types.js';
@@ -60,6 +61,19 @@ const judgeOf = (by: Record<string, KeyHolderVerdict | Error>) => async (address
     return v;
 };
 const UNREAD: KeyHolderVerdict = { accept: false, reason: 'unread' };
+/** judgeOf carrying judgeMany, as @orangecheck/keys' judge does, recording each call; each call of either reads the issuer tag once. */
+const manyJudgeOf = (by: Record<string, KeyHolderVerdict>) => {
+    const many: [string, object][][] = [];
+    let single = 0;
+    const one = judgeOf(by);
+    const keyHolder = Object.assign(async (address: string) => (single++, one(address)), {
+        judgeMany: async (signatures: readonly { address: string; evidence: object }[]) => {
+            many.push(signatures.map((s) => [s.address, s.evidence]));
+            return Promise.all(signatures.map((s) => one(s.address)));
+        },
+    });
+    return { keyHolder, many, issuerReads: () => single + many.length };
+};
 const base = (poll: Poll, ballots: Ballot[]) => ({ poll, ballots, utxosAt: async () => coins, skipSignatures: true as const });
 
 describe('tally with a key-holder judge', () => {
@@ -125,6 +139,70 @@ describe('tally with a key-holder judge', () => {
             basis: 'voter_clocks',
             poll: 'key_holder_unread',
         });
+    });
+
+    it('asks a judge without judgeMany for the poll first, and for nothing more unless the poll stands', async () => {
+        const ballots = [ballotOf(poll, ANN, 'yes'), ballotOf(poll, BEN, 'no')];
+        const asking = (by: Record<string, KeyHolderVerdict>) => {
+            const asked: string[] = [];
+            const one = judgeOf(by);
+            return { asked, keyHolder: async (address: string) => (asked.push(address), one(address)) };
+        };
+        const refused = asking({ [CREATOR]: { accept: false, reason: 'unresolved' } });
+        await expect(tally({ ...base(poll, ballots), keyHolder: refused.keyHolder })).rejects.toMatchObject({ code: 'E_KEY_HOLDER_REFUSED' });
+        const unread = asking({ [CREATOR]: UNREAD });
+        expect(await tally({ ...base(poll, ballots), keyHolder: unread.keyHolder })).toMatchObject({ state: 'unread', poll: 'key_holder_unread' });
+        expect([refused.asked, unread.asked]).toEqual([[CREATOR], [CREATOR]]);
+        const stands = asking({});
+        expect(await tally({ ...base(poll, ballots), keyHolder: stands.keyHolder })).toMatchObject({ state: 'tallied' });
+        expect(stands.asked).toEqual([CREATOR, ANN, BEN]);
+    });
+
+    it('judges the poll, then each ballot, in one judgeMany: one issuer read for the tally', async () => {
+        const ballots = [ballotOf(poll, ANN, 'yes'), ballotOf(poll, BEN, 'no'), ballotOf(poll, ANN, 'no', '2026-06-03T00:00:00Z')];
+        const j = manyJudgeOf({ [BEN]: { accept: false, reason: 'orangecheck_held' } });
+        expect(await tally({ ...base(poll, ballots), keyHolder: j.keyHolder })).toMatchObject({ state: 'tallied', tallies: { yes: 0, no: 1 } });
+        expect(j.many).toEqual([[[CREATOR, {}], [ANN, {}], [BEN, {}], [ANN, {}]]]);
+        expect(j.issuerReads()).toBe(1);
+    });
+
+    it("still refuses a refused poll, or gives no count for an unread one, ahead of what a ballot's check throws", async () => {
+        const anchoredPoll = { ...poll, deadline: '2026-12-01T00:00:00Z' };
+        const thrown = new Error('explorer down');
+        // Ann's ballot is read in full; Ben's anchor read throws.
+        const [ann, ben] = [ballotOf(anchoredPoll, ANN, 'yes'), ballotOf(anchoredPoll, BEN, 'no')];
+        const opts = {
+            ...base(anchoredPoll, [ann, ben]),
+            closeHeight: 977150,
+            tipHeight: 977200,
+            anchorOf: (d: string) => (d === ballotAnchorDigest(ann) ? Promise.resolve(977002) : Promise.reject(thrown)),
+        };
+        await expect(tally({ ...opts, keyHolder: manyJudgeOf({ [CREATOR]: { accept: false, reason: 'unresolved' } }).keyHolder })).rejects.toMatchObject({
+            code: 'E_KEY_HOLDER_REFUSED',
+        });
+        expect(await tally({ ...opts, keyHolder: manyJudgeOf({ [CREATOR]: UNREAD }).keyHolder })).toMatchObject({ state: 'unread', poll: 'key_holder_unread' });
+        const j = manyJudgeOf({});
+        await expect(tally({ ...opts, keyHolder: j.keyHolder })).rejects.toBe(thrown);
+        expect(j.many).toEqual([[[CREATOR, {}]]]);
+        await expect(tally(opts)).rejects.toBe(thrown);
+    });
+
+    it('judges the poll alone while a secret anchored poll awaits its reveal', async () => {
+        const secret = { ...pollOf('secret'), deadline: '2026-12-01T00:00:00Z' };
+        const opts = { ...base(secret, [ballotOf(secret, ANN, 'yes')]), unseal: () => 'yes', closeHeight: null, tipHeight: 977200, anchorOf: () => 977002 };
+        const j = manyJudgeOf({});
+        expect(await tally({ ...opts, keyHolder: j.keyHolder })).toEqual({ state: 'awaiting_reveal', basis: 'anchored', close_height: null });
+        expect(j.many).toEqual([[[CREATOR, {}]]]);
+        await expect(tally({ ...opts, keyHolder: manyJudgeOf({ [CREATOR]: { accept: false, reason: 'retired' } }).keyHolder })).rejects.toMatchObject({
+            code: 'E_KEY_HOLDER_REFUSED',
+        });
+    });
+
+    it('takes a judgeMany that throws, or answers short, as unread for the poll', async () => {
+        for (const judgeMany of [() => Promise.reject(new Error('relays down')), async () => [{ accept: true, reason: 'unbound' }], async () => null]) {
+            const keyHolder = Object.assign(judgeOf({}), { judgeMany: judgeMany as never });
+            expect(await tally({ ...base(poll, [ballotOf(poll, ANN, 'yes')]), keyHolder })).toMatchObject({ state: 'unread', poll: 'key_holder_unread' });
+        }
     });
 
     it('refuses a keyHolder that is not a function, and a secret poll with no unseal', async () => {
@@ -213,5 +291,20 @@ describe('the result type widens only when a judge is passed', () => {
         });
         const errors = ts.getPreEmitDiagnostics(program, program.getSourceFile(PROBE)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' '));
         expect(errors).toEqual([]);
+    });
+});
+
+describe('judgeKeyHolders', () => {
+    it('makes no call for no signatures, and one judgeMany call for many', async () => {
+        let calls = 0;
+        const verdict = { accept: true as const, reason: 'unbound' };
+        const keyHolder = Object.assign(async () => (calls++, verdict), {
+            judgeMany: async (signatures: readonly unknown[]) => (calls++, signatures.map(() => verdict)),
+        });
+        expect(await judgeKeyHolders(keyHolder, [])).toEqual([]);
+        expect(calls).toBe(0);
+        const two = [{ address: 'bc1qone', evidence: {} }, { address: 'bc1qtwo', evidence: {} }];
+        expect(await judgeKeyHolders(keyHolder, two)).toEqual([{ status: 'accepted', reason: 'unbound' }, { status: 'accepted', reason: 'unbound' }]);
+        expect(calls).toBe(1);
     });
 });

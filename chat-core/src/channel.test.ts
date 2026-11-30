@@ -1141,6 +1141,31 @@ describe('channels — a gated feed when a read gets no answer (verifyChannelPos
         expect(calls).toEqual(Array(3).fill([STRANGER, { madeAfter: POST.write_proof!.anchor_block_height }]));
     });
 
+    it("judges every post's control_sig in one judgeMany, one issuer read, each verdict on its own post (0.4.0)", async () => {
+        const many: unknown[][] = [];
+        let single = 0;
+        const answers = [
+            { accept: true, reason: 'unbound' },
+            { accept: false, reason: 'orangecheck_held' },
+            { accept: false, reason: 'unread' },
+        ];
+        const keyHolder = Object.assign(async () => (single++, answers[0]!), {
+            judgeMany: async (signatures: readonly { address: string; evidence: object }[]) => {
+                many.push(signatures.map((s) => [s.address, s.evidence]));
+                return answers.slice(0, signatures.length);
+            },
+        });
+        // The forged coin is refused before the judge, so it is never asked for.
+        const got = await feed([gated('accepted', 1), gated('forged', 9), gated('held', 2), gated('unread', 3)], { keyHolder });
+        expect(got.posts.map((p) => p.post.body)).toEqual(['accepted']);
+        expect(got.unchecked).toBe(1);
+        expect(many).toEqual([Array(3).fill([STRANGER, { madeAfter: POST.write_proof!.anchor_block_height }])]);
+        expect(single).toBe(0);
+        const failing = Object.assign(async () => answers[0]!, { judgeMany: async () => Promise.reject(new Error('relays down')) });
+        const down = await feed([gated('a', 1), gated('b', 2)], { keyHolder: failing });
+        expect([down.posts.length, down.unchecked]).toEqual([0, 2]);
+    });
+
     it('a binding read no relay answered leaves the post unchecked, not refused', async () => {
         const got = await feed([gated('a', 1)], { isBound: unread });
         expect([got.posts.length, got.unchecked]).toEqual([0, 1]);

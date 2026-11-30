@@ -48,7 +48,15 @@ import {
     type VerifyRevocationResult,
     type VerifySubdelegationResult,
 } from './types.js';
-import { checkKeyHolder, judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
+import {
+    checkKeyHolder,
+    checkNoKeyHolder,
+    judgeKeyHolder,
+    judgeKeyHolders,
+    type KeyHolderCheck,
+    type KeyHolderEvidence,
+    type KeyHolderJudge,
+} from './key-holder.js';
 
 /** Default maximum chain depth, per SUB-DELEGATION.md §2.1. */
 export const DEFAULT_MAX_CHAIN_DEPTH = 5;
@@ -462,11 +470,35 @@ export async function verifyActionAsOfSignedAt(
     return verifyActionAt(input, null);
 }
 
-/** `now` null: the audit form, checked as of the action's own signed_at. */
-async function verifyActionAt(
-    input: VerifyActionInput,
-    now: Date | null
-): Promise<VerifyActionResult> {
+/**
+ * `now` null: the audit form, checked as of the action's own signed_at. With a judge, every signature the walk judges
+ * (the delegation's, each link's, the action's) is judged in one call: the walk runs with each taken as accepted and
+ * asked for in order, and the ones asked for are then judged. The walk is the same either way up to the first refusal,
+ * so that refusal is the answer; with none, the walk's answer stands, unread if any one is.
+ */
+async function verifyActionAt(input: VerifyActionInput, now: Date | null): Promise<VerifyActionResult> {
+    const judge = input.keyHolder;
+    // A judge without judgeMany is asked as the walk goes, and for nothing after a refusal.
+    if (!judge || typeof judge.judgeMany !== 'function') return walkAction(input, now);
+    const asked: { address: string; evidence: KeyHolderEvidence }[] = [];
+    const ask: KeyHolderJudge = async (address, evidence) => {
+        asked.push({ address, evidence });
+        return { accept: true, reason: 'asked' };
+    };
+    const r = await walkAction({ ...input, keyHolder: ask }, now);
+    const checks = await judgeKeyHolders(judge, asked);
+    const i = checks.findIndex((c) => c.status === 'refused');
+    if (i >= 0) {
+        // The delegation is judged first, then each link in order, then the action.
+        const links = Array.isArray(input.subdelegationChain) ? input.subdelegationChain.length : 0;
+        const what = i === 0 ? 'the delegation' : i <= links ? 'the sub-delegation' : 'the action';
+        const reason = (checks[i] as { reason: string }).reason;
+        return err('E_KEY_HOLDER_REFUSED', `the key holder of ${asked[i]!.address} refuses ${what} (${reason})`);
+    }
+    return r.ok ? { ...r, keyHolder: combined(checks as KeyHolderCheck[]) } : r;
+}
+
+async function walkAction(input: VerifyActionInput, now: Date | null): Promise<VerifyActionResult> {
     const a = input.action;
     const d = input.delegation;
     if (!isPlainObject(a)) return err('E_MALFORMED', 'the action must be an object');
@@ -874,8 +906,10 @@ async function hydrateSubdelegationScopes(
 // Revocation (SPEC §9, §8 transitive)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface VerifyRevocationInput extends VerifyBase {
+export interface VerifyRevocationInput extends Omit<VerifyBase, 'keyHolder'> {
     envelope: RevocationEnvelope;
+    /** A revocation is never judged (KEY-HOLDER.md §8): any keyHolder is a TypeError. */
+    keyHolder?: undefined;
     /**
      * The envelope targeted by the revocation. Required to check signer is
      * authorized. May be a v1.0 root delegation OR a v1.1 sub-delegation —
@@ -887,6 +921,7 @@ export interface VerifyRevocationInput extends VerifyBase {
 
 export async function verifyRevocation(input: VerifyRevocationInput): Promise<VerifyRevocationResult> {
     if (!isPlainObject(input)) return err('E_MALFORMED', 'verifyRevocation takes an options object');
+    checkNoKeyHolder(input, 'verifyRevocation');
     const env = input.envelope;
     const d = input.delegation;
     if (!isPlainObject(env)) return err('E_MALFORMED', 'the revocation must be an object');

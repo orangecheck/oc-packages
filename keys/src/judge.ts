@@ -44,13 +44,22 @@ export interface KeyHolderJudgeOptions extends KeyHolderSource {
     issuer: string;
 }
 
-/** The rule for a signature that already verifies for `address`, with the evidence its artifact carries. */
-export type KeyHolderJudge = (address: string, evidence?: SignatureEvidence) => Promise<SignatureVerdict>;
+/** judge for each signature, in order, in one call: each address is read once, under its own tag. */
+export type KeyHolderJudgeMany = (
+    signatures: readonly { address: string; evidence?: SignatureEvidence }[]
+) => Promise<SignatureVerdict[]>;
+
+/**
+ * The rule for a signature that already verifies for `address`, with the evidence its artifact carries. keyHolderJudge's
+ * carries its judgeMany, so a verb's core given only the judge can judge many signatures in one call.
+ */
+export type KeyHolderJudge = ((address: string, evidence?: SignatureEvidence) => Promise<SignatureVerdict>) & {
+    judgeMany?: KeyHolderJudgeMany;
+};
 
 export interface KeyHolderJudges {
-    judge: KeyHolderJudge;
-    /** judge for each signature, in order, in one call: each address is read once, under its own tag. */
-    judgeMany: (signatures: readonly { address: string; evidence?: SignatureEvidence }[]) => Promise<SignatureVerdict[]>;
+    judge: KeyHolderJudge & { judgeMany: KeyHolderJudgeMany };
+    judgeMany: KeyHolderJudgeMany;
 }
 
 const SHORT: RecordLookup = { complete: false, records: [] };
@@ -94,14 +103,23 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         const hashes = new Map<number, string | undefined>();
         // Blocks whose read threw: the chain gave no answer, which is not a block it lacks.
         const unanswered = new Set<number>();
-        const hash = async (h: number) => {
-            let v: unknown;
-            try {
-                v = await o.blockHash(h);
-            } catch {
-                unanswered.add(h);
+        // Each block's one read, held while in flight: two addresses that ask for one block share it.
+        const reading = new Map<number, Promise<void>>();
+        const hash = (h: number): Promise<void> => {
+            let r = reading.get(h);
+            if (!r) {
+                r = (async () => {
+                    let v: unknown;
+                    try {
+                        v = await o.blockHash(h);
+                    } catch {
+                        unanswered.add(h);
+                    }
+                    hashes.set(h, typeof v === 'string' ? v : undefined);
+                })();
+                reading.set(h, r);
             }
-            hashes.set(h, typeof v === 'string' ? v : undefined);
+            return r;
         };
         // The resolvers are pure and take the chain synchronously: run one, read the blocks it asked for, and run it again.
         // `unread` when the answer rests on a block the chain gave no answer for, or one never read in PASSES.
@@ -152,13 +170,12 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             return unread ? { accept: false, reason: 'unread' } : judgeSignature(out, evidence);
         };
     };
-    return {
-        judge: (address, evidence) => call()(address, evidence),
-        judgeMany: (signatures) => {
-            const judge = call();
-            return Promise.all(signatures.map((s) => judge(s.address, s.evidence)));
-        },
+    const judgeMany: KeyHolderJudgeMany = (signatures) => {
+        const judge = call();
+        return Promise.all(signatures.map((s) => judge(s.address, s.evidence)));
     };
+    const judge = Object.assign((address: string, evidence?: SignatureEvidence) => call()(address, evidence), { judgeMany });
+    return { judge, judgeMany };
 }
 
 /** Whether the caller checked a copy's proof: a proof, or null for none (Anchored). */

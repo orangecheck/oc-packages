@@ -91,7 +91,10 @@ The directory, a post's author, a version's binding and the step-up all inherit
 it; `keyHolderBoundKeys` applies it to binding reads that do not come from
 `recordReads`. `verifyPost` and `checkWritePolicy` take `keyHolder` too, and judge
 a `utxo-floor` post's `control_sig` with `madeAfter` its anchor block (§8.3.3 (5)):
-refused, `E_CHAN_FLOOR`; unread, `UnansweredReadError`. A `did:oc` is not judged.
+refused, `E_CHAN_FLOOR`; unread, `UnansweredReadError`. `verifyChannelPosts`
+judges every post's `control_sig` in one call where the judge carries
+`judgeMany`, as keys' does. `recordReads` still judges each address in its own
+call, as resolution finds it. A `did:oc` is not judged.
 Without `keyHolder`, never report key holders as checked.
 
 ## Conformance

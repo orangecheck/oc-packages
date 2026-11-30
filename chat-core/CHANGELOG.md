@@ -25,7 +25,10 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 - `verifyPost` and `checkWritePolicy` take `keyHolder`: a `utxo-floor` post's
   `control_sig` is judged for its address with `madeAfter` the proof's
   `anchor_block_height`, after the on-chain check. Refused is `E_CHAN_FLOOR`;
-  unread throws `UnansweredReadError`, never a refusal.
+  unread throws `UnansweredReadError`, never a refusal. `verifyChannelPosts`
+  judges every post's `control_sig` in one call where the judge carries
+  `judgeMany`, as keys' does; `recordReads` judges each address in its own
+  call, as resolution finds it.
 - A `keyHolder` that is not a function, `null` included, throws a `TypeError`
   before any check, in `recordReads`, `verifyPost`, `verifyChannelPosts` and
   `checkWritePolicy`.

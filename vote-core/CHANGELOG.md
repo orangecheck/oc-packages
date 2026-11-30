@@ -17,7 +17,10 @@ this file tracks the package's TS / Node / runtime API surface.
   refused poll throws `E_KEY_HOLDER_REFUSED`; an unread one gives
   `{ state: 'unread', poll: 'key_holder_unread' }` with no count. A refused
   ballot is dropped; an unread one is pending, never dropped and never counted.
-  A `keyHolder` that is not a function throws a `TypeError`.
+  A `keyHolder` that is not a function throws a `TypeError`. With a judge that
+  carries `judgeMany`, as keys' does, the poll and every ballot are judged in
+  one call, and the poll's verdict still comes first. Any other judge is asked
+  for the poll first, and for nothing more unless the poll stands.
 - A voter whose pending ballots could change its option is left out of
   `turnout`, `tallies` and `counted`. The result keeps its state only when the
   leading option holds whichever of them are read, with those voters under

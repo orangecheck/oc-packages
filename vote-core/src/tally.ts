@@ -23,7 +23,7 @@ import type {
     UtxoLookup,
     Utxo,
 } from './types.js';
-import { judgeKeyHolder, type KeyHolderJudge } from './key-holder.js';
+import { judgeKeyHolder, judgeKeyHolders, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 import { anchoredTallyIsFinal, ballotAnchorDigest, isAnchoredPoll, lastAnchorHeight } from './anchor.js';
 import { MAX_NESTING_DEPTH, nestedTooDeep } from './depth.js';
 import { isBlockHeight, isMainnetAddress, parseUtc, UtxoUnreadError, verifyBallot, VoteError } from './verify.js';
@@ -237,75 +237,94 @@ export async function tally(opts: TallyOptions | JudgedTallyOptions): Promise<Ju
     const head: TallyResultHead = anchored
         ? { basis: 'anchored', close_height: closeHeight }
         : { basis: 'voter_clocks' };
-    // The poll's key holder, with no evidence: a poll carries no anchor (SPEC §10 item 10).
-    if (judge) {
-        const k = await judgeKeyHolder(judge, poll.creator, {});
-        if (k.status === 'refused') {
-            throw new VoteError('E_KEY_HOLDER_REFUSED', `the key holder of ${poll.creator} refuses the poll (${k.reason})`);
-        }
-        if (k.status === 'unread') return { ...head, state: 'unread', poll: 'key_holder_unread' };
-    }
     // In time (§4.6): anchored at or below H_close + G, or at all while H_close is unknown.
     const inTime = (h: number | null): boolean =>
         h !== null && (closeHeight === null || h <= lastAnchorHeight(closeHeight));
     // A secret anchored poll is never provisional: its reveal counts only once final (§10.3).
-    if (anchored && !final && poll.mode === 'secret') return { state: 'awaiting_reveal', ...head };
+    const awaitingReveal = anchored && !final && poll.mode === 'secret';
     // Each ballot id's lowest anchor over its copies that passed every check (§4.6, §8).
     const heights = new Map<string, number | null>();
     const verifier: SignatureVerifier = opts.skipSignatures
         ? () => true
         : (opts.verify ?? ((a) => opts.verifyBip322!(a.address, a.message, a.signature)));
     const checked: Ballot[] = [];
-    for (const b of ballots) {
-        if (!b || b.poll_id !== pid) continue;
-        // SPEC §0, §4.3: a created_at that is not iso8601_utc is not a time. Read
-        // leniently it compares as NaN, or in the tallier's own time zone, and
-        // two talliers stop agreeing.
-        const createdAt = parseUtc(b.created_at);
-        if (createdAt === null || createdAt > deadlineMs) continue;
-
-        if (poll.mode === 'secret') {
-            if (b.secret == null) continue;
-        } else {
-            if (b.option == null) continue;
-            if (
-                b.option !== 'withdraw' &&
-                !poll.options.some((o) => o.id === b.option)
-            ) {
-                continue;
-            }
+    // The poll's key holder, with no evidence: a poll carries no anchor (SPEC §10 item 10). A refusal throws.
+    const pollStands = (k: KeyHolderCheck | { status: 'refused'; reason: string }): boolean => {
+        if (k.status === 'refused') {
+            throw new VoteError('E_KEY_HOLDER_REFUSED', `the key holder of ${poll.creator} refuses the poll (${k.reason})`);
         }
-
-        // Version, mainnet voter (SPEC §4.3), shape and signature: the checks
-        // verifyBallot makes on a ballot read on its own. A version this client
-        // does not speak is dropped, not thrown, so one publisher on another
-        // format cannot void everyone else's tally.
-        if (!(await verifyBallot(b, verifier)).ok) continue;
-
-        if (anchored) {
-            // Each copy by its own digest, and only a copy whose signature verified.
-            const id = ballotId(b);
-            const digest = ballotAnchorDigest(b);
-            const h = digest === null ? null : await anchorOf!(digest);
-            const height = isBlockHeight(h) ? h : null;
-            const lowest = heights.get(id) ?? null;
-            heights.set(id, height === null ? lowest : lowest === null ? height : Math.min(lowest, height));
-        }
-
-        checked.push(b);
+        return k.status !== 'unread';
+    };
+    // A judge with judgeMany judges the poll and its ballots in one call once the ballots are read, the poll's verdict
+    // first: what a ballot's check throws is thrown only if the poll stands. Any other judge is asked for the poll
+    // first, and for nothing more unless it stands.
+    const judgeAll = judge !== undefined && typeof judge.judgeMany === 'function';
+    if (judge && !judgeAll && !pollStands(await judgeKeyHolder(judge, poll.creator, {}))) {
+        return { ...head, state: 'unread', poll: 'key_holder_unread' };
     }
-    // 1a. Each ballot's key holder, once its anchor is known (SPEC §10 item 10).
+    let thrown: { error: unknown } | null = null;
+    try {
+        for (const b of awaitingReveal ? [] : ballots) {
+            if (!b || b.poll_id !== pid) continue;
+            // SPEC §0, §4.3: a created_at that is not iso8601_utc is not a time. Read
+            // leniently it compares as NaN, or in the tallier's own time zone, and
+            // two talliers stop agreeing.
+            const createdAt = parseUtc(b.created_at);
+            if (createdAt === null || createdAt > deadlineMs) continue;
+
+            if (poll.mode === 'secret') {
+                if (b.secret == null) continue;
+            } else {
+                if (b.option == null) continue;
+                if (
+                    b.option !== 'withdraw' &&
+                    !poll.options.some((o) => o.id === b.option)
+                ) {
+                    continue;
+                }
+            }
+
+            // Version, mainnet voter (SPEC §4.3), shape and signature: the checks
+            // verifyBallot makes on a ballot read on its own. A version this client
+            // does not speak is dropped, not thrown, so one publisher on another
+            // format cannot void everyone else's tally.
+            if (!(await verifyBallot(b, verifier)).ok) continue;
+
+            if (anchored) {
+                // Each copy by its own digest, and only a copy whose signature verified.
+                const id = ballotId(b);
+                const digest = ballotAnchorDigest(b);
+                const h = digest === null ? null : await anchorOf!(digest);
+                const height = isBlockHeight(h) ? h : null;
+                const lowest = heights.get(id) ?? null;
+                heights.set(id, height === null ? lowest : lowest === null ? height : Math.min(lowest, height));
+            }
+
+            checked.push(b);
+        }
+    } catch (error) {
+        if (!judgeAll) throw error;
+        thrown = { error };
+    }
+    // 1a. Each ballot's key holder once its anchor is known, and the poll's where one call judges both (SPEC §10
+    // item 10).
     const kh = new Map<string, 'accept' | 'refuse' | 'unread'>();
     if (judge) {
-        const byId = new Map(checked.map((b) => [ballotId(b), b.voter]));
-        await Promise.all(
-            [...byId].map(async ([id, voter]) => {
-                const at = anchored ? (heights.get(id) ?? null) : null;
-                const k = await judgeKeyHolder(judge, voter, at === null ? {} : { anchoredAt: at });
-                kh.set(id, k.status === 'accepted' ? 'accept' : k.status === 'refused' ? 'refuse' : 'unread');
-            })
-        );
+        const byId = thrown ? [] : [...new Map(checked.map((b) => [ballotId(b), b.voter]))];
+        const signed = byId.map(([id, voter]) => {
+            const at = anchored ? (heights.get(id) ?? null) : null;
+            return { address: voter, evidence: at === null ? {} : { anchoredAt: at } };
+        });
+        const checks = await judgeKeyHolders(judge, judgeAll ? [{ address: poll.creator, evidence: {} }, ...signed] : signed);
+        if (judgeAll && !pollStands(checks[0]!)) return { ...head, state: 'unread', poll: 'key_holder_unread' };
+        const first = judgeAll ? 1 : 0;
+        byId.forEach(([id], i) => {
+            const c = checks[i + first]!;
+            kh.set(id, c.status === 'accepted' ? 'accept' : c.status === 'refused' ? 'refuse' : 'unread');
+        });
     }
+    if (thrown) throw thrown.error;
+    if (awaitingReveal) return { state: 'awaiting_reveal', ...head };
     const verdictOf = (b: Ballot) => kh.get(ballotId(b)) ?? 'accept';
     // E_NOT_ANCHORED: a final tally counts only ballots anchored by H_close + G. A refused ballot is neither kind.
     const valid = checked.filter((b) => !anchored || !final || inTime(heights.get(ballotId(b)) ?? null));

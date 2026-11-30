@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { checkWritePolicy, resolveChannelChain, verifyChannelPosts, verifyPost, type ChannelWrite, type DescriptorContent, type PostContent } from './channel';
 import type { NostrEvent } from './event';
-import type { KeyHolderVerdict } from './key-holder';
+import { judgeKeyHolders, type KeyHolderVerdict } from './key-holder';
 import { UnansweredReadError } from './read';
 import { bindsVerdicts, deviceDtag, keyHolderBoundKeys, recordReads, stepUpAddress } from './records';
 
@@ -228,5 +228,20 @@ describe('the key-holder step beyond vc26', () => {
         await expect(unread.reads.isBound(ev.pubkey, F)).rejects.toThrow(`the key holder of ${F} could not be read`);
         expect(await resolveWith(HELD).reads.isBound(ev.pubkey, F)).toBe(false);
         expect(await ok.reads.isBound(ev.pubkey, F)).toBe(true);
+    });
+});
+
+describe('judgeKeyHolders', () => {
+    it('makes no call for no signatures, and one judgeMany call for many', async () => {
+        let calls = 0;
+        const verdict = { accept: true as const, reason: 'unbound' };
+        const keyHolder = Object.assign(async () => (calls++, verdict), {
+            judgeMany: async (signatures: readonly unknown[]) => (calls++, signatures.map(() => verdict)),
+        });
+        expect(await judgeKeyHolders(keyHolder, [])).toEqual([]);
+        expect(calls).toBe(0);
+        const two = [{ address: 'bc1qone', evidence: {} }, { address: 'bc1qtwo', evidence: {} }];
+        expect(await judgeKeyHolders(keyHolder, two)).toEqual([{ status: 'accepted', reason: 'unbound' }, { status: 'accepted', reason: 'unbound' }]);
+        expect(calls).toBe(1);
     });
 });

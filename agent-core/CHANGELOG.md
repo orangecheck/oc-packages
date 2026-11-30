@@ -18,10 +18,17 @@ this file tracks the package's TS / Node / runtime API surface.
   3c), the action's agent with its verified anchor (§8.2 step 8a), and each
   federation guardian with no evidence, counting toward M only the accepted
   ones once steps 1–8 pass (FEDERATION.md §3.3 step 9). A revocation is never
-  judged. A refusal is the new `E_KEY_HOLDER_REFUSED`. Records that could not
+  judged: `verifyRevocation` and `verifyFederationRevocation` take no
+  `keyHolder`, and one passed throws a `TypeError`. A refusal is the new
+  `E_KEY_HOLDER_REFUSED`. Records that could not
   be read, a judge that throws, or an answer that is no verdict are unread,
   never a refusal. A `keyHolder` that is not a function throws a `TypeError`
   before any check: it is the caller's mistake, not the artifact's.
+- With a judge that carries `judgeMany`, as keys' does, an action's delegation,
+  links and agent are judged in one call, and a federation's guardians in one
+  call. The first refused signature in the chain's order is still the answer,
+  ahead of any check made after it. Any other judge is asked as the walk
+  goes, and for nothing after a refusal.
 - Every `ok` result of those calls carries `keyHolder`, `{ status: 'unchecked' }`
   without a judge. `KeyHolderJudge` is typed here, so nothing of
   `@orangecheck/keys` is installed; keys' own tests check that its
