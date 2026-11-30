@@ -14,14 +14,16 @@ import { ballotId, pollId } from './ids.js';
 import { POLL_VERSION } from './types.js';
 import type {
     Ballot,
+    JudgedTallyResult,
+    KeyHolderUnreadResult,
     Poll,
     TallyResult,
     TallyResultHead,
     Tiebreak,
-    UnreadResult,
     UtxoLookup,
     Utxo,
 } from './types.js';
+import { judgeKeyHolder, type KeyHolderJudge } from './key-holder.js';
 import { anchoredTallyIsFinal, ballotAnchorDigest, isAnchoredPoll, lastAnchorHeight } from './anchor.js';
 import { MAX_NESTING_DEPTH, nestedTooDeep } from './depth.js';
 import { isBlockHeight, isMainnetAddress, parseUtc, UtxoUnreadError, verifyBallot, VoteError } from './verify.js';
@@ -54,8 +56,10 @@ export interface TallyOptions {
      * Secret mode: recover the plaintext option id from a ballot's
      * `secret.envelope` (SPEC §6.4 step 2). Called once per voter, and only on
      * the ballot that survived signature checks and the tiebreak, so a relay
-     * cannot substitute another ballot's envelope for a voter. Return null or
-     * throw when the envelope does not open; the voter is then dropped.
+     * cannot substitute another ballot's envelope for a voter; with
+     * `keyHolder`, also on each pending ballot that could stand for its voter
+     * (SPEC §8 step 2a). Return null or throw when the envelope does not open;
+     * the voter is then dropped.
      */
     unseal?: (ballot: Ballot) => Promise<string | null> | string | null;
     /**
@@ -130,10 +134,36 @@ export interface TallyOptions {
      * fixtures carry deliberately fake signatures.
      */
     skipSignatures?: boolean;
+    /** Only in JudgedTallyOptions: a key-holder judge widens what `tally` can return. */
+    keyHolder?: undefined;
 }
 
-export async function tally(opts: TallyOptions): Promise<TallyResult> {
+/**
+ * TallyOptions with a key-holder judge (3.1.0, OC Vote 0.4.0 SPEC §10 items
+ * 10–11), such as @orangecheck/keys `keyHolderJudge(...).judge`. The poll is
+ * judged for `creator` with no evidence, which covers its reveal: refused,
+ * `tally` throws `E_KEY_HOLDER_REFUSED`; unread, the result is
+ * `{ state: 'unread', poll: 'key_holder_unread' }`. Each ballot is judged for
+ * `voter` with its anchor height as `anchoredAt` in an anchored poll, no
+ * evidence otherwise: a refused ballot is dropped, an unread one is pending
+ * and never counted. A voter whose pending ballots could change its option is
+ * left out of the count, and the result is named only if it holds whichever
+ * of them are read (step 5a), with those voters listed under `unread`. A secret
+ * poll needs `unseal`.
+ */
+export interface JudgedTallyOptions extends Omit<TallyOptions, 'keyHolder'> {
+    keyHolder: KeyHolderJudge;
+}
+
+export function tally(opts: JudgedTallyOptions): Promise<JudgedTallyResult>;
+export function tally(opts: TallyOptions): Promise<TallyResult>;
+export async function tally(opts: TallyOptions | JudgedTallyOptions): Promise<JudgedTallyResult> {
     const { poll, ballots, utxosAt } = opts;
+    const judge = opts.keyHolder;
+    if (judge !== undefined && typeof judge !== 'function') throw new Error('tally: keyHolder must be a function');
+    if (judge && poll.mode === 'secret' && !opts.unseal) {
+        throw new Error('tally: a secret poll judged for key holders needs unseal, which opens a pending ballot too');
+    }
     // Fail CLOSED on a missing verifier.
     //
     // This used to read `if (!opts.skipSignatures && opts.verifyBip322)`, so a
@@ -207,6 +237,14 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
     const head: TallyResultHead = anchored
         ? { basis: 'anchored', close_height: closeHeight }
         : { basis: 'voter_clocks' };
+    // The poll's key holder, with no evidence: a poll carries no anchor (SPEC §10 item 10).
+    if (judge) {
+        const k = await judgeKeyHolder(judge, poll.creator, {});
+        if (k.status === 'refused') {
+            throw new VoteError('E_KEY_HOLDER_REFUSED', `the key holder of ${poll.creator} refuses the poll (${k.reason})`);
+        }
+        if (k.status === 'unread') return { ...head, state: 'unread', poll: 'key_holder_unread' };
+    }
     // In time (§4.6): anchored at or below H_close + G, or at all while H_close is unknown.
     const inTime = (h: number | null): boolean =>
         h !== null && (closeHeight === null || h <= lastAnchorHeight(closeHeight));
@@ -256,8 +294,23 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
 
         checked.push(b);
     }
-    // E_NOT_ANCHORED: a final tally counts only ballots anchored by H_close + G.
-    const filtered = checked.filter((b) => !anchored || !final || inTime(heights.get(ballotId(b)) ?? null));
+    // 1a. Each ballot's key holder, once its anchor is known (SPEC §10 item 10).
+    const kh = new Map<string, 'accept' | 'refuse' | 'unread'>();
+    if (judge) {
+        const byId = new Map(checked.map((b) => [ballotId(b), b.voter]));
+        await Promise.all(
+            [...byId].map(async ([id, voter]) => {
+                const at = anchored ? (heights.get(id) ?? null) : null;
+                const k = await judgeKeyHolder(judge, voter, at === null ? {} : { anchoredAt: at });
+                kh.set(id, k.status === 'accepted' ? 'accept' : k.status === 'refused' ? 'refuse' : 'unread');
+            })
+        );
+    }
+    const verdictOf = (b: Ballot) => kh.get(ballotId(b)) ?? 'accept';
+    // E_NOT_ANCHORED: a final tally counts only ballots anchored by H_close + G. A refused ballot is neither kind.
+    const valid = checked.filter((b) => !anchored || !final || inTime(heights.get(ballotId(b)) ?? null));
+    const pending = valid.filter((b) => verdictOf(b) === 'unread');
+    const filtered = valid.filter((b) => verdictOf(b) === 'accept');
 
     // 2. De-duplicate per voter using poll.tiebreak.
     const perVoter = new Map<string, Ballot>();
@@ -273,39 +326,71 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
     // The id of each voter's standing ballot, taken before step 3 substitutes its option.
     const standing = new Map<string, string>();
     for (const [voter, b] of perVoter) standing.set(voter, ballotId(b));
+    const standingBallot = new Map(perVoter);
+
+    // 2a. What a voter's pending ballots could change (SPEC §10 item 11): its
+    //     standing ballot, or none, and each pending ballot the tiebreak picks over it.
+    const could = new Map<string, (Ballot | null)[]>();
+    for (const b of pending) {
+        const s = perVoter.get(b.voter) ?? null;
+        if (s === null || chooseByTiebreak(s, b, poll.tiebreak, anchored ? heights : null) === b) {
+            const list = could.get(b.voter) ?? [s];
+            list.push(b);
+            could.set(b.voter, list);
+        }
+    }
+
+    // A secret ballot's option once its envelope opens and its commit binds it, or null (SPEC §4.4).
+    const opened = async (b: Ballot, voter: string): Promise<string | null> => {
+        const { unseal, revealedOptions } = opts;
+        let option: string | null = null;
+        if (unseal) {
+            try {
+                option = await unseal(b);
+            } catch {
+                option = null;
+            }
+        } else if (revealedOptions && hasOwn(revealedOptions, voter)) {
+            option = revealedOptions[voter] ?? null;
+        }
+        // E_UNKNOWN_OPTION: the plaintext must name one of the poll's options.
+        if (typeof option !== 'string' || !b.secret || (option !== 'withdraw' && !poll.options.some((o) => o.id === option))) {
+            return null;
+        }
+        return computeCommit(b.poll_id, voter, option) === b.secret.commit ? option : null; // else E_COMMIT_MISMATCH
+    };
 
     // 3. Reveal: if secret mode, unseal each voter's surviving ballot and
     //    verify the commit binding per SPEC §4.4.
     if (poll.mode === 'secret') {
-        const { unseal, revealedOptions } = opts;
-        if (!unseal && !revealedOptions) return { state: 'awaiting_reveal', ...head };
+        if (!opts.unseal && !opts.revealedOptions) return { state: 'awaiting_reveal', ...head };
         for (const [voter, b] of Array.from(perVoter.entries())) {
-            let option: string | null = null;
-            if (unseal) {
-                try {
-                    option = await unseal(b);
-                } catch {
-                    option = null;
-                }
-            } else if (revealedOptions && hasOwn(revealedOptions, voter)) {
-                option = revealedOptions[voter] ?? null;
-            }
-            // E_UNKNOWN_OPTION: the plaintext must name one of the poll's options.
-            if (
-                typeof option !== 'string' ||
-                !b.secret ||
-                (option !== 'withdraw' && !poll.options.some((o) => o.id === option))
-            ) {
-                perVoter.delete(voter);
-                continue;
-            }
-            const expected = computeCommit(b.poll_id, voter, option);
-            if (expected !== b.secret.commit) {
-                perVoter.delete(voter); // E_COMMIT_MISMATCH
-                continue;
-            }
+            const option = await opened(b, voter);
+            if (option === null) perVoter.delete(voter);
             // non-destructively substitute the option
-            perVoter.set(voter, { ...b, option });
+            else perVoter.set(voter, { ...b, option });
+        }
+    }
+
+    // What ballot c gives its voter if it stands: null for none or a withdrawal.
+    const outcome = async (c: Ballot | null, voter: string): Promise<string | null> => {
+        if (c === null) return null;
+        const o =
+            c === standingBallot.get(voter)
+                ? (perVoter.get(voter)?.option ?? null)
+                : poll.mode === 'secret'
+                  ? await opened(c, voter)
+                  : c.option;
+        return o === 'withdraw' ? null : o;
+    };
+    // A voter all of whose candidates give one outcome counts by its standing ballot, as before.
+    const outcomes = new Map<string, Set<string | null>>();
+    for (const [voter, cs] of could) {
+        const set = new Set<string | null>();
+        for (const c of cs) set.add(await outcome(c, voter));
+        if (set.size > 1) {
+            outcomes.set(voter, set);
+            perVoter.delete(voter); // counted only once its pending ballots are read
         }
     }
 
@@ -348,7 +433,7 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
     let turnoutVoters = 0;
     let turnoutWeight = 0;
     // Voters whose coins the chain did not give: unread, never weighed 0.
-    const unread: UnreadResult['unread'] = [];
+    const unread: KeyHolderUnreadResult['unread'] = [];
     const voters = Array.from(perVoter.keys()).sort();
     for (const voter of voters) {
         const b = perVoter.get(voter);
@@ -377,8 +462,45 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
         turnoutWeight += w;
     }
 
+    // The weight of each voter its pending ballots could move (SPEC §8 step 5).
+    const pendingWeight = new Map<string, number>();
+    for (const voter of [...outcomes.keys()].sort()) {
+        let utxos: Utxo[];
+        try {
+            utxos = await Promise.resolve(utxosAt(voter, H));
+        } catch (err) {
+            if (!(err instanceof UtxoUnreadError)) throw err;
+            unread.push({ voter, reason: err.reason });
+            continue;
+        }
+        pendingWeight.set(
+            voter,
+            voterWeight({
+                utxos,
+                snapshot: H,
+                minSats: poll.min_sats,
+                minDays: poll.min_days,
+                mode: poll.weight_mode,
+                params: poll.weight_params,
+            })
+        );
+    }
+
     // No count while a counted voter is unread (SPEC §8): only who could not be read.
-    if (unread.length > 0) return { state: 'unread', ...head, snapshot_block: H, unread };
+    if (unread.length > 0) {
+        unread.sort((a, b) => (a.voter < b.voter ? -1 : a.voter > b.voter ? 1 : 0));
+        return { state: 'unread', ...head, snapshot_block: H, unread };
+    }
+
+    // 5a. Name a result only if it holds for every subset of the pending ballots (SPEC §10 item 11).
+    const pendingUnread = [...outcomes.keys()].sort().map((voter) => ({ voter, reason: 'key_holder_unread' as const }));
+    if (outcomes.size > 0) {
+        const reach = (o: string) =>
+            tallies[o]! + [...outcomes].reduce((sum, [v, set]) => sum + (set.has(o) ? pendingWeight.get(v)! : 0), 0);
+        const ids = Object.keys(tallies);
+        const holds = ids.some((l) => ids.every((r) => r === l || tallies[l]! > reach(r)));
+        if (!holds) return { state: 'unread', ...head, snapshot_block: H, unread: pendingUnread };
+    }
 
     const counted = voters.map((v) => standing.get(v)!).sort();
     return {
@@ -388,6 +510,7 @@ export async function tally(opts: TallyOptions): Promise<TallyResult> {
         turnout: { voters: turnoutVoters, weight: turnoutWeight },
         tallies,
         counted,
+        ...(pendingUnread.length > 0 ? { unread: pendingUnread } : {}),
         ...(final ? {} : { unanchored: counted.filter((id) => !inTime(heights.get(id) ?? null)).length }),
     };
 }

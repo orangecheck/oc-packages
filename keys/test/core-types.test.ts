@@ -15,6 +15,7 @@ const CORES: Record<string, string> = {
     'agent-core': 'agent-core/src/key-holder',
     'lock-device': 'lock-device/src/key-holder',
     'lock-core': 'lock-core/src/key-holder',
+    'vote-core': 'vote-core/src/key-holder',
 };
 
 /** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */
@@ -43,7 +44,8 @@ const probe = (judge: string) =>
         ...Object.keys(CORES).map((_, i) => `export const fits${i}: J${i} = j;`),
     ].join('\n');
 
-describe("keys' judge fits each core's structural type", () => {
+// Each compiles a whole program: seconds of CPU, more on a loaded box.
+describe("keys' judge fits each core's structural type", { timeout: 60_000 }, () => {
     it('compiles with no error', () => {
         expect(compile(probe('judge'))).toEqual([]);
     });
