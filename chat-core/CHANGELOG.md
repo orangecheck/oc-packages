@@ -8,6 +8,27 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-30
+
+### Added — an optional key-holder step (OC Chat 0.7.0, SPEC §0, §8.2.5 step 4, §8.3.3 (5), §8.6)
+
+- `recordReads(lookup, { keyHolder })` applies OC Attest KEY-HOLDER.md §8 to a
+  Bitcoin address's binds as OC Lock SPEC §3.5 does, judging each address that
+  binds keys once, with no evidence. Refused: `boundKeys` gives `[]`, `isBound`
+  false, and `liveness` `'revoked'`. Unread: `boundKeys` gives `'no-answer'`,
+  `isBound` throws `UnansweredReadError` naming the key holder, and `liveness`
+  gives `'unknown'`, so `resolveChannelChain` throws rather than resolve to an
+  earlier version. A `did:oc` is not judged, and `everBoundKeys`, which only
+  sets what a reader fetches, is not either.
+- `keyHolderBoundKeys(boundKeys, bindsVerdicts(judge))` applies the same step
+  to binding reads from elsewhere, such as a directory walk's `WalkDeps`.
+- `verifyPost` and `checkWritePolicy` take `keyHolder`: a `utxo-floor` post's
+  `control_sig` is judged for its address with `madeAfter` the proof's
+  `anchor_block_height`, after the on-chain check. Refused is `E_CHAN_FLOOR`;
+  unread throws `UnansweredReadError`, never a refusal.
+- `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys` is
+  installed; keys' own tests check that its judge fits. Vector `vc26`.
+
 ## [0.3.1] — 2026-11-30
 
 The code of 0.3.0, which was tagged but never published. Nothing else changes.

@@ -11,3 +11,4 @@ export * from './read';
 export * from './session';
 export * from './version-binding';
 export * from './records';
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder';

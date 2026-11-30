@@ -17,6 +17,7 @@ const CORES: Record<string, string> = {
     'lock-core': 'lock-core/src/key-holder',
     'vote-core': 'vote-core/src/key-holder',
     'pledge-core': 'pledge-core/src/key-holder',
+    'chat-core': 'chat-core/src/key-holder',
 };
 
 /** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */
