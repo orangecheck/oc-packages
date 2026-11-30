@@ -184,7 +184,7 @@ async function checkFederationQuorum(
     const computedDescId = computeFederationDescriptorId(descriptor);
     if (principal.descriptor_id !== computedDescId) {
         return fail(
-            'E_BAD_FEDERATION_DESCRIPTOR',
+            'E_FEDERATION_DESCRIPTOR_MISMATCH',
             `declared descriptor_id (${principal.descriptor_id}) != canonical hash (${computedDescId})`
         );
     }
@@ -197,7 +197,7 @@ async function checkFederationQuorum(
     }
     if (sig.threshold !== descriptor.threshold) {
         return fail(
-            'E_THRESHOLD_MISMATCH',
+            'E_FEDERATION_THRESHOLD_MISMATCH',
             `sig.threshold (${shown(sig.threshold)}) != descriptor.threshold (${descriptor.threshold})`
         );
     }
@@ -210,7 +210,7 @@ async function checkFederationQuorum(
     }
     if (sigs.length < parsed.m) {
         return fail(
-            'E_THRESHOLD_NOT_MET',
+            'E_FEDERATION_BELOW_THRESHOLD',
             `${sigs.length} signature(s) below threshold M=${parsed.m}`
         );
     }
@@ -220,10 +220,10 @@ async function checkFederationQuorum(
     const seen = new Set<string>();
     for (const s of sigs) {
         if (!guardianSet.has(s.guardian_address)) {
-            return fail('E_UNKNOWN_GUARDIAN', `${s.guardian_address} is not a declared guardian`);
+            return fail('E_FEDERATION_UNKNOWN_GUARDIAN', `${s.guardian_address} is not a declared guardian`);
         }
         if (seen.has(s.guardian_address)) {
-            return fail('E_DUPLICATE_GUARDIAN', `${s.guardian_address} signed more than once`);
+            return fail('E_FEDERATION_DUPLICATE_GUARDIAN', `${s.guardian_address} signed more than once`);
         }
         seen.add(s.guardian_address);
     }
@@ -271,7 +271,7 @@ async function revocationQuorum(
         counted.add(s.guardian_address);
         if (counted.size >= m) return { ok: true };
     }
-    return fail('E_THRESHOLD_NOT_MET', `${counted.size} valid guardian signature(s), below threshold M=${m}`);
+    return fail('E_FEDERATION_BELOW_THRESHOLD', `${counted.size} valid guardian signature(s), below threshold M=${m}`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

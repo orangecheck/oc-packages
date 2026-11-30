@@ -95,6 +95,8 @@ d('federation delegation vectors (v19–v24, v26)', () => {
             if (verdict === 'valid' && result.ok) {
                 expect(result.id).toBe(env.id);
             }
+            // A refusal carries the vector's own code: the spec names it, so a caller can match on it.
+            if (!result.ok) expect(result.code).toBe(v.expected.error_code);
         });
     }
 });
@@ -134,6 +136,22 @@ d('federation revocation (v25)', () => {
         if (result.ok) expect(result.id).toBe(v.expected.envelope.id);
     });
 
+    it('short of M guardian signatures that count → E_FEDERATION_BELOW_THRESHOLD, as a delegation', async () => {
+        const v = await load('v25-federation-revocation-3of5-valid.json');
+        const dv = await load('v19-federation-delegation-3of5-valid.json');
+        const rev = v.expected.envelope as FederationRevocationEnvelope;
+        // Two of the three, then the three with one under an address outside the guardian set: two count either way.
+        const two = rev.sig.signatures.slice(0, 2);
+        for (const signatures of [two, [...two, { ...rev.sig.signatures[2]!, guardian_address: 'bc1qnotaguardian00000000000000000000000000' }]]) {
+            const result = await verifyFederationRevocation({
+                envelope: { ...rev, sig: { ...rev.sig, signatures } },
+                delegation: dv.expected.envelope as FederationDelegationEnvelope,
+                skipSignatureVerification: true,
+            });
+            expect(result.ok === false && result.code).toBe('E_FEDERATION_BELOW_THRESHOLD');
+        }
+    });
+
     it('is bound to the delegation it revokes and to that delegation\'s federation', async () => {
         const v = await load('v25-federation-revocation-3of5-valid.json');
         const dv = await load('v19-federation-delegation-3of5-valid.json');
@@ -160,35 +178,35 @@ d('federation revocation (v25)', () => {
 });
 
 d('federation reject reasons (each invalid case fails for its named reason)', () => {
-    it('below threshold → E_THRESHOLD_NOT_MET', async () => {
+    it('below threshold → E_FEDERATION_BELOW_THRESHOLD', async () => {
         const v = await load('v20-federation-delegation-2of5-below-threshold.json');
         const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts });
         expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.code).toBe('E_THRESHOLD_NOT_MET');
+        if (!r.ok) expect(r.code).toBe('E_FEDERATION_BELOW_THRESHOLD');
     });
-    it('duplicate guardian → E_DUPLICATE_GUARDIAN', async () => {
+    it('duplicate guardian → E_FEDERATION_DUPLICATE_GUARDIAN', async () => {
         const v = await load('v21-federation-delegation-duplicate-guardian.json');
         const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts });
         expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.code).toBe('E_DUPLICATE_GUARDIAN');
+        if (!r.ok) expect(r.code).toBe('E_FEDERATION_DUPLICATE_GUARDIAN');
     });
-    it('unknown guardian → E_UNKNOWN_GUARDIAN', async () => {
+    it('unknown guardian → E_FEDERATION_UNKNOWN_GUARDIAN', async () => {
         const v = await load('v22-federation-delegation-unknown-guardian.json');
         const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts });
         expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.code).toBe('E_UNKNOWN_GUARDIAN');
+        if (!r.ok) expect(r.code).toBe('E_FEDERATION_UNKNOWN_GUARDIAN');
     });
-    it('descriptor_id mismatch → E_BAD_FEDERATION_DESCRIPTOR', async () => {
+    it('descriptor_id mismatch → E_FEDERATION_DESCRIPTOR_MISMATCH', async () => {
         const v = await load('v23-federation-delegation-descriptor-id-mismatch.json');
         const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts });
         expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.code).toBe('E_BAD_FEDERATION_DESCRIPTOR');
+        if (!r.ok) expect(r.code).toBe('E_FEDERATION_DESCRIPTOR_MISMATCH');
     });
-    it('threshold mismatch → E_THRESHOLD_MISMATCH', async () => {
+    it('threshold mismatch → E_FEDERATION_THRESHOLD_MISMATCH', async () => {
         const v = await load('v24-federation-delegation-threshold-mismatch.json');
         const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts });
         expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.code).toBe('E_THRESHOLD_MISMATCH');
+        if (!r.ok) expect(r.code).toBe('E_FEDERATION_THRESHOLD_MISMATCH');
     });
     it('366-day window → E_MALFORMED (FEDERATION.md §5 bounds it as SPEC §4.4 does)', async () => {
         const v = await load('v19-federation-delegation-3of5-valid.json');
