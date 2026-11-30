@@ -14,6 +14,7 @@ const CORES: Record<string, string> = {
     'stamp-core': 'stamp-core/src/key-holder',
     'agent-core': 'agent-core/src/key-holder',
     'lock-device': 'lock-device/src/key-holder',
+    'lock-core': 'lock-core/src/key-holder',
 };
 
 /** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */
