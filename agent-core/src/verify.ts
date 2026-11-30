@@ -48,6 +48,7 @@ import {
     type VerifyRevocationResult,
     type VerifySubdelegationResult,
 } from './types.js';
+import { judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 
 /** Default maximum chain depth, per SUB-DELEGATION.md §2.1. */
 export const DEFAULT_MAX_CHAIN_DEPTH = 5;
@@ -91,7 +92,44 @@ export interface VerifyBase {
      * been performed: report it as unchecked, never as unrevoked.
      */
     revocations?: RevocationEnvelope[];
+    /**
+     * Optional (2.1.0): judge each signature under OC Attest KEY-HOLDER.md §8,
+     * as @orangecheck/keys `keyHolderJudge(...).judge` does. A delegation's or
+     * sub-delegation link's principal is judged with no evidence (SPEC §8.1 step
+     * 5a), an action's agent with the action's verified anchor (§8.2 step 8a),
+     * never a revocation. A refusal is `E_KEY_HOLDER_REFUSED`. Records that
+     * could not be read, a judge that throws, or an answer that is no verdict
+     * give `keyHolder: { status: 'unread' }`, never a refusal. Without a judge
+     * the result says `keyHolder: { status: 'unchecked' }`.
+     */
+    keyHolder?: KeyHolderJudge;
 }
+
+/** `keyHolder` is absent or a function. */
+function keyHolderProblem(input: VerifyBase): string | null {
+    return input.keyHolder === undefined || typeof input.keyHolder === 'function' ? null : 'keyHolder must be a function';
+}
+
+/** Judge a signature with its evidence: refused, or what goes in the result. */
+async function judged(
+    input: VerifyBase,
+    address: string,
+    evidence: { anchoredAt?: number },
+    what: string
+): Promise<VerifyErrResult | KeyHolderCheck> {
+    if (!input.keyHolder) return { status: 'unchecked' };
+    const k = await judgeKeyHolder(input.keyHolder, address, evidence);
+    return k.status === 'refused' ? err('E_KEY_HOLDER_REFUSED', `the key holder of ${address} refuses ${what} (${k.reason})`) : k;
+}
+
+/** Every check of a chain: unread if any is unread, else the last one. */
+function combined(checks: KeyHolderCheck[]): KeyHolderCheck {
+    const last = checks[checks.length - 1] ?? { status: 'unchecked' };
+    if (last.status === 'unchecked') return last;
+    return checks.some((c) => c.status === 'unread') ? { status: 'unread' } : last;
+}
+
+const refused = (k: VerifyErrResult | KeyHolderCheck): k is VerifyErrResult => 'ok' in k;
 
 export class AgentError extends Error {
     code: AgentErrorCode;
@@ -132,6 +170,8 @@ export async function verifyDelegation(input: VerifyDelegationInput): Promise<Ve
     if (listProblem) return err('E_MALFORMED', listProblem);
     const badNow = nowProblem(input.now);
     if (badNow) return err('E_MALFORMED', badNow);
+    const badJudge = keyHolderProblem(input);
+    if (badJudge) return err('E_MALFORMED', badJudge);
 
     if (env.v !== ENVELOPE_VERSION) {
         return err('E_UNSUPPORTED_VERSION', `delegation version ${shown(env.v)} not supported`);
@@ -253,6 +293,10 @@ export async function verifyDelegation(input: VerifyDelegationInput): Promise<Ve
         if (!ok) return err('E_BAD_SIG', 'BIP-322 signature did not verify');
     }
 
+    // 5a. Key holder, with no evidence: a delegation carries no anchor (SPEC §5.5).
+    const keyHolder = await judged(input, env.principal.address, {}, 'the delegation');
+    if (refused(keyHolder)) return keyHolder;
+
     // Revocation. SECURITY §5 item 7 — check unless the caller states otherwise.
     // Before this, verifyDelegation had NO revocations parameter at all: a
     // revoked delegation returned ok:true and a caller had no way to say
@@ -309,6 +353,7 @@ export async function verifyDelegation(input: VerifyDelegationInput): Promise<Ve
         canonicalMessage: reconstructedMessage,
         id: env.id,
         revocationsSkipped,
+        keyHolder,
     };
 }
 
@@ -430,6 +475,8 @@ async function verifyActionAt(
     if (!isPlainObject(a)) return err('E_MALFORMED', 'the action must be an object');
     const listProblem = revocationsProblem(input.revocations);
     if (listProblem) return err('E_MALFORMED', listProblem);
+    const badJudge = keyHolderProblem(input);
+    if (badJudge) return err('E_MALFORMED', badJudge);
     const chainInput: unknown = input.subdelegationChain ?? [];
     if (!Array.isArray(chainInput)) return err('E_MALFORMED', 'subdelegationChain must be a list');
     if (!chainInput.every(isPlainObject)) {
@@ -466,8 +513,10 @@ async function verifyActionAt(
         // not trip the fail-closed guard.
         skipRevocationCheck: true,
         ...(input.decryptScopesWith ? { decryptScopesWith: input.decryptScopesWith } : {}),
+        ...(input.keyHolder ? { keyHolder: input.keyHolder } : {}),
     });
     if (!dr.ok) return dr;
+    const keyHolders: KeyHolderCheck[] = [dr.keyHolder];
     const rootHydrated: DelegationEnvelope = dr.envelope;
 
     // 1b. Walk the sub-delegation chain (SUB-DELEGATION.md §2.2 step 3).
@@ -481,6 +530,7 @@ async function verifyActionAt(
         if (!hydrated.ok) return hydrated;
         const r = await verifyChainLink(hydrated.envelope, parent, input);
         if (!r.ok) return r;
+        keyHolders.push(r.keyHolder);
         hydratedChain.push(hydrated.envelope);
         parent = hydrated.envelope;
     }
@@ -515,6 +565,22 @@ async function verifyActionAt(
         const ok = await signatureVerifies(input.verifyBip322, a.id, a.sig.value, a.signer.address);
         if (!ok) return err('E_BAD_ACTION_STAMP', 'action BIP-322 signature did not verify');
     }
+
+    // 8a. Key holder, with the action's verified anchor as evidence, if it has one (SPEC §5.5, §8.2 step 8a).
+    // Anchor heights only count once the proof is verified against the
+    // envelope's anchor_digest (SPEC §5.6); `ots` is outside the signature.
+    let actionAnchor: number | null | undefined;
+    if (input.keyHolder) {
+        try {
+            actionAnchor = await verifiedAnchorHeight(a, anchorDigestOf(reconstructedMessage, a.sig.value), input);
+        } catch (e) {
+            return err('E_MALFORMED', `anchor verifier threw: ${(e as Error).message}`);
+        }
+        const k = await judged(input, a.signer.address, actionAnchor === null ? {} : { anchoredAt: actionAnchor }, 'the action');
+        if (refused(k)) return k;
+        keyHolders.push(k);
+    }
+    const keyHolder = combined(keyHolders);
 
     // 3. Authority chain — leaf-binding (action cites the leaf of the chain,
     //    which is the root delegation when no subdelegation chain is present).
@@ -588,13 +654,12 @@ async function verifyActionAt(
                 'in the chain], SPEC §9.4) or an explicit skipRevocationCheck:true',
         );
     }
-    // Anchor heights only count once the proof is verified against the
-    // envelope's anchor_digest (SPEC §5.6); `ots` is outside the signature.
-    let actionAnchor: number | null;
-    try {
-        actionAnchor = await verifiedAnchorHeight(a, anchorDigestOf(reconstructedMessage, a.sig.value), input);
-    } catch (e) {
-        return err('E_MALFORMED', `anchor verifier threw: ${(e as Error).message}`);
+    if (actionAnchor === undefined) {
+        try {
+            actionAnchor = await verifiedAnchorHeight(a, anchorDigestOf(reconstructedMessage, a.sig.value), input);
+        } catch (e) {
+            return err('E_MALFORMED', `anchor verifier threw: ${(e as Error).message}`);
+        }
     }
     // A revocation that is not an object, or cites a link and fails its own
     // check, affects nothing; it is skipped and counted.
@@ -722,6 +787,7 @@ async function verifyActionAt(
             ? { basis: 'now', now: now.toISOString() }
             : { basis: 'signed_at', signedAt: a.signed_at, anchor: actionAnchor === null ? null : { height: actionAnchor } },
         revocationsSkipped,
+        keyHolder,
     };
 }
 
@@ -1090,6 +1156,9 @@ async function verifyChainLink(
         const ok = await signatureVerifies(input.verifyBip322, s.id, s.sig.value, s.principal.address);
         if (!ok) return err('E_BAD_SIG', 'subdelegation BIP-322 signature did not verify');
     }
+    // A verifier that judges key holders judges this one as SPEC §8.1 step 5a, with no evidence.
+    const keyHolder = await judged(input, s.principal.address, {}, 'the sub-delegation');
+    if (refused(keyHolder)) return keyHolder;
 
     // Step 3e: linkage.
     if (s.parent_id !== parent.id) {
@@ -1153,6 +1222,7 @@ async function verifyChainLink(
         envelope: s,
         canonicalMessage: '', // not populated for chain links; computeSubdelegationId is the binding form
         id: s.id,
+        keyHolder,
     };
 }
 
@@ -1198,6 +1268,8 @@ export async function verifySubdelegation(
     if (parentShape) return parentShape;
     const badNow = nowProblem(input.now);
     if (badNow) return err('E_MALFORMED', badNow);
+    const badJudge = keyHolderProblem(input);
+    if (badJudge) return err('E_MALFORMED', badJudge);
     // v1.2: hydrate private-mode envelopes before chain-link checks so
     // the walker uniformly reads plaintext scopes.
     const hydrated = await hydrateSubdelegationScopes(input.envelope, input);

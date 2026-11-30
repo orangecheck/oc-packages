@@ -2,7 +2,7 @@
 // loaded from oc-agent-protocol/test-vectors/ v18–v26.
 
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,7 +18,7 @@ import {
 } from './federation.js';
 import { computeDelegationId, computeRevocationId } from './canonical.js';
 import { verifyDelegation } from './verify.js';
-import type { DelegationEnvelope } from './types.js';
+import type { DelegationEnvelope, KeyHolderVerdict } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const VECTORS_DIR =
@@ -97,6 +97,48 @@ d('federation delegation vectors (v19–v24, v26)', () => {
             }
             // A refusal carries the vector's own code: the spec names it, so a caller can match on it.
             if (!result.ok) expect(result.code).toBe(v.expected.error_code);
+        });
+    }
+});
+
+// v100-v102 (2.1.0): FEDERATION.md §3.3 step 9 judges each guardian's signature under OC Attest KEY-HOLDER.md §8.
+const keyHolderVectors = HAVE_FED_VECTORS
+    ? (await readdir(VECTORS_DIR)).filter((f) => /^v1\d\d-key-holder-federation-.*\.json$/.test(f)).sort()
+    : [];
+
+d('federation key-holder vectors (FEDERATION.md §3.3 step 9)', () => {
+    it('cover a refusal, an earlier step that fails first, and an unread guardian', () => {
+        expect(keyHolderVectors).toHaveLength(3);
+    });
+
+    for (const file of keyHolderVectors) {
+        it(`${file}`, async () => {
+            const v = await load(file);
+            const kc = v.key_holder_check;
+            const env = v.expected.envelope as FederationDelegationEnvelope;
+            expect(kc.guardians.map((g: { address: string }) => g.address)).toEqual(env.sig.signatures.map((s) => s.guardian_address));
+            expect(`${kc.threshold}`).toBe(env.principal.descriptor.threshold.split('-of-')[0]);
+            const verdicts = new Map(kc.guardians.map((g: { address: string; verdict: unknown }) => [g.address, g.verdict]));
+            const calls: [string, unknown][] = [];
+            const keyHolder = async (address: string, evidence: object) => {
+                calls.push([address, evidence]);
+                return (verdicts.get(address) ?? { accept: false, reason: 'not the vector' }) as KeyHolderVerdict;
+            };
+            const judged = await verifyFederationDelegation({ envelope: env, ...opts, keyHolder });
+            const unjudged = await verifyFederationDelegation({ envelope: env, ...opts });
+            if (kc.expected.outcome === 'UNCHECKED') {
+                expect(judged).toMatchObject({ ok: true, keyHolder: { status: 'unread' } });
+            } else if (kc.expected.error_code === 'E_KEY_HOLDER_REFUSED') {
+                expect(unjudged.ok).toBe(true);
+                expect(judged).toMatchObject({ ok: false, code: 'E_KEY_HOLDER_REFUSED' });
+            } else {
+                // An earlier step fails first, and its code stands: no guardian is judged.
+                expect(unjudged.ok).toBe(false);
+                expect(judged).toEqual(unjudged);
+                expect(calls).toEqual([]);
+                return;
+            }
+            expect(calls).toEqual(kc.guardians.map((g: { address: string; evidence: unknown }) => [g.address, g.evidence]));
         });
     }
 });
