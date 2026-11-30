@@ -204,26 +204,27 @@
   dependencies:
     "@noble/hashes" "1.8.0"
 
-"@noble/hashes@1.8.0", "@noble/hashes@^1.5.0":
+"@noble/hashes@1.8.0", "@noble/hashes@^1.5.0", "@noble/hashes@^1.8.0":
   version "1.8.0"
   resolved "https://registry.npmjs.org/@noble/hashes/-/hashes-1.8.0.tgz#cee43d801fcef9644b11b8194857695acd5f815a"
   integrity sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==
 
 "@orangecheck/agent-core@^2.10.0":
-  version "2.10.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/agent-core/-/agent-core-2.10.0.tgz#b6f8fcd6817d0561ba38fe51fcae32458559d506"
-  integrity sha512-eW/ibmUnupgoRIVIrPUpk0VtP9UtuBCM04pKyXZY6dtmwtUmk/wkqmg7djjqiEkn5HkZ5m5QoN3rOmWmMYV4kA==
+  version "2.10.1"
+  resolved "https://registry.yarnpkg.com/@orangecheck/agent-core/-/agent-core-2.10.1.tgz#f82b47e8f2e4280622f000b5bc56f34c1209d1dd"
+  integrity sha512-4fECy0I7SA09RWtxPRtiqtOp8oqiUuo7bADE+aF0458j9MkbTrG7FoZgq03muJgjp5je+KsJlf1P1zA2qPni0w==
   dependencies:
     "@noble/hashes" "^1.5.0"
     "@orangecheck/lock-core" "^1.0.1"
     "@orangecheck/stamp-core" "^1.0.0"
 
 "@orangecheck/lock-core@^1.0.1":
-  version "1.2.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/lock-core/-/lock-core-1.2.0.tgz#a6c9e8558e59ff21e4803f556a72fc586a3bd09d"
-  integrity sha512-BimPuPaBJ479us/lrUc+QWjatyAmxI80fXcFFbMhSmbjte4mZpCW5TD6YsLWWatDVhSxluZVoSdhwFMnmgKQhw==
+  version "1.5.1"
+  resolved "https://registry.yarnpkg.com/@orangecheck/lock-core/-/lock-core-1.5.1.tgz#9771d5183a502065de8e098e7a3c8390a53227c9"
+  integrity sha512-/9QVT/iXL82aVBL8wCZkuBKI7juoUSQRnHrbzDUSKcAlfheYztykpy/2e0lZqOic9QvvBqTGCcHkcd0lkjPr6g==
   dependencies:
     "@orangecheck/lock-crypto" "^0.1.0"
+    "@orangecheck/stamp-ots" "^0.7.0"
 
 "@orangecheck/lock-crypto@^0.1.0":
   version "0.1.0"
@@ -235,11 +236,19 @@
     "@noble/hashes" "^1.5.0"
 
 "@orangecheck/stamp-core@^1.0.0":
-  version "1.1.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.1.0.tgz#f2499be9d7997eab56d6fec4ca5f933ccaa4e0d1"
-  integrity sha512-5wEjEPpJH81OW6p/ef4Q+Hvf+ToOyoKYXbbg1LBtxzbWEuOd2IbsIqRROS5keMHu9GuudyHkDsfJQTY5H7icVQ==
+  version "1.4.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.4.0.tgz#7991ab7b2af1cd178b13e44cd30ba8534d1e58b3"
+  integrity sha512-bewIib2F0hNWHM9iwtXH9B/MyE7HG0wKwLalqNqnylbz3ZxpMD6CyWqpH5s3sbOa+euWT4MXPzh23GDWorM7dw==
   dependencies:
     "@noble/hashes" "^1.5.0"
+
+"@orangecheck/stamp-ots@^0.7.0":
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-ots/-/stamp-ots-0.7.0.tgz#fb4d53d37b24751c2eb778ea2f13130fb1882c7a"
+  integrity sha512-ZquNnoYnQ4DIskKpfNGl4a6krAgWg/TgcdDHN/CVHozPXTGfAP4dpTObOfqjJpwELIV7NXc4GY224bw+lQk/jA==
+  dependencies:
+    "@noble/hashes" "^1.8.0"
+    "@orangecheck/stamp-core" "^1.0.0"
 
 "@oxc-project/types@=0.156.0":
   version "0.156.0"
