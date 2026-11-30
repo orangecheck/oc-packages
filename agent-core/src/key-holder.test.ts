@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AGENT, NOW, PRINCIPAL, SUBAGENT, action, delegation, federation, revocation, subdelegation } from './envelopes.test-helper.js';
 import { verifyFederationDelegation } from './federation.js';
 import type { KeyHolderVerdict } from './types.js';
-import { verifyAction, verifyDelegation, verifySubdelegation } from './verify.js';
+import { verifyAction, verifyActionAsOfSignedAt, verifyDelegation, verifySubdelegation } from './verify.js';
 
 const opts = { skipSignatureVerification: true } as const;
 
@@ -43,8 +43,11 @@ describe('verifyDelegation: key holder (step 5a)', () => {
         }
     });
 
-    it('refuses a keyHolder that is not a function', async () => {
-        expect(await verifyDelegation({ ...base, keyHolder: 'yes' as never })).toMatchObject({ ok: false, code: 'E_MALFORMED' });
+    it('throws a TypeError for a keyHolder that is not a function, before any check', async () => {
+        for (const keyHolder of ['yes', 1, null]) {
+            await expect(verifyDelegation({ ...base, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+            await expect(verifyDelegation({ ...base, now: 'never' as never, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+        }
     });
 
     it('never judges a revocation: one by a held key still revokes', async () => {
@@ -99,6 +102,15 @@ describe('verifyAction: every link and the action (steps 5a, 3c, 8a)', () => {
         });
         expect(j.calls).toEqual([[AGENT, {}]]);
     });
+
+    it('throws a TypeError for a keyHolder that is not a function, in the action forms and a lone link, before any check', async () => {
+        for (const keyHolder of ['yes', 1, null]) {
+            const bad = keyHolder as never;
+            await expect(verifyAction({ ...base, now: 'never' as never, keyHolder: bad })).rejects.toThrow(TypeError);
+            await expect(verifyActionAsOfSignedAt({ ...base, action: 'no action' as never, keyHolder: bad })).rejects.toThrow(TypeError);
+            await expect(verifySubdelegation({ envelope: sub, parent: root, now: 'never' as never, ...opts, keyHolder: bad })).rejects.toThrow(TypeError);
+        }
+    });
 });
 
 describe('verifyFederationDelegation: step 9', () => {
@@ -121,10 +133,12 @@ describe('verifyFederationDelegation: step 9', () => {
         });
     });
 
-    it('refuses a keyHolder that is not a function', async () => {
-        expect(await verifyFederationDelegation({ ...base, skipRevocationCheck: true, keyHolder: 1 as never })).toMatchObject({
-            ok: false,
-            code: 'E_MALFORMED',
-        });
+    it('throws a TypeError for a keyHolder that is not a function, before any check', async () => {
+        for (const keyHolder of ['yes', 1, null]) {
+            await expect(verifyFederationDelegation({ ...base, skipRevocationCheck: true, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+            await expect(
+                verifyFederationDelegation({ ...base, envelope: { ...base.envelope, id: '0'.repeat(64) }, skipRevocationCheck: true, keyHolder: keyHolder as never })
+            ).rejects.toThrow(TypeError);
+        }
     });
 });

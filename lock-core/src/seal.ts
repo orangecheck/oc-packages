@@ -177,6 +177,10 @@ export async function seal(input: SealInput): Promise<LockEnvelope> {
 }
 
 export async function unseal(input: UnsealInput): Promise<UnsealResult> {
+    // A keyHolder that is not a function is the caller's mistake, never a verdict on the envelope.
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError('unseal: keyHolder must be a function');
+    }
     const env = input.envelope;
 
     // Version, FIRST — SPEC §9: "Clients MUST reject envelopes whose `v` they
@@ -223,10 +227,6 @@ export async function unseal(input: UnsealInput): Promise<UnsealResult> {
             'E_BAD_SIG',
             `sig.pubkey (${env.sig.pubkey}) does not match from.address (${env.from.address})`
         );
-    }
-
-    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
-        throw makeError('E_MALFORMED', 'keyHolder must be a function');
     }
 
     // Verify sender signature unless caller opts out (self-seal).

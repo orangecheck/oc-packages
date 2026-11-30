@@ -17,7 +17,8 @@ this file tracks the package's TS / Node / runtime API surface.
   KEY-HOLDER.md §8 with no evidence (SPEC §4.3 step 2), once the envelope has
   opened, so one that fails costs no read. A refused or unread sender still
   opens, with `authenticated: false`. A judge that throws, or answers no
-  verdict, is unread. A `keyHolder` that is not a function is `E_MALFORMED`.
+  verdict, is unread. A `keyHolder` that is not a function throws a
+  `TypeError` before any check: it is the caller's mistake, not the envelope's.
 - `UnsealResult.keyHolder`: `accepted`, `refused` or `unread`, and
   `{ status: 'unchecked' }` without a judge or when sender verification was
   skipped. `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys`

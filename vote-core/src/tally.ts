@@ -160,7 +160,7 @@ export function tally(opts: TallyOptions): Promise<TallyResult>;
 export async function tally(opts: TallyOptions | JudgedTallyOptions): Promise<JudgedTallyResult> {
     const { poll, ballots, utxosAt } = opts;
     const judge = opts.keyHolder;
-    if (judge !== undefined && typeof judge !== 'function') throw new Error('tally: keyHolder must be a function');
+    if (judge !== undefined && typeof judge !== 'function') throw new TypeError('tally: keyHolder must be a function');
     if (judge && poll.mode === 'secret' && !opts.unseal) {
         throw new Error('tally: a secret poll judged for key holders needs unseal, which opens a pending ballot too');
     }

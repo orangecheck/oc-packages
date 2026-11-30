@@ -48,7 +48,7 @@ import {
     type VerifyRevocationResult,
     type VerifySubdelegationResult,
 } from './types.js';
-import { judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
+import { checkKeyHolder, judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 
 /** Default maximum chain depth, per SUB-DELEGATION.md §2.1. */
 export const DEFAULT_MAX_CHAIN_DEPTH = 5;
@@ -105,10 +105,6 @@ export interface VerifyBase {
     keyHolder?: KeyHolderJudge;
 }
 
-/** `keyHolder` is absent or a function. */
-function keyHolderProblem(input: VerifyBase): string | null {
-    return input.keyHolder === undefined || typeof input.keyHolder === 'function' ? null : 'keyHolder must be a function';
-}
 
 /** Judge a signature with its evidence: refused, or what goes in the result. */
 async function judged(
@@ -164,14 +160,13 @@ export interface VerifyDelegationInput extends VerifyBase {
 
 export async function verifyDelegation(input: VerifyDelegationInput): Promise<VerifyDelegationResult> {
     if (!isPlainObject(input)) return err('E_MALFORMED', 'verifyDelegation takes an options object');
+    checkKeyHolder(input, 'verifyDelegation');
     const env = input.envelope;
     if (!isPlainObject(env)) return err('E_MALFORMED', 'the delegation must be an object');
     const listProblem = revocationsProblem(input.revocations);
     if (listProblem) return err('E_MALFORMED', listProblem);
     const badNow = nowProblem(input.now);
     if (badNow) return err('E_MALFORMED', badNow);
-    const badJudge = keyHolderProblem(input);
-    if (badJudge) return err('E_MALFORMED', badJudge);
 
     if (env.v !== ENVELOPE_VERSION) {
         return err('E_UNSUPPORTED_VERSION', `delegation version ${shown(env.v)} not supported`);
@@ -442,6 +437,7 @@ export type VerifyActionAsOfSignedAtInput = Omit<VerifyActionInput, 'now' | 'max
  */
 export async function verifyAction(input: VerifyActionInput): Promise<VerifyActionResult> {
     if (!isPlainObject(input)) return err('E_MALFORMED', 'verifyAction takes an options object');
+    checkKeyHolder(input, 'verifyAction');
     const badNow = nowProblem(input.now);
     if (badNow) return err('E_MALFORMED', badNow);
     return verifyActionAt(input, input.now ?? new Date());
@@ -462,6 +458,7 @@ export async function verifyActionAsOfSignedAt(
     input: VerifyActionAsOfSignedAtInput
 ): Promise<VerifyActionResult> {
     if (!isPlainObject(input)) return err('E_MALFORMED', 'verifyActionAsOfSignedAt takes an options object');
+    checkKeyHolder(input, 'verifyActionAsOfSignedAt');
     return verifyActionAt(input, null);
 }
 
@@ -475,8 +472,6 @@ async function verifyActionAt(
     if (!isPlainObject(a)) return err('E_MALFORMED', 'the action must be an object');
     const listProblem = revocationsProblem(input.revocations);
     if (listProblem) return err('E_MALFORMED', listProblem);
-    const badJudge = keyHolderProblem(input);
-    if (badJudge) return err('E_MALFORMED', badJudge);
     const chainInput: unknown = input.subdelegationChain ?? [];
     if (!Array.isArray(chainInput)) return err('E_MALFORMED', 'subdelegationChain must be a list');
     if (!chainInput.every(isPlainObject)) {
@@ -1263,13 +1258,12 @@ export async function verifySubdelegation(
     input: VerifySubdelegationInput
 ): Promise<VerifySubdelegationResult> {
     if (!isPlainObject(input)) return err('E_MALFORMED', 'verifySubdelegation takes an options object');
+    checkKeyHolder(input, 'verifySubdelegation');
     if (!isPlainObject(input.envelope)) return err('E_MALFORMED', 'the sub-delegation must be an object');
     const parentShape = checkChainLinkShape(input.parent, 'the parent');
     if (parentShape) return parentShape;
     const badNow = nowProblem(input.now);
     if (badNow) return err('E_MALFORMED', badNow);
-    const badJudge = keyHolderProblem(input);
-    if (badJudge) return err('E_MALFORMED', badJudge);
     // v1.2: hydrate private-mode envelopes before chain-link checks so
     // the walker uniformly reads plaintext scopes.
     const hydrated = await hydrateSubdelegationScopes(input.envelope, input);

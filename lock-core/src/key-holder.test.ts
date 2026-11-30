@@ -65,8 +65,10 @@ describe('unseal: the sender key holder', () => {
             authenticated: true,
             keyHolder: { status: 'unchecked' },
         });
-        await expect(unseal({ envelope: env, device, verifyBip322: async () => true, keyHolder: 'yes' as never })).rejects.toMatchObject({
-            code: 'E_MALFORMED',
-        });
+        for (const keyHolder of ['yes', 1, null]) {
+            await expect(unseal({ envelope: env, device, verifyBip322: async () => true, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+            // Before any check: an envelope of another version is refused only after it.
+            await expect(unseal({ envelope: { ...env, v: 99 } as never, device, verifyBip322: async () => true, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+        }
     });
 });

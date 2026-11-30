@@ -20,7 +20,8 @@ this file tracks the package's TS / Node / runtime API surface.
   ones once steps 1–8 pass (FEDERATION.md §3.3 step 9). A revocation is never
   judged. A refusal is the new `E_KEY_HOLDER_REFUSED`. Records that could not
   be read, a judge that throws, or an answer that is no verdict are unread,
-  never a refusal; a `keyHolder` that is not a function is `E_MALFORMED`.
+  never a refusal. A `keyHolder` that is not a function throws a `TypeError`
+  before any check: it is the caller's mistake, not the artifact's.
 - Every `ok` result of those calls carries `keyHolder`, `{ status: 'unchecked' }`
   without a judge. `KeyHolderJudge` is typed here, so nothing of
   `@orangecheck/keys` is installed; keys' own tests check that its

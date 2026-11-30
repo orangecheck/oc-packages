@@ -8,7 +8,7 @@ import { verifySignature } from '@orangecheck/bip322';
 import { resolveDirectory, type CoinFacts, type DirectoryRecord } from '@orangecheck/lock-core/directory';
 import { describe, expect, it } from 'vitest';
 
-import { checkWritePolicy, resolveChannelChain, type ChannelWrite, type DescriptorContent, type PostContent } from './channel';
+import { checkWritePolicy, resolveChannelChain, verifyChannelPosts, verifyPost, type ChannelWrite, type DescriptorContent, type PostContent } from './channel';
 import type { NostrEvent } from './event';
 import type { KeyHolderVerdict } from './key-holder';
 import { UnansweredReadError } from './read';
@@ -178,10 +178,17 @@ describe('the key-holder step beyond vc26', () => {
         expect(await checkWritePolicy(POST, DESC, { ...opts, verifyOnChain: async () => true })).toMatchObject({ ok: true });
     });
 
-    it('refuses a keyHolder that is not a function', async () => {
+    it('throws a TypeError for a keyHolder that is not a function, before any check', async () => {
         const opts = { tipHeight: 800200, controlSig: 'sig', verifyBip322: async () => true, verifyOnChain: async () => true };
-        await expect(checkWritePolicy(POST, DESC, { ...opts, keyHolder: 'yes' as never })).rejects.toThrow(TypeError);
-        expect(() => recordReads(async () => ({ events: [], relayStatus: [] }), { hostKeys: async () => [], verifyBip322, keyHolder: 1 as never })).toThrow(TypeError);
+        for (const keyHolder of ['yes', 1, null] as never[]) {
+            await expect(checkWritePolicy(POST, DESC, { ...opts, keyHolder })).rejects.toThrow(TypeError);
+            // A post with recipients, and one with no event, are refused only after it.
+            await expect(verifyPost(POST, DESC, { ...opts, recipients: ['x'], isBound: async () => true, keyHolder })).rejects.toThrow(TypeError);
+            await expect(verifyPost(POST, DESC, { ...opts, keyHolder } as never)).rejects.toThrow(TypeError);
+            // No post at all.
+            await expect(verifyChannelPosts([], DESC, { ...opts, isBound: async () => true, keyHolder })).rejects.toThrow(TypeError);
+            expect(() => recordReads(async () => ({ events: [], relayStatus: [] }), { hostKeys: async () => [], verifyBip322, keyHolder })).toThrow(TypeError);
+        }
     });
 
     it('asks once per address, never for one that binds no key, and never for a did:oc', async () => {

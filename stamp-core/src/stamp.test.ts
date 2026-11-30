@@ -362,6 +362,13 @@ describe('verify(): the key holder (SPEC §8.1 step 8)', () => {
         }
     });
 
+    it('throws a TypeError for a keyHolder that is not a function, null and other falsy values too, before any check', async () => {
+        for (const keyHolder of ['yes', {}, null, 0, '']) {
+            await expect(verify({ envelope: await env(), skipSignatureVerification: true, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+            await expect(verify({ envelope: { ...(await env()), v: 99 } as never, keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+        }
+    });
+
     it('never judges a signature that does not verify', async () => {
         const calls: unknown[] = [];
         const r = await verify({
