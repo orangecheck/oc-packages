@@ -143,6 +143,35 @@ d('federation key-holder vectors (FEDERATION.md §3.3 step 9)', () => {
     }
 });
 
+// v100-v102 arrive with oc-agent-protocol 2.1.0 (FEDERATION.md §3.3 step 9).
+const dKeyHolder = existsSync(resolve(VECTORS_DIR, 'v100-key-holder-federation-refused.json')) ? describe : describe.skip;
+
+dKeyHolder('federation key-holder vectors (FEDERATION.md §3.3 step 9, v100-v102)', () => {
+    const files = [
+        'v100-key-holder-federation-refused.json',
+        'v101-key-holder-federation-earlier-code.json',
+        'v102-key-holder-federation-unread.json',
+    ];
+    for (const file of files) {
+        it(`${file} gives the vector's outcome and code, judging each guardian with no evidence`, async () => {
+            const v = await load(file);
+            const kc = v.key_holder_check;
+            const verdicts = new Map<string, KeyHolderVerdict>(kc.guardians.map((g: { address: string; verdict: KeyHolderVerdict }) => [g.address, g.verdict]));
+            const calls: [string, object][] = [];
+            const keyHolder = async (address: string, evidence: object): Promise<KeyHolderVerdict> => {
+                calls.push([address, evidence]);
+                return verdicts.get(address) ?? { accept: false, reason: 'not the vector' };
+            };
+            const r = await verifyFederationDelegation({ envelope: v.expected.envelope, ...opts, keyHolder });
+            const want = kc.expected;
+            if (want.outcome === 'REJECT') expect(r).toMatchObject({ ok: false, code: want.error_code });
+            else expect(r).toMatchObject({ ok: true, keyHolder: { status: want.outcome === 'UNCHECKED' ? 'unread' : 'accepted' } });
+            // Step 9 runs once steps 1-8 pass: a delegation that fails earlier keeps that code and judges no one.
+            expect(calls).toEqual(file === files[1] ? [] : kc.guardians.map((g: { address: string }) => [g.address, {}]));
+        });
+    }
+});
+
 // v39 arrives with oc-agent-protocol 1.9.0, which lands after this release.
 const dV39 = existsSync(resolve(VECTORS_DIR, 'v39-federation-revocation-extra-bad-entries.json')) ? describe : describe.skip;
 
