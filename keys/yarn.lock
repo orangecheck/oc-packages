@@ -211,7 +211,7 @@
   resolved "https://registry.yarnpkg.com/@noble/ciphers/-/ciphers-1.3.0.tgz#f64b8ff886c240e644e5573c097f86e5b43676dc"
   integrity sha512-2I0gnIVPtfnMw9ee9h1dJG7tp81+8Ob3OJb3Mv37rx5L40/b0i7djjCVvGOVqc9AEIQyvyu1i6ypKdFw8R8gQw==
 
-"@noble/curves@^1.9.7", "@noble/curves@~1.9.0":
+"@noble/curves@^1.9.0", "@noble/curves@^1.9.7", "@noble/curves@~1.9.0":
   version "1.9.7"
   resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-1.9.7.tgz#79d04b4758a43e4bca2cbdc62e7771352fa6b951"
   integrity sha512-gbKGcRUYIjA3/zCCNaWDciTMFI0dCkvou3TL8Zmy5Nc7sJ47a0jtOeZoTaMxkuqRo9cRhjOdZJXegxYE5FN/xw==
@@ -240,12 +240,28 @@
     "@noble/hashes" "^1.8.0"
     "@scure/base" "^1.2.6"
 
-"@orangecheck/stamp-core@1.4.0":
+"@orangecheck/nostr-core@^0.8.3":
+  version "0.8.3"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.8.3.tgz#75415fc70794ae42948731be3823d147dce1e977"
+  integrity sha512-YSqOiL8iLkgwFWQ7yL16d1iO7yYAM1QpNgoSB9q3ZuBP80yppKI/E8zCXQurjf1DhGdgv3TscxXZY8W6b5WLUA==
+  dependencies:
+    "@noble/curves" "^1.9.0"
+    "@noble/hashes" "^1.8.0"
+
+"@orangecheck/stamp-core@1.4.0", "@orangecheck/stamp-core@^1.0.0":
   version "1.4.0"
   resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.4.0.tgz#7991ab7b2af1cd178b13e44cd30ba8534d1e58b3"
   integrity sha512-bewIib2F0hNWHM9iwtXH9B/MyE7HG0wKwLalqNqnylbz3ZxpMD6CyWqpH5s3sbOa+euWT4MXPzh23GDWorM7dw==
   dependencies:
     "@noble/hashes" "^1.5.0"
+
+"@orangecheck/stamp-ots@^0.7.0":
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-ots/-/stamp-ots-0.7.0.tgz#fb4d53d37b24751c2eb778ea2f13130fb1882c7a"
+  integrity sha512-ZquNnoYnQ4DIskKpfNGl4a6krAgWg/TgcdDHN/CVHozPXTGfAP4dpTObOfqjJpwELIV7NXc4GY224bw+lQk/jA==
+  dependencies:
+    "@noble/hashes" "^1.8.0"
+    "@orangecheck/stamp-core" "^1.0.0"
 
 "@oxc-project/types@=0.156.0":
   version "0.156.0"

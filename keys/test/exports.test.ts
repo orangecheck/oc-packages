@@ -3,6 +3,7 @@ import type { CustodySealKey, ResealJobFields } from '../src/index';
 import { describe, expect, it } from 'vitest';
 
 import * as root from '../src/index';
+import * as read from '../src/read';
 
 // Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
 const ROOT = [
@@ -103,6 +104,11 @@ describe('the package root', () => {
         expect(root).not.toHaveProperty('sealHandoverWith');
         expect([root.sealCustody.length, root.sealHandover.length]).toEqual([3, 2]);
         expect(root.RESEAL_TEXT_V1).toBe('oc-keys:reseal:v1');
+    });
+
+    it('keeps the relay read off the root: @orangecheck/keys/read exports exactly this list', () => {
+        expect(root).not.toHaveProperty('relayJudge');
+        expect(Object.keys(read).sort()).toEqual(['TAG_HEADER_READS', 'WRITE_QUORUM', 'readFloor', 'relayJudge']);
     });
 
     it('exports the re-seal types', () => {

@@ -20,10 +20,18 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   reads the issuer tag, each address's tag and each block once and keeps
   nothing after, so a later call sees a takeover published since. It reads each tag on its own and eight at a time across calls, takes
   a read that throws as short of the floor, and checks only the issuer
-  hand-overs out of a key the first issuer reaches. A block read that throws
-  is no answer, never a block the chain lacks: a verdict resting on one is
-  `unread`, and a term it would end is not resolved, so there are none.
-  `ISSUER_TAG` is the issuer records' tag.
+  hand-overs out of a key the first issuer reaches, each record once however
+  many copies carry it. A block read that throws is no answer, never a block
+  the chain lacks: a verdict resting on one is `unread`, and a term it would
+  end is not resolved, so there are none. `ISSUER_TAG` is the issuer records'
+  tag.
+- `@orangecheck/keys/read` (README §5): `relayJudge({ issuer, headers })`,
+  `keyHolderJudge` over relays (nostr-core's `DEFAULT_RELAYS` by default) and
+  a stamp-ots header source, with `WRITE_QUORUM`, `readFloor` and
+  `TAG_HEADER_READS`. A proof or relay read with no answer leaves a tag short
+  of the floor, never a copy with no anchor, and nothing is kept between
+  calls. It adds `@orangecheck/nostr-core` and `@orangecheck/stamp-ots` as
+  dependencies; the root entry loads neither.
 
 ### Changed
 

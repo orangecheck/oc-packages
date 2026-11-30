@@ -589,14 +589,39 @@ resolve leave none: an address with a record it signed is then `unread`, and
 one with none is plain Bitcoin. An address that cannot have a record, any but
 a mainnet P2WPKH one, is plain Bitcoin with no read, and bech32 in capitals is
 read as its lowercase spelling. Of the issuer read, only hand-overs out of a
-key the first issuer reaches are checked, so hand-overs between keys of
-anyone's own cost no signature check and ask for no block.
+key the first issuer reaches are checked, each record once however many copies
+carry it, so hand-overs between keys of anyone's own cost no signature check
+and ask for no block.
 
 ```ts
 import { keyHolderJudge } from '@orangecheck/keys';
 
 const { judge } = keyHolderJudge({ issuer, read, blockHash });
 const verdict = await judge(address, { anchoredAt }); // { accept: true, reason } or { accept: false, reason }
+```
+
+**The read as well** (`@orangecheck/keys/read`). `relayJudge({ issuer,
+headers })` is `keyHolderJudge` over relays and a header chain. `headers` is
+a stamp-ots `BlockHeaderSource`: your node's, or an explorer you name and then
+trust for the chain (`mempoolHeaderSource`). Each tag is read from `relays`,
+nostr-core's `DEFAULT_RELAYS` by default, where ochk.io publishes, and the
+read reaches the floor when `readFloor(asked)` of them, `asked -
+WRITE_QUORUM + 1`, sent all they hold under it. Only events whose signature
+verifies and that are under the tag count. Each copy's proof is checked on
+`headers`, and a since block's hash is read from them. Under the issuer tag
+only hand-overs the issuer reaches have a proof checked. A proof the chain
+gives no answer for, or one past `TAG_HEADER_READS` new blocks under one tag,
+leaves that tag's read short of the floor. So a flood under a tag, of events
+or of proofs on copies of its records, leaves what rests on it `unread`, never
+refused. Like the judge, the read keeps nothing between calls, so a header or
+relay with no answer in one call is asked again in the next. The root entry
+loads neither nostr-core nor stamp-ots.
+
+```ts
+import { relayJudge } from '@orangecheck/keys/read';
+import { mempoolHeaderSource } from '@orangecheck/stamp-ots';
+
+const { judge, judgeMany } = relayJudge({ issuer, headers: mempoolHeaderSource() });
 ```
 
 ## §6 Wallet links

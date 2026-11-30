@@ -25,6 +25,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./read": {
+      "types": "./dist/read.d.ts",
+      "import": "./dist/read.mjs",
+      "require": "./dist/read.js"
     }
   },
   "sideEffects": false,
@@ -50,6 +55,8 @@
     "@noble/hashes": "^1.8.0",
     "@orangecheck/auth-core": "^2.35.0",
     "@orangecheck/bip322": "^1.2.0",
+    "@orangecheck/nostr-core": "^0.8.3",
+    "@orangecheck/stamp-ots": "^0.7.0",
     "@scure/base": "^1.2.6",
     "@scure/bip32": "^1.7.0",
     "@scure/bip39": "^1.6.0"

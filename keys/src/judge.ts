@@ -11,7 +11,6 @@ import {
     resolveIssuers,
     resolveKeyHolder,
     type Anchor,
-    type Anchored,
     type IssuerTerm,
     type KeyHolderState,
     type RecordLookup,
@@ -183,17 +182,17 @@ const checked = (a: unknown): boolean =>
     a === null || (!!a && typeof a === 'object' && typeof (a as Anchor).digest === 'string' && typeof (a as Anchor).height === 'number');
 
 /**
- * The issuer read cut to the hand-overs out of a key the first issuer reaches, each signed by both its keys: the only
- * ones resolveIssuers can walk or name a suspect by. Anyone can sign the rest with two keys of their own, so they cost
- * no signature check and ask for no block. A copy whose proof the caller did not check is kept, for resolveIssuers to
- * refuse the read.
+ * The hand-overs out of a key `first` reaches, each signed by both its keys: the only ones resolveIssuers can walk or
+ * name a suspect by. Anyone can sign the rest with two keys of their own, so they cost no signature check, ask for no
+ * block, and, in @orangecheck/keys/read, have no proof checked. Copies of one record cost one check.
  */
-function reached(first: string, lookup: RecordLookup): RecordLookup {
-    const keep: Anchored[] = lookup.records.filter((c) => !checked(c.anchor));
+export function handoversReached<T extends { envelope: unknown }>(first: string, copies: readonly T[]): T[] {
+    const keep: T[] = [];
     const reach = new Set([first]);
-    let rest = lookup.records.flatMap((c) => {
+    const signed = new Map<string, boolean>();
+    let rest = copies.flatMap((c) => {
         const e = c.envelope as Record<string, unknown> | null;
-        if (!checked(c.anchor) || !e || typeof e !== 'object' || typeof e.record !== 'string') return [];
+        if (!e || typeof e !== 'object' || typeof e.record !== 'string') return [];
         const r = parseRecord(e.record);
         return r?.type === 'issuer' && typeof e.old_sig === 'string' && typeof e.new_sig === 'string'
             ? [{ c, r, text: e.record, oldSig: e.old_sig, newSig: e.new_sig }]
@@ -203,7 +202,13 @@ function reached(first: string, lookup: RecordLookup): RecordLookup {
         grew = false;
         rest = rest.filter((x) => {
             if (!reach.has(x.r.old)) return true;
-            if (verifySignature(x.r.old, x.text, x.oldSig) && verifySignature(x.r.new, x.text, x.newSig)) {
+            const key = JSON.stringify([x.text, x.oldSig, x.newSig]);
+            let ok = signed.get(key);
+            if (ok === undefined) {
+                ok = verifySignature(x.r.old, x.text, x.oldSig) && verifySignature(x.r.new, x.text, x.newSig);
+                signed.set(key, ok);
+            }
+            if (ok) {
                 keep.push(x.c);
                 reach.add(x.r.new);
                 grew = true;
@@ -211,5 +216,13 @@ function reached(first: string, lookup: RecordLookup): RecordLookup {
             return false;
         });
     }
-    return { complete: lookup.complete, records: keep };
+    return keep;
+}
+
+/** The issuer read cut to handoversReached. A copy whose proof the caller did not check is kept, for resolveIssuers to refuse the read. */
+function reached(first: string, lookup: RecordLookup): RecordLookup {
+    return {
+        complete: lookup.complete,
+        records: [...lookup.records.filter((c) => !checked(c.anchor)), ...handoversReached(first, lookup.records.filter((c) => checked(c.anchor)))],
+    };
 }
