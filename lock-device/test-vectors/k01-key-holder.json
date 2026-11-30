@@ -1,0 +1,165 @@
+{
+  "description": "The b01 bind and the r01 records judged under SPEC §3.5's key-holder step, which a reader MAY apply from 2.7.0. A bind carries no evidence of when it was signed, so every bind of the address gets the address's one verdict: refused, no bind is live; unread, no bind is live yet; accepted, the signed dates decide as before. A revocation is not judged. The address and key are BIP-322's own published test vector key (P2WPKH, mainnet); never use them for anything real.",
+  "inputs": {
+    "address": "bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l"
+  },
+  "key_holder_check": {
+    "description": "Each case is the union of the records a reader received for the address, with the key-holder verdict for it. live_by_dates lists the binds SPEC §3.5's dates leave live, as r01's cases do; live lists the binds a sender that checks key holders may seal to, and sender what it does. A reader that skips the step seals to live_by_dates and MUST NOT report the key holder as checked.",
+    "cases": [
+      {
+        "records": [
+          "b01"
+        ],
+        "keys_vector": "ks06",
+        "evidence": {},
+        "verdict": {
+          "accept": true,
+          "reason": "unbound"
+        },
+        "live_by_dates": [
+          "b01"
+        ],
+        "live": [
+          "b01"
+        ],
+        "sender": {
+          "seals": true
+        },
+        "note": "No key-holder record: plain Bitcoin, the bind is live."
+      },
+      {
+        "records": [
+          "b01"
+        ],
+        "keys_vector": "ks01",
+        "evidence": {},
+        "verdict": {
+          "accept": false,
+          "reason": "orangecheck_held"
+        },
+        "live_by_dates": [
+          "b01"
+        ],
+        "live": [],
+        "sender": {
+          "seals": false,
+          "error_code": "E_KEY_HOLDER_REFUSED"
+        },
+        "note": "orangecheck holds the key: no bind of the address is live."
+      },
+      {
+        "records": [
+          "b01"
+        ],
+        "keys_vector": "ks02",
+        "evidence": {},
+        "verdict": {
+          "accept": true,
+          "reason": "ambiguous_window"
+        },
+        "live_by_dates": [
+          "b01"
+        ],
+        "live": [
+          "b01"
+        ],
+        "sender": {
+          "seals": true
+        },
+        "note": "Taken over: accepted with no evidence. A bind made before the takeover stays live until revoked, the residual SPEC §7.2 names."
+      },
+      {
+        "records": [
+          "b01",
+          "revocation",
+          "rebind"
+        ],
+        "keys_vector": "ks02",
+        "evidence": {},
+        "verdict": {
+          "accept": true,
+          "reason": "ambiguous_window"
+        },
+        "live_by_dates": [
+          "rebind"
+        ],
+        "live": [
+          "rebind"
+        ],
+        "sender": {
+          "seals": true
+        },
+        "note": "Taken over: the revocation retires b01 as before, and the re-bind is live."
+      },
+      {
+        "records": [
+          "b01",
+          "revocation"
+        ],
+        "keys_vector": "ks02",
+        "evidence": {},
+        "verdict": {
+          "accept": true,
+          "reason": "ambiguous_window"
+        },
+        "live_by_dates": [],
+        "live": [],
+        "sender": {
+          "seals": false,
+          "error_code": "E_REVOKED"
+        },
+        "note": "Taken over, every bind revoked: E_REVOKED, not a key-holder code."
+      },
+      {
+        "records": [
+          "b01"
+        ],
+        "keys_vector": "ks07",
+        "keys_case": 0,
+        "evidence": {},
+        "verdict": {
+          "accept": false,
+          "reason": "unread"
+        },
+        "live_by_dates": [
+          "b01"
+        ],
+        "live": [],
+        "sender": {
+          "seals": false,
+          "error_code": "E_KEY_HOLDER_UNREAD"
+        },
+        "note": "The key-holder records were read short of the floor: no bind is live yet, and the sender reads again. Never a refusal."
+      },
+      {
+        "records": [
+          "b01",
+          "revocation",
+          "rebind"
+        ],
+        "keys_vector": "ks08",
+        "keys_case": 0,
+        "evidence": {},
+        "verdict": {
+          "accept": false,
+          "reason": "unresolved"
+        },
+        "live_by_dates": [
+          "rebind"
+        ],
+        "live": [],
+        "sender": {
+          "seals": false,
+          "error_code": "E_KEY_HOLDER_REFUSED"
+        },
+        "note": "The records refuse the address: even the re-bind is held back."
+      }
+    ],
+    "names": {
+      "b01": "b01-bind-v3.json expected.event, id 5397d5b6df75abda35c2b198d0828a7b54412dcff0530c7f2e9045add36433a9",
+      "revocation": "r01-revoke-k2.json expected.revocation.event, id f9e44b9ab7a58180ee0fb6c7ce0fa423fba88a05281bc3190be797590d000726",
+      "rebind": "r01-revoke-k2.json expected.rebind.event, id f0caebc5775ce17a4820487619496013cecef20182b0fc389ce0d9f545aca03b"
+    },
+    "note": "Judging needs the address's key-holder records, so each case supplies the verdict OC Attest KEY-HOLDER.md §8 gives, as other family vectors supply a wallet link's verdict. keys_vector (with keys_case where that vector holds several inputs) names the vector in oc-packages keys/test-vectors/keys-v1.json whose records give it, so a checker can recompute it."
+  }
+}

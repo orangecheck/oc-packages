@@ -10,6 +10,21 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-30
+
+### Added — an optional key-holder step (oc-lock-protocol 2.7.0)
+
+- `liveDevicesWithKeyHolder(records, address, { now?, maxSkewMs?, keyHolder? })`:
+  liveDevices with SPEC §3.5's key-holder step. The address's key holder is
+  judged once under OC Attest KEY-HOLDER.md §8 with no evidence, since a bind
+  carries none. Refused or unread, no bind is live (`E_KEY_HOLDER_REFUSED`,
+  `E_KEY_HOLDER_UNREAD`); accepted, liveDevices decides. A revocation is not
+  judged. It refuses records of another address, a `keyHolder` that is not a
+  function, and an option it does not read, with a `TypeError`.
+- `KeyHolderJudge` and its types, structural, so nothing of `@orangecheck/keys`
+  is installed; keys' own tests check that its `keyHolderJudge` fits them.
+- Test vector k01 vendored from oc-lock-protocol 2.7.0.
+
 ## [0.9.0] — 2026-11-23
 
 ### Changed — a binding signature may cover the statement without its final LF

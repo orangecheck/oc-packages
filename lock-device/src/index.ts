@@ -355,10 +355,12 @@ export type { AuthorizeOptions } from './authorize.js';
 export {
     DEFAULT_BIND_SKEW_MS,
     liveDevices,
+    liveDevicesWithKeyHolder,
     pendingDevices,
     revokedAtFor,
     signedTime,
 } from './live.js';
-export type { LiveOptions } from './live.js';
+export type { KeyHolderLive, KeyHolderLiveOptions, LiveOptions } from './live.js';
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
 export { bindingSigTexts, boundNostrKeys, signedBindingText, verifyDeviceRecords, verifyNostrEvent } from './verify.js';
 export type { VerifyDeviceRecordsOptions } from './verify.js';
