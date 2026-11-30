@@ -8,6 +8,10 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-11-30
+
+The code of 0.3.0, which was tagged but never published. Nothing else changes.
+
 ## [0.3.0] — 2026-11-29
 
 ### Added

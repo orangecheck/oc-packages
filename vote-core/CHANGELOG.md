@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [3.0.1] — 2026-11-30
+
+The code of 3.0.0, which was tagged but never published. Nothing else changes.
+
 ## [3.0.0] — 2026-11-29
 
 OC Vote 0.3.0 (SPEC §4.6, §7.4): an anchored poll's ballot is anchored by a
