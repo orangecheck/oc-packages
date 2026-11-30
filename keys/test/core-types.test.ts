@@ -1,0 +1,52 @@
+// Each verb's core types the key-holder judge it takes structurally, so it
+// needs none of this package. This compiles keys' judge against each of those
+// types, so a change on either side that breaks the fit fails here.
+import { join } from 'node:path';
+
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(__dirname, '..', '..');
+const PROBE = join(__dirname, '__core_types_probe__.ts');
+
+/** Each core's file that types the judge, with no imports of its own. */
+const CORES: Record<string, string> = {
+    'stamp-core': 'stamp-core/src/key-holder',
+};
+
+/** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */
+function compile(body: string): string[] {
+    const host = ts.createCompilerHost({});
+    const read = host.readFile.bind(host);
+    host.readFile = (f) => (f === PROBE ? body : read(f));
+    const exists = host.fileExists.bind(host);
+    host.fileExists = (f) => f === PROBE || exists(f);
+    const program = ts.createProgram({
+        rootNames: [PROBE],
+        options: { strict: true, noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2020 },
+        host,
+    });
+    return ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(PROBE))
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' '));
+}
+
+const probe = (judge: string) =>
+    [
+        `import { keyHolderJudge } from '../src/judge';`,
+        ...Object.entries(CORES).map(([name, file], i) => `import type { KeyHolderJudge as J${i} } from '${join(ROOT, file)}'; // ${name}`),
+        `const { judge } = keyHolderJudge({ issuer: '', read: async () => ({ complete: false, records: [] }), blockHash: () => undefined });`,
+        `const j = ${judge};`,
+        ...Object.keys(CORES).map((_, i) => `export const fits${i}: J${i} = j;`),
+    ].join('\n');
+
+describe("keys' judge fits each core's structural type", () => {
+    it('compiles with no error', () => {
+        expect(compile(probe('judge'))).toEqual([]);
+    });
+
+    it('fails to compile a judge that does not fit, so the check has teeth', () => {
+        const errors = compile(probe(`async (address: string, evidence: { anchoredAt: string }) => judge(address, {})`));
+        expect(errors).toHaveLength(Object.keys(CORES).length);
+    });
+});
