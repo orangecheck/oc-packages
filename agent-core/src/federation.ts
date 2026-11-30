@@ -43,7 +43,7 @@ import {
     shown,
     signatureVerifies,
 } from './guards.js';
-import { judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
+import { checkKeyHolder, judgeKeyHolder, type KeyHolderCheck, type KeyHolderJudge } from './key-holder.js';
 import { revocationFlags } from './reason.js';
 import { delegationWindowError } from './verify.js';
 
@@ -311,6 +311,7 @@ export async function verifyFederationDelegation(
     input: VerifyFederationDelegationInput
 ): Promise<FederationVerifyResult> {
     if (!isPlainObject(input)) return fail('E_MALFORMED', 'verifyFederationDelegation takes an options object');
+    checkKeyHolder(input, 'verifyFederationDelegation');
     const env = input.envelope;
     if (!isPlainObject(env)) return fail('E_MALFORMED', 'the delegation must be an object');
     const revocations: unknown = input.revocations;
@@ -368,9 +369,6 @@ export async function verifyFederationDelegation(
         return fail('E_BAD_ID', `reconstructed id (${reconstructedId}) != envelope.id (${env.id})`);
     }
 
-    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
-        return fail('E_MALFORMED', 'keyHolder must be a function');
-    }
     const quorum = await checkFederationQuorum(env.principal, env.sig, env.id, input);
     if (!quorum.ok) return quorum;
 

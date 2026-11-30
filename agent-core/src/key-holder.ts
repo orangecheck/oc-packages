@@ -42,3 +42,10 @@ export async function judgeKeyHolder(
     if (!accept) return reason === 'unread' ? { status: 'unread' } : { status: 'refused', reason };
     return read === 'partial' ? { status: 'accepted', reason, read } : { status: 'accepted', reason };
 }
+
+/** A keyHolder that is not a function is the caller's mistake, never a verdict on the artifact: a TypeError. */
+export function checkKeyHolder(input: { keyHolder?: unknown }, where: string): void {
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError(`${where}: keyHolder must be a function`);
+    }
+}

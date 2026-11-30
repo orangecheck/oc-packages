@@ -26,6 +26,9 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
   `control_sig` is judged for its address with `madeAfter` the proof's
   `anchor_block_height`, after the on-chain check. Refused is `E_CHAN_FLOOR`;
   unread throws `UnansweredReadError`, never a refusal.
+- A `keyHolder` that is not a function, `null` included, throws a `TypeError`
+  before any check, in `recordReads`, `verifyPost`, `verifyChannelPosts` and
+  `checkWritePolicy`.
 - `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys` is
   installed; keys' own tests check that its judge fits. Vector `vc26`.
 

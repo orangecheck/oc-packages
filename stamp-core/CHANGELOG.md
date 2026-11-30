@@ -16,6 +16,8 @@ this file tracks the package's TS / Node / runtime API surface.
   A refusal is `E_KEY_HOLDER_REFUSED`. Records that could not be read, a judge
   that throws, or an answer that is no verdict give `keyHolder: { status:
   'unread' }`, never a refusal. An acceptance is `{ status: 'accepted', reason }`.
+  A `keyHolder` that is not a function, `null` included, throws a `TypeError`
+  before any check.
 - Every `VerifyOk` carries `keyHolder`, `{ status: 'unchecked' }` when no judge
   was passed. `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys`
   is installed; keys' own tests check that its `keyHolderJudge` fits it.

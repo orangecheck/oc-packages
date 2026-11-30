@@ -133,6 +133,10 @@ export async function stamp(input: StampInput): Promise<StampEnvelope> {
  * `result.code` for the specific failure.
  */
 export async function verify(input: VerifyInput): Promise<VerifyResult> {
+    // A keyHolder that is not a function is the caller's mistake, never a verdict on the stamp.
+    if (input.keyHolder !== undefined && typeof input.keyHolder !== 'function') {
+        throw new TypeError('verify: keyHolder must be a function');
+    }
     const env = input.envelope;
 
     // 1. Version check.

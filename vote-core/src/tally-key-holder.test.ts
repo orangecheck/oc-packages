@@ -128,7 +128,9 @@ describe('tally with a key-holder judge', () => {
     });
 
     it('refuses a keyHolder that is not a function, and a secret poll with no unseal', async () => {
-        await expect(tally({ ...base(poll, []), keyHolder: 'yes' as never })).rejects.toThrow(/keyHolder must be a function/);
+        for (const keyHolder of ['yes', 1, null]) {
+            await expect(tally({ ...base(poll, []), keyHolder: keyHolder as never })).rejects.toThrow(TypeError);
+        }
         const secret = pollOf('secret');
         await expect(
             tally({ ...base(secret, []), revealedOptions: {}, keyHolder: judgeOf({}) } as never)

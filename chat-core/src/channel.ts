@@ -30,7 +30,7 @@ import { readPages, type Filter, type PageBounds, type PagedRead } from '@orange
 import { isValidAttachment, type Attachment } from './attachment';
 import { b64urlNoPad, canonicalBytes } from './canonical';
 import { signedBy, verifyNostrEvent, type NostrEvent } from './event';
-import { judgeKeyHolder, type KeyHolderJudge } from './key-holder';
+import { checkKeyHolder, judgeKeyHolder, type KeyHolderJudge } from './key-holder';
 import {
     answeredEvents,
     meetsReadFloor,
@@ -480,9 +480,7 @@ export async function checkWritePolicy(
     opts: VerifyPostOpts
 ): Promise<PostVerify> {
     const verify = opts.verifyBip322;
-    if (opts.keyHolder !== undefined && typeof opts.keyHolder !== 'function') {
-        throw new TypeError('verifyPost: keyHolder must be a function');
-    }
+    checkKeyHolder(opts, 'checkWritePolicy');
 
     // (0) recipient-exclusion: a chat-channel post is public + recipient-less.
     if (opts.recipients && opts.recipients.length > 0) {
@@ -531,6 +529,7 @@ export async function verifyPost(
     descriptor: DescriptorContent,
     opts: VerifyPostOpts
 ): Promise<PostVerify> {
+    checkKeyHolder(opts, 'verifyPost');
     const isBound = opts.isBound;
 
     // (0) recipient-exclusion is structural — check before authentication so a
@@ -1151,6 +1150,7 @@ export async function verifyChannelPosts(
     descriptor: DescriptorContent,
     opts: Pick<VerifyPostOpts, 'tipHeight' | 'verifyBip322' | 'verifyOnChain' | 'keyHolder'> & { isBound: IsBound }
 ): Promise<ChannelPosts> {
+    checkKeyHolder(opts, 'verifyChannelPosts');
     const removed = new Set<string>();
     const byPostId = new Map<string, ChannelPost>();
     const unchecked = new Set<string>();
