@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalMessage, computeEnvelopeId } from './canonical.js';
 import { StampError, hashContent, stamp, verify } from './stamp.js';
-import type { StampEnvelope } from './types.js';
+import type { KeyHolderJudge, StampEnvelope } from './types.js';
 
 const FIXED_ADDRESS = 'bc1qtest00000000000000000000000000000000000';
 const FIXED_SIG = 'ZmFrZS1zaWduYXR1cmU=';
@@ -313,6 +313,64 @@ describe('verify()', () => {
         expect(r.ok).toBe(true);
         expect(gotMsg).toBe(env.id);
         expect(gotAddr).toBe(FIXED_ADDRESS);
+    });
+});
+
+describe('verify(): the key holder (SPEC §8.1 step 8)', () => {
+    const env = () =>
+        stamp({ content: new TextEncoder().encode('hi'), mime: 'text/plain', signer: fakeSigner(), signedAt: FIXED_DATE });
+    const judged = async (answer: () => unknown) => {
+        const calls: unknown[][] = [];
+        const keyHolder = (async (...args: unknown[]) => (calls.push(args), answer())) as KeyHolderJudge;
+        return { r: await verify({ envelope: await env(), skipSignatureVerification: true, keyHolder }), calls };
+    };
+
+    it('says unchecked when no judge is passed', async () => {
+        expect(await verify({ envelope: await env(), skipSignatureVerification: true })).toMatchObject({
+            ok: true,
+            keyHolder: { status: 'unchecked' },
+        });
+    });
+
+    it('judges the signer with no evidence, and refuses with E_KEY_HOLDER_REFUSED', async () => {
+        const { r, calls } = await judged(() => ({ accept: false, reason: 'orangecheck_held' }));
+        expect(calls).toEqual([[FIXED_ADDRESS, {}]]);
+        expect(r).toMatchObject({ ok: false, code: 'E_KEY_HOLDER_REFUSED' });
+        if (!r.ok) expect(r.message).toContain('orangecheck_held');
+    });
+
+    it('keeps the acceptance, a partial read included', async () => {
+        expect((await judged(() => ({ accept: true, reason: 'user_born', read: 'partial' }))).r).toMatchObject({
+            ok: true,
+            keyHolder: { status: 'accepted', reason: 'user_born', read: 'partial' },
+        });
+        const { r } = await judged(() => ({ accept: true, reason: 'unbound' }));
+        expect(r.ok && r.keyHolder).toEqual({ status: 'accepted', reason: 'unbound' });
+    });
+
+    it('takes unread, a judge that throws and an answer that is no verdict as unread, never refused', async () => {
+        for (const answer of [
+            () => ({ accept: false, reason: 'unread' }),
+            () => {
+                throw new Error('relays down');
+            },
+            () => undefined,
+            () => ({ accept: 'no', reason: 'orangecheck_held' }),
+            () => ({ accept: false }),
+        ]) {
+            expect((await judged(answer)).r).toMatchObject({ ok: true, keyHolder: { status: 'unread' } });
+        }
+    });
+
+    it('never judges a signature that does not verify', async () => {
+        const calls: unknown[] = [];
+        const r = await verify({
+            envelope: await env(),
+            verifyBip322: async () => false,
+            keyHolder: async (...a) => (calls.push(a), { accept: true, reason: 'unbound' }),
+        });
+        expect(r).toMatchObject({ ok: false, code: 'E_BAD_SIG' });
+        expect(calls).toEqual([]);
     });
 });
 

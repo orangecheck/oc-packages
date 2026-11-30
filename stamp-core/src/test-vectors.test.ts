@@ -8,6 +8,8 @@
 //      (skipSignatureVerification=true; most vectors' sig.value is a placeholder).
 //   4. For vectors with a signature_check (v10-v14), give the verdict it names
 //      under the real BIP-322 verifier.
+//   5. For vectors with a key_holder_check (v17-v22), give the outcome its
+//      verdict names (SPEC §8.1 step 8), judging the signer with its evidence.
 
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
@@ -21,7 +23,7 @@ import { canonicalEnvelopeBytes, canonicalizeEnvelope, canonicalMessage, compute
 import { parseStamp } from './parse.js';
 import { checkStake, type ResolvedAttestation } from './stake.js';
 import { verify } from './stamp.js';
-import type { StampEnvelope } from './types.js';
+import type { KeyHolderEvidence, KeyHolderVerdict, StampEnvelope } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -73,6 +75,13 @@ interface Vector {
         format: 'bip137' | 'bip322-simple';
         signed_message: string;
         expected: { outcome: 'ACCEPT' } | { outcome: 'REJECT'; error_code: 'E_BAD_SIG' };
+    };
+    // v17-v22: the verdict OC Attest KEY-HOLDER.md §8 gives the signer, and what verify() makes of it.
+    key_holder_check?: {
+        address: string;
+        evidence: KeyHolderEvidence;
+        verdict: KeyHolderVerdict;
+        expected: { outcome: 'ACCEPT' } | { outcome: 'UNCHECKED' } | { outcome: 'REJECT'; error_code: 'E_KEY_HOLDER_REFUSED' };
     };
 }
 
@@ -183,11 +192,35 @@ describe('oc-stamp-protocol test vectors', () => {
             });
         }
 
+        if (data.key_holder_check) {
+            const kc = data.key_holder_check;
+            it(`${name} — the signer's key holder gives ${kc.expected.outcome}`, async () => {
+                const calls: [string, KeyHolderEvidence][] = [];
+                const keyHolder = async (address: string, evidence: KeyHolderEvidence) => (calls.push([address, evidence]), kc.verdict);
+                const r = await verify({
+                    envelope: data.expected.envelope,
+                    ...(data.signature_check ? { verifyBip322: realBip322 } : { skipSignatureVerification: true }),
+                    keyHolder,
+                });
+                expect(calls).toEqual([[kc.address, kc.evidence]]);
+                expect(kc.address).toBe(data.expected.envelope.signer.address);
+                if (kc.expected.outcome === 'REJECT') expect(r).toMatchObject({ ok: false, code: kc.expected.error_code });
+                else if (kc.expected.outcome === 'UNCHECKED') expect(r).toMatchObject({ ok: true, keyHolder: { status: 'unread' } });
+                else expect(r).toMatchObject({ ok: true, keyHolder: { status: 'accepted', reason: (kc.verdict as { reason: string }).reason } });
+            });
+        }
+
         it(`${name} — ${data.description}`, () => {
             // Sanity: expected sig value lines up with input.
             expect(data.expected.envelope.sig.value).toBe(data.inputs.expected_sig_value);
         });
     }
+
+    it('key-holder vectors cover a refusal, an acceptance and an unread signer, each with no evidence', () => {
+        const checks = vectors.flatMap(({ data }) => (data.key_holder_check ? [data.key_holder_check] : []));
+        expect(new Set(checks.map((c) => c.expected.outcome))).toEqual(new Set(['ACCEPT', 'REJECT', 'UNCHECKED']));
+        expect(checks.every((c) => JSON.stringify(c.evidence) === '{}')).toBe(true);
+    });
 
     it('signed vectors cover every address type, and one tampered signature is refused', () => {
         const checks = vectors.flatMap(({ data }) => (data.signature_check ? [data.signature_check] : []));

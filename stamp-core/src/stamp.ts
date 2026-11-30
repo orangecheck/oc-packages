@@ -10,6 +10,7 @@ import {
     isSignedAt,
     validateCanonicalInput,
 } from './canonical.js';
+import { judgeKeyHolder } from './key-holder.js';
 import {
     ENVELOPE_VERSION,
     type StampEnvelope,
@@ -210,12 +211,21 @@ export async function verify(input: VerifyInput): Promise<VerifyResult> {
         }
     }
 
+    // 8. Key holder, with no evidence: the ots anchor is of the id, which leaves the signature out.
+    let keyHolder: VerifyOk['keyHolder'] = { status: 'unchecked' };
+    if (input.keyHolder) {
+        const k = await judgeKeyHolder(input.keyHolder, env.signer.address, {});
+        if (k.status === 'refused') return err('E_KEY_HOLDER_REFUSED', `the signer's key holder refuses the signature (${k.reason})`);
+        keyHolder = k;
+    }
+
     return {
         ok: true,
         envelope: env,
         canonicalMessage: reconstructedMessage,
         id: env.id,
         anchor,
+        keyHolder,
     };
 }
 

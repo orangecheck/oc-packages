@@ -7,6 +7,19 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [1.5.0] — 2026-11-30
+
+### Added — an optional key-holder check
+
+- `verify({ keyHolder })` judges the signer's key holder under OC Attest
+  KEY-HOLDER.md §8 with no evidence, after every other step (SPEC §8.1 step 8).
+  A refusal is `E_KEY_HOLDER_REFUSED`. Records that could not be read, a judge
+  that throws, or an answer that is no verdict give `keyHolder: { status:
+  'unread' }`, never a refusal. An acceptance is `{ status: 'accepted', reason }`.
+- Every `VerifyOk` carries `keyHolder`, `{ status: 'unchecked' }` when no judge
+  was passed. `KeyHolderJudge` is typed here, so nothing of `@orangecheck/keys`
+  is installed; keys' own tests check that its `keyHolderJudge` fits it.
+
 ## [1.4.0] — 2026-10-22
 
 ### Changed — a check that could not be made is `unchecked`

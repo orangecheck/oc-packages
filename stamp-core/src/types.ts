@@ -1,5 +1,9 @@
 // Wire types for OC Stamp v1 envelopes. See SPEC.md §4.
 
+import type { KeyHolderCheck, KeyHolderJudge } from './key-holder.js';
+
+export type { KeyHolderCheck, KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder.js';
+
 export const ENVELOPE_VERSION = 1 as const;
 
 export type EnvelopeKind = 'stamp';
@@ -145,6 +149,12 @@ export interface VerifyInput {
      * where signatures are placeholders, or for preview UIs that re-verify separately.
      */
     skipSignatureVerification?: boolean;
+    /**
+     * Optional: judge the signer's key holder (SPEC §8.1 step 8) with no
+     * evidence. A judge that throws leaves it `unread`. Without one the result
+     * says `keyHolder: { status: 'unchecked' }`.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 export type VerifyErrorCode =
@@ -156,7 +166,8 @@ export type VerifyErrorCode =
     | 'E_NO_ANCHOR'
     | 'E_BAD_CONTENT'
     | 'E_STAKE_UNMET'
-    | 'E_CALENDAR_UNREACHABLE';
+    | 'E_CALENDAR_UNREACHABLE'
+    | 'E_KEY_HOLDER_REFUSED';
 
 export interface VerifyOk {
     ok: true;
@@ -170,6 +181,7 @@ export interface VerifyOk {
         /** `verifyOtsAnchor` could not make the check (headers unreachable); try again. */
         | { status: 'unchecked'; blockHeight: number; blockHash: string; verified: false; reason: string }
         | { status: 'confirmed'; blockHeight: number; blockHash: string; verified: true };
+    keyHolder: KeyHolderCheck;
 }
 
 export interface VerifyErr {
