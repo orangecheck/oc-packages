@@ -126,6 +126,25 @@ describe('keyHolderJudge', () => {
         ]);
     });
 
+    it("passes an address's read the walk's term issuers and never a suspect, whose retires count for nothing", async () => {
+        const { input, expected } = file.vectors.find((v: { id: string }) => v.id === 'ki12').cases[0];
+        expect(expected.suspects.length).toBeGreaterThan(0);
+        const got: (readonly string[] | undefined)[] = [];
+        const judges = keyHolderJudge({
+            issuer: input.named,
+            read: async (tag, issuers) => {
+                if (tag === ISSUER_TAG) return input.lookup;
+                got.push(issuers && (await issuers));
+                return { complete: true, records: [] };
+            },
+            blockHash: chain,
+        });
+        expect(await judges.judge(addressFromPrivateKey(sha256(utf8('an address of no record')), 'p2wpkh'))).toEqual({ accept: true, reason: 'unbound' });
+        const terms = expected.terms.map((t: { address: string }) => t.address);
+        expect(got).toEqual([terms]);
+        expect(terms.filter((a: string) => expected.suspects.includes(a))).toEqual([]);
+    });
+
     it('sees in a later call a takeover published after an earlier one, and a block that answers since', async () => {
         const taken = ks('ks02');
         const [binding] = taken.lookup.records;

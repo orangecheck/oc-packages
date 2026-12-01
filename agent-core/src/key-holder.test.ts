@@ -117,8 +117,11 @@ describe('verifyAction: every link and the action (steps 5a, 3c, 8a)', () => {
                 expect(!r.ok && r.message).toBe(`the key holder of ${held} refuses ${what} (orangecheck_held)`);
             }
         }
-        const r = await verifyAction({ ...base, keyHolder: judge({ [AGENT]: HELD, [SUBAGENT]: HELD }).keyHolder });
-        expect(!r.ok && r.message).toContain('refuses the sub-delegation');
+        // Two refused: the first in the walk's order is named, however the judge is asked.
+        for (const j of [judge({ [AGENT]: HELD, [SUBAGENT]: HELD }), manyJudge({ [AGENT]: HELD, [SUBAGENT]: HELD })]) {
+            const r = await verifyAction({ ...base, keyHolder: j.keyHolder });
+            expect(!r.ok && r.message).toBe(`the key holder of ${AGENT} refuses the sub-delegation (orangecheck_held)`);
+        }
     });
 
     it('still refuses a refused signature ahead of a check that fails after it, as one judged on its own would', async () => {

@@ -42,10 +42,11 @@ export interface RelaySourceOptions {
  * under ISSUER_TAG the hand-overs the issuer reaches, under an address's tag
  * the copies addressSigned keeps for the issuers the judge passes, or for none
  * without. Events anyone can publish with no such key so cost no proof check.
- * A flood under a tag, of events or of proofs signed with such a key, leaves
- * it unread, never with a verdict. Nothing is kept between reads: a tag's read
- * reads each of its blocks once, and `blockHash` reads its header each time,
- * which the judge asks once per block per call.
+ * A signature does not cover a copy's proof, so anyone can republish a signed
+ * record with a proof of their own: one such event, or a flood of events, can
+ * leave a tag unread, never with a verdict. Nothing is kept between reads: a
+ * tag's read reads each of its blocks once, and `blockHash` reads its header
+ * each time, which the judge asks once per block per call.
  */
 export function relaySource(o: RelaySourceOptions): KeyHolderSource {
     const relays = distinct(o.relays ?? DEFAULT_RELAYS);
