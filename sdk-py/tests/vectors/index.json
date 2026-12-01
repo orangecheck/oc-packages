@@ -183,5 +183,25 @@
     "id": "tv37",
     "category": "bond_signature",
     "description": "tv25's P2WPKH bond message by private key 1, BIP-322 simple and BIP-137 signed without its final LF, which verify inside the signing window with tv25's bond id (BOND.md §3 step 4, SPEC §4.1); a signature over the message with a second LF or with CRLF is sig_invalid, and the message given without its final LF is bond_malformed. A bond's or case's signed is the text its signature covers when that is not message"
+  },
+  {
+    "id": "tv38",
+    "category": "bip322_signature",
+    "description": "tv21's attestation with its key holder checked (SPEC §7.1 step 4, KEY-HOLDER.md §8): orangecheck holds the address's key: sig_key_held in place of sig_ok_bip322"
+  },
+  {
+    "id": "tv39",
+    "category": "bip322_signature",
+    "description": "tv21's attestation with its key holder checked (SPEC §7.1 step 4, KEY-HOLDER.md §8): the address's key was taken over from orangecheck: with no evidence the signature is accepted, sig_ok_bip322"
+  },
+  {
+    "id": "tv40",
+    "category": "bip322_signature",
+    "description": "tv21's attestation with its key holder checked (SPEC §7.1 step 4, KEY-HOLDER.md §8): the address's key-holder records were read short of the floor: sig_key_unread, never sig_invalid"
+  },
+  {
+    "id": "tv41",
+    "category": "bip322_signature",
+    "description": "tv31's canonical sign-in challenge with its key holder checked (SPEC Appendix A.3): a relying party that resolved KEY-HOLDER §7 before it issued the challenge passes live. Taken over, it is accepted; held by orangecheck, key_held; records read short of the floor, key_unread"
   }
 ]

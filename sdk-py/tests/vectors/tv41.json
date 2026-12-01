@@ -1,0 +1,53 @@
+{
+  "id": "tv41",
+  "category": "bip322_signature",
+  "description": "tv31's canonical sign-in challenge with its key holder checked (SPEC Appendix A.3): a relying party that resolved KEY-HOLDER §7 before it issued the challenge passes live. Taken over, it is accepted; held by orangecheck, key_held; records read short of the floor, key_unread",
+  "input": {
+    "address": "bc1q0xcqpzrky6eff2g52qdye53xkk9jxkvrh6yhyw",
+    "message": "orangecheck-auth\naddress: bc1q0xcqpzrky6eff2g52qdye53xkk9jxkvrh6yhyw\nnonce: 0011223344556677889900aabbccddee\nissued_at: 2026-04-22T12:00:00Z\nexpires_at: 2026-04-22T12:05:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: https://example.com\npurpose: login\n",
+    "signature": "AkcwRAIgC2eRYl2Srt0hV9IMU8kNwZkWU609mNOnQhdkH/VN08ICIAf1OVJ5iEj/M57aA3L1v653k4lPpUihR6lBRAsJEamKASEDG4TFVnsSZECZXT7VqroFZdceGDRgSBn/nBf16dXdB48=",
+    "scheme": "bip322"
+  },
+  "expected": {
+    "valid": true
+  },
+  "key_holder_check": {
+    "cases": [
+      {
+        "keys_vector": "ks02",
+        "evidence": {
+          "live": true
+        },
+        "verdict": {
+          "accept": true,
+          "reason": "after_takeover"
+        },
+        "code": null
+      },
+      {
+        "keys_vector": "ks01",
+        "evidence": {
+          "live": true
+        },
+        "verdict": {
+          "accept": false,
+          "reason": "orangecheck_held"
+        },
+        "code": "key_held"
+      },
+      {
+        "keys_vector": "ks07",
+        "keys_case": 0,
+        "evidence": {
+          "live": true
+        },
+        "verdict": {
+          "accept": false,
+          "reason": "unread"
+        },
+        "code": "key_unread"
+      }
+    ],
+    "note": "Judging needs the address's key-holder records, so the vector supplies the verdict KEY-HOLDER.md §8 gives for the signature; keys_vector (with keys_case where that vector holds several inputs) names the vector in oc-packages keys/test-vectors/keys-v1.json whose records give it. The address is a label: the verdict, not the label, decides. `expected` stays the signature check of SPEC §4 alone. A case's code is the A.3 reason, null when sign-in passes."
+  }
+}
