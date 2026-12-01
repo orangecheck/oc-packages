@@ -128,6 +128,12 @@ describe('signed vectors through the CLI', () => {
             ...v.copies.flatMap((c) => (accepts(c) ? [] : ['ballot'])),
         ]);
         expect(new Set(refused)).toEqual(new Set(['ballot', 'poll']));
+        // Every vector with a signature check is read, those holding several copies of the ballot (v26 on) too.
+        const signed = readdirSync(DIR!)
+            .filter((f) => f.endsWith('.json') && JSON.parse(readFileSync(join(DIR!, f), 'utf8')).signature_check)
+            .sort();
+        expect(VECTORS.map((v) => v.name)).toEqual(signed);
+        expect(VECTORS.some((v) => v.copies.length > 1)).toBe(true);
     });
 
     for (const v of VECTORS) {
