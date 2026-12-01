@@ -616,12 +616,16 @@ signature gives the copy standing, and the read keeps no other copy: under the
 issuer tag a hand-over the issuer reaches, under an address's tag a binding,
 takeover or retire of that address signed by its own key or by an issuer the
 walk reaches. A since block's hash is read from `headers` too. A proof the
-chain gives no answer for, or one past `TAG_HEADER_READS` new blocks under
-one tag, leaves that tag's read short of the floor. So a copy no such key
-signed costs no proof check, and a flood of proofs on copies one of them
-signed leaves what rests on it `unread`, never refused. Like the judge, the read keeps nothing between calls, so a header or
-relay with no answer in one call is asked again in the next. The root entry
-loads neither nostr-core nor stamp-ots.
+chain gives no answer for, or one past `TAG_HEADER_READS` new blocks under one
+tag, leaves that tag's read short of the floor. So a copy no such key signed
+costs no proof check. But a signature covers a record's text, not its proof:
+anyone, with no key, can republish a signed record with a proof of their own.
+One such event, its proof naming more than `TAG_HEADER_READS` blocks, leaves
+an address with a record `unread`, never refused; under the issuer tag it
+leaves every address with a record `unread`. Like the judge, the read keeps
+nothing between calls, so a header or relay with no answer in one call is
+asked again in the next. The root entry loads neither nostr-core nor
+stamp-ots.
 
 ```ts
 import { relayJudge } from '@orangecheck/keys/read';

@@ -38,6 +38,7 @@ import type {
     ActionEnvelope,
     AgentErrorCode,
     DelegationEnvelope,
+    KeyHolderJudge,
     RevocationEnvelope,
     RevocationFlag,
     SubdelegationEnvelope,
@@ -558,43 +559,67 @@ describe('oc-agent-protocol key-holder vectors (SPEC §8.1 step 5a, §8.2 step 8
 
     for (const { name, data } of judgedVectors) {
         const kc = data.key_holder_check;
-        it(`${name} — judges ${kc.checks.map((c) => c.subject).join(', ')} and gives ${kc.expected.outcome}`, async () => {
-            const calls: [string, object][] = [];
-            const keyHolder = async (address: string, evidence: object) => {
-                calls.push([address, evidence]);
-                const c = kc.checks[calls.length - 1];
-                return c && c.address === address && JSON.stringify(c.evidence) === JSON.stringify(evidence)
-                    ? c.verdict
-                    : { accept: false as const, reason: 'not the vector' };
-            };
-            let r;
+        /** The vector's verdict for the i-th signature asked, if it is the one the vector asks there. */
+        const answer = (i: number, address: string, evidence: object) => {
+            const c = kc.checks[i];
+            return c && c.address === address && JSON.stringify(c.evidence) === JSON.stringify(evidence)
+                ? c.verdict
+                : { accept: false as const, reason: 'not the vector' };
+        };
+        const verify = async (keyHolder: KeyHolderJudge) => {
             if (data.kind === 'delegation') {
-                r = await verifyDelegation({
+                return verifyDelegation({
                     envelope: data.expected.envelope,
                     verifyBip322: realBip322,
                     skipTemporalCheck: true,
                     skipRevocationCheck: true,
                     keyHolder,
                 });
-            } else {
-                const cited = byName.get(data.cross_refs?.delegation_vector ?? '');
-                if (cited?.kind !== 'delegation') throw new Error(`${name} cites no delegation`);
-                r = await verifyActionAsOfSignedAt({
-                    action: data.expected.envelope,
-                    delegation: cited.expected.envelope,
-                    verifyBip322: realBip322,
-                    verifyOtsAnchor: async (_p: string, h: number, _b: string, digest: string) => kc.anchors?.[digest] === h,
-                    skipRevocationCheck: true,
-                    keyHolder,
-                });
             }
-            // Each check in order, up to the first that does not accept.
-            const stop = kc.checks.findIndex((c) => !c.verdict.accept);
-            const judgedUpTo = stop === -1 || kc.checks[stop]!.verdict.reason === 'unread' ? kc.checks.length : stop + 1;
-            expect(calls).toEqual(kc.checks.slice(0, judgedUpTo).map((c) => [c.address, c.evidence]));
+            const cited = byName.get(data.cross_refs?.delegation_vector ?? '');
+            if (cited?.kind !== 'delegation') throw new Error(`${name} cites no delegation`);
+            return verifyActionAsOfSignedAt({
+                action: data.expected.envelope,
+                delegation: cited.expected.envelope,
+                verifyBip322: realBip322,
+                verifyOtsAnchor: async (_p: string, h: number, _b: string, digest: string) => kc.anchors?.[digest] === h,
+                skipRevocationCheck: true,
+                keyHolder,
+            });
+        };
+        const expectOutcome = (r: Awaited<ReturnType<typeof verify>>) => {
             const e = kc.expected;
             if (e.outcome === 'REJECT') expect(r).toMatchObject({ ok: false, code: e.error_code });
             else expect(r).toMatchObject({ ok: true, keyHolder: { status: e.outcome === 'ACCEPT' ? 'accepted' : 'unread' } });
+        };
+        const asked = kc.checks.map((c) => [c.address, c.evidence]);
+
+        it(`${name} — judges ${kc.checks.map((c) => c.subject).join(', ')} and gives ${kc.expected.outcome}`, async () => {
+            const calls: [string, object][] = [];
+            const r = await verify(async (address, evidence) => (calls.push([address, evidence]), answer(calls.length - 1, address, evidence)));
+            // Each check in order, up to the first that does not accept.
+            const stop = kc.checks.findIndex((c) => !c.verdict.accept);
+            const judgedUpTo = stop === -1 || kc.checks[stop]!.verdict.reason === 'unread' ? kc.checks.length : stop + 1;
+            expect(calls).toEqual(asked.slice(0, judgedUpTo));
+            expectOutcome(r);
+        });
+
+        it(`${name} — gives ${kc.expected.outcome} through a judge that carries judgeMany, as @orangecheck/keys' does`, async () => {
+            const calls: [string, object][] = [];
+            const many: [string, object][][] = [];
+            const keyHolder = Object.assign(
+                async (address: string, evidence: object) => (calls.push([address, evidence]), answer(calls.length - 1, address, evidence)),
+                {
+                    judgeMany: async (signatures: readonly { address: string; evidence: object }[]) => {
+                        many.push(signatures.map((s) => [s.address, s.evidence]));
+                        return signatures.map((s, i) => answer(i, s.address, s.evidence));
+                    },
+                }
+            );
+            expectOutcome(await verify(keyHolder));
+            // A delegation's one signature goes to the judge itself; an action's every signature, its anchor's height with it, to one judgeMany.
+            if (data.kind === 'delegation') expect([calls, many]).toEqual([asked, []]);
+            else expect([calls, many]).toEqual([[], [asked]]);
         });
     }
 });
