@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import * as core from '@orangecheck/agent-core';
 import { verifyAction, verifyDelegation, verifyRevocation } from '@orangecheck/agent-core';
 
 import {
+    actionAnchorDigest,
     createDelegation,
     createReplayGuard,
     DEFAULT_MAX_SKEW_MS,
+    revocationAnchorDigest,
     revoke,
     signAsAgent,
     verifyAction as signerVerifyAction,
@@ -349,5 +352,37 @@ describe('createDelegation is strict', () => {
                 scopeMode: 'permissive' as never,
             })
         ).rejects.toThrow(/strict/);
+    });
+});
+
+describe('re-exported anchor digests', () => {
+    it('answer as agent-core does, for an action and a revocation', async () => {
+        const SCOPE = 'lock:seal(recipient=bc1qalice000000000000000000000000000000000)';
+        const delegation = await createDelegation({
+            principal: { address: PRINCIPAL, signMessage: fakeSign(PRINCIPAL) },
+            agentAddress: AGENT,
+            scopes: [SCOPE],
+            ttlMs: 60 * 60 * 1000,
+        });
+        const action = await signAsAgent({
+            agent: { address: AGENT, signMessage: fakeSign(AGENT) },
+            delegation,
+            content: new TextEncoder().encode('anchor me'),
+            mime: 'text/plain',
+            scopeExercised: SCOPE,
+        });
+        const rev = await revoke({
+            signer: { address: PRINCIPAL, signMessage: fakeSign(PRINCIPAL) },
+            delegation,
+            reason: 'key rotated',
+        });
+        const a = actionAnchorDigest(action);
+        const r = revocationAnchorDigest(rev);
+        expect(a).toMatch(/^[0-9a-f]{64}$/);
+        expect(r).toMatch(/^[0-9a-f]{64}$/);
+        expect(a).toBe(core.actionAnchorDigest(action));
+        expect(r).toBe(core.revocationAnchorDigest(rev));
+        // Each digest covers its own envelope's signature.
+        expect(actionAnchorDigest({ ...action, sig: { ...action.sig, value: rev.sig.value } })).not.toBe(a);
     });
 });

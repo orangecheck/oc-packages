@@ -9,7 +9,7 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
-## [0.9.0] — 2026-11-29
+## [0.9.0] — 2026-12-01
 
 ### Changed
 
