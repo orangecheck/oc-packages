@@ -309,6 +309,7 @@ describe('the lock', () => {
         ['no copies', (c) => (c.copies = [])],
         ['copies that are not a list', (c) => (c.copies = {})],
         ['a copy whose credential id is not base64url', (c) => (c.copies[0].credential_id = c.copies[0].copy.credential_id = '!')],
+        ['a copy whose credential id is empty', (c) => (c.copies[0].credential_id = c.copies[0].copy.credential_id = '')],
         ['a copy whose credential id is not its own', (c) => (c.copies[0].copy.credential_id = 'b3RoZXI')],
         ['a phrase copy', (c) => (c.copies[0].copy.method = 'phrase')],
         ['a copy for another account', (c) => (c.copies[0].copy.did_oc = 'did:oc:ffffffffffffffffffffffffffffffff')],
