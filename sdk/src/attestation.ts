@@ -318,6 +318,8 @@ export async function discoverAttestations(
  * (BIP-322 or legacy, no chain lookup). Null when no copy's signature
  * verifies. The id and index tags alone prove nothing about who signed:
  * anyone can publish a message naming any address beside a junk signature.
+ * No key-holder judge is asked (SPEC §7.1 step 4): pass the envelope to
+ * verify() with a `keyHolder` for that.
  */
 export async function verifyAttestationById(
     attestationId: string,
