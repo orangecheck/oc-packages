@@ -9,6 +9,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { decodeAddress } from '@orangecheck/bip322';
 
+import { checkKeyHolder, judgeKeyHolder, type KeyHolderJudge } from './key-holder';
 import { signsText } from './utils/signature';
 
 const HEADER = 'orangecheck-bond';
@@ -46,7 +47,10 @@ export type BondReason =
     | 'coin_unconfirmed'
     | 'coin_too_recent'
     | 'coin_spent'
-    | 'chain_unavailable';
+    | 'chain_unavailable'
+    // With a keyHolder (BOND.md §3 steps 4 and 6): the rule refuses the signature, or the records were not read in full.
+    | 'sig_key_held'
+    | 'sig_key_unread';
 
 export interface BondCoin {
     /** Output value in sats. */
@@ -187,7 +191,8 @@ export function bondFloors(sats: number, ageBlocks: number): { sats_floor: numbe
 
 /**
  * Check a signed bond message: shape, subject, signing window and signature.
- * No chain access. `checkBondCoin` does the rest.
+ * No chain access, and no key-holder judge: `verifyBond` with a `keyHolder`
+ * judges the signature too (BOND.md §3 step 4). `checkBondCoin` does the rest.
  */
 export function verifyBondSignature(opts: {
     message: string;
@@ -221,18 +226,29 @@ export function verifyBondSignature(opts: {
 /**
  * Is the coin at `outpoint` an unspent, confirmed output of `address` at the
  * current tip? The re-check a registry runs before vouching again (§3.6).
+ * With a `keyHolder`, the bond's signature is judged again first, with no
+ * evidence, as §3.6 asks: `sig_key_held` ends the bond, and `sig_key_unread`
+ * leaves the last check standing, as `chain_unavailable` does.
  */
 export async function checkBondCoin(opts: {
     address: string;
     outpoint: string;
     source: BondChainSource;
     minConfirmations?: number;
+    /** KEY-HOLDER.md §8's judge, such as @orangecheck/keys `keyHolderJudge`. Unset, no judge is asked. */
+    keyHolder?: KeyHolderJudge;
 }): Promise<
     | { ok: true; sats: number; confirmed_height: number; tip: ChainTip }
     | { ok: false; reason: BondReason }
 > {
+    checkKeyHolder(opts, '@orangecheck/sdk: checkBondCoin()');
     const decoded = decodeAddress(opts.address);
     if (!decoded || !OUTPOINT_RE.test(opts.outpoint)) return { ok: false, reason: 'bond_malformed' };
+    if (opts.keyHolder) {
+        const k = await judgeKeyHolder(opts.keyHolder, opts.address, {});
+        if (k === 'refused') return { ok: false, reason: 'sig_key_held' };
+        if (k === 'unread') return { ok: false, reason: 'sig_key_unread' };
+    }
     let coin: BondCoin | null;
     let tip: ChainTip;
     try {
@@ -253,7 +269,13 @@ export async function checkBondCoin(opts: {
     return { ok: true, sats: coin.sats, confirmed_height: coin.confirmedHeight, tip };
 }
 
-/** Full verification at registration: the signature, then the coin (BOND.md §3). */
+/**
+ * Full verification at registration: the signature, then the coin (BOND.md §3).
+ * With a `keyHolder`, a signature that verifies is judged under KEY-HOLDER.md
+ * §8 with no evidence before the coin is read (step 4): a refusal is
+ * `sig_key_held`, and records that could not be read are `sig_key_unread`,
+ * which is not a refusal: check again while the message is inside its window.
+ */
 export async function verifyBond(opts: {
     message: string;
     signature: string;
@@ -262,7 +284,10 @@ export async function verifyBond(opts: {
     now?: Date;
     maxWindowSeconds?: number;
     minConfirmations?: number;
+    /** KEY-HOLDER.md §8's judge, such as @orangecheck/keys `keyHolderJudge`. Unset, no judge is asked. */
+    keyHolder?: KeyHolderJudge;
 }): Promise<BondResult> {
+    checkKeyHolder(opts, '@orangecheck/sdk: verifyBond()');
     const sig = verifyBondSignature(opts);
     if (!sig.ok) return sig;
     const coin = await checkBondCoin({
@@ -270,6 +295,7 @@ export async function verifyBond(opts: {
         outpoint: sig.fields.outpoint,
         source: opts.source,
         minConfirmations: opts.minConfirmations,
+        ...(opts.keyHolder ? { keyHolder: opts.keyHolder } : {}),
     });
     if (!coin.ok) return coin;
     return {
