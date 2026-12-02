@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-03
+
 ### Changed
 
 - `ws` is `^8.23.0` (was `^8.18.0`), so an install never resolves a release
