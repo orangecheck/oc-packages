@@ -8,6 +8,20 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-02
+
+### Added
+
+- The key frame's calls to ochk.io (README §9): `FRAME_ROUTES`,
+  `TICKET_HEADER`, a builder for each request body (`handoverRequest`,
+  `copyRequest`, `finishRequest`, `lockFinishRequest`, `leaveBody`,
+  `attemptPath`), and a reader for each answer (`readAttempt`,
+  `answeredState`, `readHandoverPoll`, `readStoredCopy` with
+  `FINISH_CHALLENGE_MIN`, `readFinished`, `readLockChange`,
+  `readLockFinished`, `sameCopy`, `reasonWord`). The frame and ochk.io's
+  tests both use them, so a field renamed on one side fails the other's
+  tests. `readAttempt` is the frame's attempt check, moved here.
+
 ## [0.2.0] — 2026-11-30
 
 ### Added

@@ -40,6 +40,27 @@ export type {
     HandoverFields,
     HandoverOpened,
 } from './handover';
+export {
+    FINISH_CHALLENGE_MIN,
+    FRAME_ROUTES,
+    TICKET_HEADER,
+    answeredState,
+    attemptPath,
+    copyRequest,
+    finishRequest,
+    handoverRequest,
+    leaveBody,
+    lockFinishRequest,
+    readAttempt,
+    readFinished,
+    readHandoverPoll,
+    readLockChange,
+    readLockFinished,
+    readStoredCopy,
+    reasonWord,
+    sameCopy,
+} from './frame';
+export type { AttemptFailure, FrameAttempt, FrameLockChange, HandoverPoll, LockChangeCopy } from './frame';
 export { addressSigned, handoversReached, ISSUER_TAG, keyHolderJudge } from './judge';
 export type { KeyHolderJudge, KeyHolderJudgeOptions, KeyHolderJudges, KeyHolderSource } from './judge';
 export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, RESEAL_TEXT_V1, requestText, resealJobText } from './opener';

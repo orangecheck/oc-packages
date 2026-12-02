@@ -1,0 +1,343 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { sha256 } from '@noble/hashes/sha2';
+
+import { fromHex, toB64url, utf8 } from '../src/bytes';
+import { identityKeys } from '../src/derive';
+import {
+    FINISH_CHALLENGE_MIN,
+    FRAME_ROUTES,
+    TICKET_HEADER,
+    answeredState,
+    attemptPath,
+    copyRequest,
+    finishRequest,
+    handoverRequest,
+    leaveBody,
+    lockFinishRequest,
+    readAttempt,
+    readFinished,
+    readHandoverPoll,
+    readLockChange,
+    readLockFinished,
+    readStoredCopy,
+    reasonWord,
+    sameCopy,
+} from '../src/frame';
+import type { LockedCopy } from '../src/lock';
+import { bindingRecord, identitySign, issuerSign } from '../src/records';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const file: Any = JSON.parse(readFileSync(join(__dirname, '..', 'test-vectors', 'keys-v1.json'), 'utf8'));
+const BINDING = file.vectors.find((v: Any) => v.id === 'kr01').input.envelope;
+const DID = 'did:oc:0123456789abcdef0123456789abcdef';
+const ADDRESS = 'bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx';
+const NOSTR = 'c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574';
+const ISSUER = file.burn_keys.issuer.address as string;
+const OTHER = 'bc1qptsn69x93a23l8luqyksp53jun928rae9tleep';
+const ID = '0b9f3c1e-7a2d-4c55-9e10-3f6a2b8c4d71';
+const EXPECT = { did_oc: DID, address: ADDRESS };
+
+/** start's answer as ochk.io builds it (oc-www takeover/steps.ts startBody). */
+const attempt = (): Any => ({
+    ok: true,
+    takeover_id: ID,
+    did_oc: DID,
+    address: ADDRESS,
+    nostr: NOSTR,
+    binding: structuredClone(BINDING),
+    issuer: ISSUER,
+    since: { height: 977100, block: file.chain.headers['977100'] },
+    create: { rp: { id: 'keys.ochk.app', name: 'orangecheck keys' }, challenge: 'AAAA' },
+});
+
+const COPY: LockedCopy = {
+    v: 1,
+    method: 'passkey',
+    did_oc: DID,
+    credential_id: 'Y3JlZC0x',
+    address: ADDRESS,
+    nonce: 'AAAAAAAAAAAAAAAA',
+    ciphertext: 'c2VhbGVk',
+};
+
+describe('the requests', () => {
+    it('carry exactly the fields ochk.io reads', () => {
+        const request = { record: 'r', address_sig: 'a', nostr_sig: 'n' };
+        expect(handoverRequest(ID, 'fk', { id: 'reg' })).toEqual({ takeover_id: ID, frame_key: 'fk', registration: { id: 'reg' } });
+        expect(copyRequest(ID, COPY)).toEqual({ takeover_id: ID, copy: COPY });
+        expect(finishRequest(ID, { id: 'as' }, request)).toEqual({ takeover_id: ID, assertion: { id: 'as' }, request });
+        expect(lockFinishRequest(ID, { registration: { id: 'reg' }, copy: COPY, addressSig: 'sig' })).toEqual({
+            change_id: ID,
+            registration: { id: 'reg' },
+            copy: COPY,
+            address_sig: 'sig',
+        });
+        expect(JSON.parse(leaveBody({ takeover_id: ID }, 't'))).toEqual({ takeover_id: ID, ticket: 't' });
+        expect(JSON.parse(leaveBody({ change_id: ID }, 't'))).toEqual({ change_id: ID, ticket: 't' });
+    });
+
+    it('name the attempt in a GET query, encoded', () => {
+        expect(attemptPath(FRAME_ROUTES.takeover.copy, ID)).toBe(`/api/auth/keys/takeover/copy?takeover_id=${ID}`);
+        expect(attemptPath(FRAME_ROUTES.takeover.handover, 'a&b=c')).toBe('/api/auth/keys/takeover/handover?takeover_id=a%26b%3Dc');
+    });
+
+    it('go to these routes, with this ticket header', () => {
+        expect(TICKET_HEADER).toBe('x-oc-takeover-ticket');
+        expect(FRAME_ROUTES).toEqual({
+            takeover: {
+                start: '/api/auth/keys/takeover/start',
+                handover: '/api/auth/keys/takeover/handover',
+                copy: '/api/auth/keys/takeover/copy',
+                finish: '/api/auth/keys/takeover/finish',
+                abandon: '/api/auth/keys/takeover/abandon',
+            },
+            lock: { start: '/api/auth/keys/lock/start', finish: '/api/auth/keys/lock/finish', abandon: '/api/auth/keys/lock/abandon' },
+        });
+    });
+});
+
+describe('readAttempt', () => {
+    it('reads start’s answer, its binding checked offline', () => {
+        const a = attempt();
+        const read = readAttempt(a, EXPECT);
+        expect(read).toEqual({ ok: true, attempt: { ...a, ok: undefined } });
+        expect(read.ok && Object.keys(read.attempt)).not.toContain('ok');
+    });
+
+    it('is wrong_account for another account’s well-formed attempt', () => {
+        expect(readAttempt(attempt(), { did_oc: 'did:oc:ffffffffffffffffffffffffffffffff', address: ADDRESS })).toEqual({ ok: false, reason: 'wrong_account' });
+        expect(readAttempt(attempt(), { did_oc: DID, address: OTHER })).toEqual({ ok: false, reason: 'wrong_account' });
+    });
+
+    it('is attempt_invalid, not wrong_account, for a malformed answer whatever account it names', () => {
+        const other = { did_oc: 'did:oc:ffffffffffffffffffffffffffffffff', address: ADDRESS };
+        expect(readAttempt({ ...attempt(), nostr: 'AB'.repeat(32) }, other)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        expect(readAttempt({ ...attempt(), takeover_id: 'take-1' }, other)).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+
+    it('is attempt_invalid for a binding of another account than the attempt names', () => {
+        const did = 'did:oc:ffffffffffffffffffffffffffffffff';
+        expect(readAttempt({ ...attempt(), did_oc: did }, { did_oc: did, address: ADDRESS })).toEqual({ ok: false, reason: 'attempt_invalid' });
+        expect(readAttempt({ ...attempt(), address: OTHER }, { did_oc: DID, address: OTHER })).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+
+    const bent: [string, (a: Any) => void][] = [
+        ['the binding as its text', (a) => (a.binding = JSON.stringify(a.binding))],
+        ['no binding', (a) => delete a.binding],
+        ['a binding whose record is changed', (a) => (a.binding.record = a.binding.record.replace('977000', '977001'))],
+        ['a binding without its address signature', (a) => delete a.binding.address_sig],
+        ['a binding by another issuer', (a) => (a.issuer = OTHER)],
+        ['an attempt since before its binding', (a) => (a.since.height = 976999)],
+        ['a since height that is not an integer', (a) => (a.since.height = '977100')],
+        ['a since block that is not 64 hex', (a) => (a.since.block = 'ab')],
+        ['no since', (a) => delete a.since],
+        ['a takeover id that is not a uuid', (a) => (a.takeover_id = 'take-1')],
+        ['a Nostr key that is not the binding’s', (a) => (a.nostr = 'ab'.repeat(32))],
+        ['a Nostr key that is not 64 hex', (a) => (a.nostr = 'AB'.repeat(32))],
+        ['no did_oc', (a) => delete a.did_oc],
+        ['an address that is not mainnet P2WPKH', (a) => (a.address = 'tb1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy7yv8u6')],
+        ['an issuer that is not an address', (a) => (a.issuer = 'orangecheck')],
+        ['no create options', (a) => delete a.create],
+        ['create options that are not an object', (a) => (a.create = '{}')],
+    ];
+    for (const [name, bend] of bent) {
+        it(`is attempt_invalid for ${name}`, () => {
+            const a = attempt();
+            bend(a);
+            expect(readAttempt(a, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        });
+    }
+
+    it('is attempt_invalid for a binding any of whose three signatures does not verify', () => {
+        const flip = (b64: string) => {
+            const b = Buffer.from(b64, 'base64');
+            b[b.length - 5]! ^= 1;
+            return b.toString('base64');
+        };
+        for (const k of ['issuer_sig', 'address_sig'] as const) {
+            const a = attempt();
+            a.binding[k] = flip(a.binding[k]);
+            expect(readAttempt(a, EXPECT), k).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
+        const a = attempt();
+        const n: string = a.binding.nostr_sig;
+        a.binding.nostr_sig = (n[0] === '0' ? '1' : '0') + n.slice(1);
+        expect(readAttempt(a, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+
+    it('is attempt_invalid for a binding the user holds: another key’s, or this same key’s', () => {
+        const other = attempt();
+        other.binding = file.vectors.find((v: Any) => v.id === 'kr03').input.envelope;
+        expect(readAttempt(other, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        const keys = identityKeys(sha256(utf8('oc-keys vector identity A')));
+        expect([keys.address, keys.nostr]).toEqual([ADDRESS, NOSTR]);
+        const record = bindingRecord({
+            didOc: DID,
+            address: ADDRESS,
+            nostr: NOSTR,
+            keyHolder: 'user',
+            issuer: ISSUER,
+            since: { height: 977000, block: file.chain.headers['977000'] },
+        });
+        const same = attempt();
+        same.binding = { record, issuer_sig: issuerSign(record, fromHex(file.burn_keys.issuer.private_key)!), ...identitySign(record, keys) };
+        expect(readAttempt(same, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+
+    it('is attempt_invalid for anything that is not an object', () => {
+        for (const v of [null, undefined, 'x', 1, []]) expect(readAttempt(v, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+});
+
+describe('the handover', () => {
+    it('is taken when ochk.io answers awaiting_handover, and a copy when it answers copy_stored', () => {
+        expect(answeredState({ ok: true, state: 'awaiting_handover' }, 'awaiting_handover')).toBe(true);
+        expect(answeredState({ ok: true, state: 'copy_stored' }, 'copy_stored')).toBe(true);
+        expect(answeredState({ ok: true, state: 'copy_stored' }, 'awaiting_handover')).toBe(false);
+        expect(answeredState({ ok: true }, 'copy_stored')).toBe(false);
+        expect(answeredState(null, 'copy_stored')).toBe(false);
+    });
+
+    it('poll reads the handover, the wait, and every other answer as ended', () => {
+        const handover = { enc: 'ZW5j', ciphertext: 'Y3Q' };
+        expect(readHandoverPoll({ ok: true, state: 'handed_over', handover })).toEqual({ state: 'handed_over', handover });
+        expect(readHandoverPoll({ ok: true, state: 'awaiting_handover' })).toEqual({ state: 'awaiting_handover' });
+        expect(readHandoverPoll({ ok: true, state: 'refused', reason: 'rate_limited' })).toEqual({ state: 'ended', reason: 'rate_limited' });
+        expect(readHandoverPoll({ ok: true, state: 'expired' })).toEqual({ state: 'ended', reason: 'expired' });
+        expect(readHandoverPoll({ ok: true, state: 'refused', reason: 'Not A Word' })).toEqual({ state: 'ended', reason: 'unavailable' });
+        expect(readHandoverPoll({ ok: true, state: 'handed_over', handover: { enc: 'ZW5j' } })).toEqual({ state: 'ended', reason: 'unavailable' });
+        expect(readHandoverPoll(null)).toEqual({ state: 'ended', reason: 'unavailable' });
+    });
+});
+
+describe('readStoredCopy', () => {
+    const get = (challenge: unknown, timeout?: unknown) => ({ ok: true, copy: { ...COPY }, get: { challenge, timeout, rpId: 'keys.ochk.app' } });
+    const sixteen = toB64url(new Uint8Array(FINISH_CHALLENGE_MIN).fill(7));
+
+    it('reads the copy sent and a challenge of 16 bytes or more', () => {
+        expect(FINISH_CHALLENGE_MIN).toBe(16);
+        expect(readStoredCopy(get(sixteen, 60000), COPY)).toEqual({ ok: true, copy: COPY, challenge: new Uint8Array(16).fill(7), timeout: 60000 });
+        const long = readStoredCopy(get(toB64url(new Uint8Array(32)), undefined), COPY);
+        expect(long).toEqual({ ok: true, copy: COPY, challenge: new Uint8Array(32) });
+    });
+
+    it('is attempt_invalid for a challenge under 16 bytes, missing, or not base64url', () => {
+        for (const c of [toB64url(new Uint8Array(15).fill(7)), undefined, '', 'not base64url!', 'AA==', 16]) {
+            expect(readStoredCopy(get(c), COPY)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
+        expect(readStoredCopy({ copy: { ...COPY } }, COPY)).toEqual({ ok: false, reason: 'attempt_invalid' });
+    });
+
+    it('drops a timeout that is not a positive integer', () => {
+        for (const t of [0, -1, 1.5, '60000', null]) {
+            expect(readStoredCopy(get(sixteen, t), COPY)).toEqual({ ok: true, copy: COPY, challenge: new Uint8Array(16).fill(7) });
+        }
+    });
+
+    it('is copy_invalid for any copy but the one sent, field by field', () => {
+        for (const k of Object.keys(COPY)) {
+            const changed = { ...COPY, [k]: k === 'v' ? 2 : 'x' };
+            expect(readStoredCopy({ ...get(sixteen), copy: changed }, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
+            const { [k as keyof LockedCopy]: _, ...missing } = COPY;
+            expect(sameCopy(COPY, missing)).toBe(false);
+        }
+        expect(sameCopy(COPY, { ...COPY, extra: 1 })).toBe(false);
+        expect(readStoredCopy({ ...get(sixteen), copy: [COPY] }, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
+        expect(readStoredCopy(null, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
+    });
+});
+
+describe('readFinished', () => {
+    it('reads taken_over and whether its record is public, and nothing else', () => {
+        expect(readFinished({ ok: true, state: 'taken_over', record: {}, record_published: true })).toEqual({ record_published: true });
+        expect(readFinished({ ok: true, state: 'taken_over', record_published: false })).toEqual({ record_published: false });
+        expect(readFinished({ ok: true, state: 'taken_over' })).toBeNull();
+        expect(readFinished({ ok: true, state: 'taken_over', record_published: 'true' })).toBeNull();
+        expect(readFinished({ ok: true, state: 'committed', record_published: true })).toBeNull();
+        expect(readFinished(null)).toBeNull();
+    });
+});
+
+describe('the lock', () => {
+    /** lock start's answer for add_passkey (oc-www lock/changes.ts startBody). */
+    const change = (): Any => ({
+        ok: true,
+        change_id: ID,
+        operation: 'add_passkey',
+        did_oc: DID,
+        address: ADDRESS,
+        nonce: 'cd'.repeat(32),
+        copies: [{ credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: { ...COPY } }],
+        phrase: null,
+        create: { rp: { id: 'keys.ochk.app' } },
+    });
+
+    it('reads add_passkey’s start, each copy with its credential id’s bytes', () => {
+        const c = change();
+        expect(readLockChange(c, EXPECT)).toEqual({
+            ok: true,
+            change: {
+                change_id: ID,
+                operation: 'add_passkey',
+                did_oc: DID,
+                address: ADDRESS,
+                nonce: c.nonce,
+                copies: [{ id: new TextEncoder().encode('cred-1'), credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: COPY }],
+                create: c.create,
+            },
+        });
+        delete c.create;
+        delete c.copies[0].transports;
+        const read = readLockChange(c, EXPECT);
+        expect(read.ok && read.change).not.toHaveProperty('create');
+        expect(read.ok && read.change.copies[0]).not.toHaveProperty('transports');
+    });
+
+    it('is wrong_account for another account’s change', () => {
+        expect(readLockChange(change(), { did_oc: DID, address: OTHER })).toEqual({ ok: false, reason: 'wrong_account' });
+    });
+
+    const bent: [string, (c: Any) => void][] = [
+        ['a change id that is not a uuid', (c) => (c.change_id = 'x')],
+        ['another operation', (c) => (c.operation = 'phrase_copy')],
+        ['a nonce that is not 64 hex', (c) => (c.nonce = 'cd')],
+        ['no copies', (c) => (c.copies = [])],
+        ['copies that are not a list', (c) => (c.copies = {})],
+        ['a copy whose credential id is not base64url', (c) => (c.copies[0].credential_id = c.copies[0].copy.credential_id = '!')],
+        ['a copy whose credential id is not its own', (c) => (c.copies[0].copy.credential_id = 'b3RoZXI')],
+        ['a phrase copy', (c) => (c.copies[0].copy.method = 'phrase')],
+        ['a copy for another account', (c) => (c.copies[0].copy.did_oc = 'did:oc:ffffffffffffffffffffffffffffffff')],
+        ['a copy for another address', (c) => (c.copies[0].copy.address = OTHER)],
+        ['transports that are not words', (c) => (c.copies[0].transports = [1])],
+        ['create options that are not an object', (c) => (c.create = 'x')],
+    ];
+    for (const [name, bend] of bent) {
+        it(`is attempt_invalid for ${name}`, () => {
+            const c = change();
+            bend(c);
+            expect(readLockChange(c, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        });
+    }
+
+    it('finish is read as committed only for the passkey sent', () => {
+        const done = { ok: true, state: 'committed', credential_id: 'cred', another_device: true };
+        expect(readLockFinished(done, 'cred')).toEqual({ another_device: true });
+        expect(readLockFinished({ ...done, another_device: false }, 'cred')).toEqual({ another_device: false });
+        expect(readLockFinished(done, 'other')).toBeNull();
+        expect(readLockFinished({ ...done, state: 'taken_over' }, 'cred')).toBeNull();
+        expect(readLockFinished({ ...done, another_device: undefined }, 'cred')).toBeNull();
+        expect(readLockFinished(null, 'cred')).toBeNull();
+    });
+});
+
+describe('reasonWord', () => {
+    it('passes ochk.io’s words and nothing else', () => {
+        for (const w of ['expired', 'ticket_invalid', 'a1']) expect(reasonWord(w)).toBe(w);
+        for (const w of ['', 'Expired', '1a', 'a b', 'a'.repeat(65), 7, null]) expect(reasonWord(w)).toBeNull();
+    });
+});
