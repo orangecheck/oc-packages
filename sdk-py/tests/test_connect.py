@@ -102,9 +102,61 @@ def test_user_ids_ochk_io_refuses_counted_in_utf16_units(user_id: str) -> None:
         connect_provision(KEY, user_id)
 
 
-def test_origin_is_not_an_argument_so_the_key_goes_to_ochk_io_only() -> None:
-    with pytest.raises(TypeError, match="origin"):
-        connect_provision(KEY, "u", origin="https://evil.example")  # type: ignore[call-arg]
+TEST = "https://oc-www-test.vercel.app"
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://evil.example",
+        "https://ochk.io/",
+        "http://ochk.io",
+        "https://ochk.io.evil.example",
+        "https://oc-app-test.vercel.app",
+        "",
+        1,
+        None,
+        ["https://ochk.io"],
+    ],
+)
+@respx.mock
+def test_an_origin_but_ochk_io_or_the_test_stack_raises_before_sending(origin: Any) -> None:
+    route = respx.post(url__regex=r".*").mock(return_value=httpx.Response(200, json={}))
+    for call in (connect_provision, connect_claim_link, connect_delete):
+        with pytest.raises(ValueError, match=r"origin must be https://ochk\.io or https://oc-www-test\.vercel\.app"):
+            call(KEY, "u", origin=origin)
+    assert not route.called
+
+
+@pytest.mark.parametrize("r", V["requests"], ids=[r["name"] for r in V["requests"]])
+@respx.mock
+def test_each_call_to_the_test_stack(r: dict[str, Any]) -> None:
+    route = respx.post(f"{TEST}{r['path']}").mock(
+        return_value=httpx.Response(500, json={"ok": False, "reason": "server_error"})
+    )
+    call = {"provision": connect_provision, "delete": connect_delete, "claim_link": connect_claim_link}[r["call"]]
+    inp = r["input"]
+    extra = {k: inp[k] for k in ("consent", "email", "email_verified") if k in inp}
+    call(KEY, inp["user_id"], origin=TEST, **extra)
+    assert route.call_count == 1
+    sent = route.calls.last.request
+    assert sent.headers["authorization"] == f"Bearer {KEY}"
+    assert json.loads(sent.content) == r["body"]
+
+
+@respx.mock
+def test_a_test_claim_link_is_on_the_test_app_and_each_stack_refuses_the_others() -> None:
+    def at(host: str) -> dict[str, Any]:
+        return {"ok": True, "url": f"https://{host}/connect/claim#t=a", "expires_at": "x"}
+
+    respx.post(f"{TEST}/api/connect/claim-link").mock(return_value=httpx.Response(200, json=at("oc-app-test.vercel.app")))
+    assert connect_claim_link(KEY, "u", origin=TEST).ok is True
+    respx.post(f"{TEST}/api/connect/claim-link").mock(return_value=httpx.Response(200, json=at("ochk.app")))
+    assert connect_claim_link(KEY, "u", origin=TEST) == ConnectRefusal(reason="unavailable", status=200)
+    respx.post("https://ochk.io/api/connect/claim-link").mock(
+        return_value=httpx.Response(200, json=at("oc-app-test.vercel.app"))
+    )
+    assert connect_claim_link(KEY, "u") == ConnectRefusal(reason="unavailable", status=200)
 
 
 @respx.mock

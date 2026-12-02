@@ -362,7 +362,10 @@ if result.ok:
 A refusal or an outage is a `ConnectRefusal`, never an exception, so it can't
 block your own sign-in; a call is given up after `timeout` (5 s, at most 30 s).
 Only a mistake in the call raises: an argument it does not take, a missing key or
-user id, or `consent=False`.
+user id, or `consent=False`. Every call goes to https://ochk.io. A project on
+orangecheck's test stack passes `origin="https://oc-www-test.vercel.app"`, and its
+claim links are on https://oc-app-test.vercel.app. Any other origin raises before
+anything is sent.
 
 **With or without asking.** Make the account with no prompt, or show an opt-in
 box with `CONNECT_CONSENT_LABEL` and `CONNECT_CONSENT_BLURB`: unticked by default,

@@ -6,6 +6,14 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+### Added
+
+- `origin` on `connect_provision`, `connect_claim_link` and `connect_delete`, as
+  in me-client: `https://ochk.io` (the default) or orangecheck's test stack,
+  `https://oc-www-test.vercel.app`. Any other value raises `ValueError` before
+  anything is sent. With the test stack's origin a claim link is accepted on
+  `https://oc-app-test.vercel.app` only.
+
 ## [3.23.0] — 2026-11-29
 
 ### Changed
