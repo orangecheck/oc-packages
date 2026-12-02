@@ -329,6 +329,12 @@ describe('a mistake in the call throws before anything is sent', () => {
         expect(sent).toHaveLength(0);
     });
 
+    /** Says https://ochk.io the first time it is made a string, and another host after. */
+    const flips = () => {
+        let n = 0;
+        return { toString: () => (n++ === 0 ? 'https://ochk.io' : 'https://elsewhere.invalid') };
+    };
+
     it('an origin but ochk.io or the test stack: the key goes nowhere else', () => {
         answer(200, {});
         for (const origin of [
@@ -341,6 +347,10 @@ describe('a mistake in the call throws before anything is sent', () => {
             '',
             1,
             null,
+            ['https://ochk.io'],
+            ['https://oc-www-test.vercel.app'],
+            new String('https://ochk.io'),
+            flips(),
         ]) {
             expect(() => connectProvision({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(
                 /origin must be https:\/\/ochk\.io or https:\/\/oc-www-test\.vercel\.app/

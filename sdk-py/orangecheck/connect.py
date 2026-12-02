@@ -110,7 +110,8 @@ def _check_call(api_key: Any, user_id: Any, timeout: Any, origin: Any) -> None:
         raise ValueError("user_id must be your user's id, 1 to 256 characters")
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= _MAX_TIMEOUT:
         raise ValueError(f"timeout must be above 0 and at most {_MAX_TIMEOUT:g} seconds")
-    if not isinstance(origin, str) or origin not in _ORIGINS:
+    # A plain str only: a subclass can compare equal to a listed origin and format as another.
+    if type(origin) is not str or origin not in _ORIGINS:
         raise ValueError(f"origin must be {' or '.join(_ORIGINS)}")
 
 
