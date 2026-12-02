@@ -30,6 +30,14 @@ this file tracks the package's TS / Node / runtime API surface.
 - `sig_key_unread` is an `UnreadReason`, so `check()` never puts `below_min_*`
   beside it. `STATUS_META` words both codes.
 - The conformance runner reads `key_holder_check` on vectors `tv38`–`tv41`.
+- `verifyBond({ keyHolder })` judges a bond's signature that verifies, with no
+  evidence, before the coin is read (BOND.md §3 step 4), and
+  `checkBondCoin({ keyHolder })` judges it again at a re-check (step 6). The
+  new `BondReason` values are `sig_key_held`, which ends the bond, and
+  `sig_key_unread`, which is not a refusal: at registration check again while
+  the message is inside its window, and at a re-check the last check stands.
+- `signatureIsValid()`, `verifyAttestationById()` and `verifyBondSignature()`
+  say that they ask no key-holder judge, and which call does.
 
 Without a `keyHolder`, nothing changes.
 

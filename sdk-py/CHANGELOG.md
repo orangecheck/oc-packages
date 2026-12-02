@@ -18,6 +18,8 @@ All notable changes to the **`orangecheck`** Python package. Follows
 - The conformance runner holds vectors `tv38`–`tv41`, which carry
   `key_holder_check`, as the set the host checks, and fails when a vector
   adds the check or a method stops documenting a code the vectors give.
+- `verify_bond_signature()` says that it asks no key-holder judge, which a
+  registry also applies since OC Attest 2.3.0 (BOND.md §3 steps 4 and 6).
 
 ## [3.24.0] — 2026-12-03
 

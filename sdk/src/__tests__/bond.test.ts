@@ -13,6 +13,8 @@ import {
     verifyBondSignature,
     type BondChainSource,
     type BondCoin,
+    type KeyHolderEvidence,
+    type KeyHolderJudge,
 } from '../index';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
@@ -76,6 +78,102 @@ describe('the bond message', () => {
         const b = issueBondMessage({ address: p2wpkh.address, outpoint: OUTPOINT, subject: SUBJECT, now });
         expect(a.nonce).not.toBe(b.nonce);
         expect(parseBondMessage(a.message)?.expires_at).toBe('2026-10-16T12:10:00Z');
+    });
+});
+
+describe('the key holder (BOND.md §3 steps 4 and 6)', () => {
+    function judge(verdict: unknown) {
+        const calls: [string, KeyHolderEvidence][] = [];
+        const keyHolder = (async (address: string, evidence: KeyHolderEvidence) => {
+            calls.push([address, evidence]);
+            return verdict;
+        }) as KeyHolderJudge;
+        return { keyHolder, calls };
+    }
+    /** A chain that counts its reads. */
+    function counted(coin: BondCoin | null) {
+        const source = chain(coin);
+        const reads = { n: 0 };
+        return {
+            reads,
+            source: {
+                tip: async () => (reads.n++, source.tip()),
+                coin: async (o: string) => (reads.n++, source.coin(o)),
+            } as BondChainSource,
+        };
+    }
+    const bond = (keyHolder: KeyHolderJudge, source: BondChainSource, now = INSIDE_WINDOW) =>
+        verifyBond({ message: p2wpkh.message, signature: p2wpkh.signature, source, now, keyHolder });
+
+    it('verifyBond: a refusal is sig_key_held and unread records sig_key_unread, both before the coin is read', async () => {
+        for (const [verdict, reason] of [
+            [{ accept: false, reason: 'orangecheck_held' }, 'sig_key_held'],
+            [{ accept: false, reason: 'unread' }, 'sig_key_unread'],
+            [null, 'sig_key_unread'],
+        ] as const) {
+            const { keyHolder, calls } = judge(verdict);
+            const { source, reads } = counted(aged(920_000));
+            expect(await bond(keyHolder, source)).toEqual({ ok: false, reason });
+            expect(calls).toEqual([[p2wpkh.address, {}]]);
+            expect(reads.n).toBe(0);
+        }
+    });
+
+    it('verifyBond: an acceptance goes on to the coin', async () => {
+        const { keyHolder, calls } = judge({ accept: true, reason: 'after_takeover' });
+        expect(await bond(keyHolder, chain(aged(920_000)))).toMatchObject({ ok: true, bond: { bond_id: p2wpkh.bond_id } });
+        expect(calls).toEqual([[p2wpkh.address, {}]]);
+        expect(await bond(keyHolder, chain({ ...aged(920_000), spent: true }))).toEqual({ ok: false, reason: 'coin_spent' });
+    });
+
+    it('verifyBond: a signature that does not hold, or a message outside its window, is never judged', async () => {
+        const { keyHolder, calls } = judge({ accept: false, reason: 'orangecheck_held' });
+        const wrong = await verifyBond({ message: p2wpkh.message, signature: p2tr.signature, source: chain(aged(920_000)), now: INSIDE_WINDOW, keyHolder });
+        expect(wrong).toEqual({ ok: false, reason: 'sig_invalid' });
+        expect(await bond(keyHolder, chain(aged(920_000)), new Date('2026-10-16T12:20:00Z'))).toEqual({ ok: false, reason: 'bond_expired' });
+        expect(calls).toEqual([]);
+    });
+
+    it('checkBondCoin: the re-check judges the signature again, before the coin', async () => {
+        const held = judge({ accept: false, reason: 'orangecheck_held' });
+        const { source, reads } = counted(aged(920_000));
+        expect(await checkBondCoin({ address: p2wpkh.address, outpoint: OUTPOINT, source, keyHolder: held.keyHolder })).toEqual({
+            ok: false,
+            reason: 'sig_key_held',
+        });
+        expect(reads.n).toBe(0);
+        const unread = judge({ accept: false, reason: 'unread' });
+        expect(await checkBondCoin({ address: p2wpkh.address, outpoint: OUTPOINT, source, keyHolder: unread.keyHolder })).toEqual({
+            ok: false,
+            reason: 'sig_key_unread',
+        });
+        const ok = judge({ accept: true, reason: 'user_born' });
+        expect(await checkBondCoin({ address: p2wpkh.address, outpoint: OUTPOINT, source: chain(aged(920_000)), keyHolder: ok.keyHolder })).toMatchObject({
+            ok: true,
+            sats: 150_000,
+        });
+        expect([...held.calls, ...unread.calls, ...ok.calls]).toEqual([
+            [p2wpkh.address, {}],
+            [p2wpkh.address, {}],
+            [p2wpkh.address, {}],
+        ]);
+        const none = judge({ accept: false, reason: 'orangecheck_held' });
+        expect(await checkBondCoin({ address: 'not an address', outpoint: OUTPOINT, source, keyHolder: none.keyHolder })).toEqual({
+            ok: false,
+            reason: 'bond_malformed',
+        });
+        expect(none.calls).toEqual([]);
+    });
+
+    it('a keyHolder that is not a function is a TypeError, before any check', async () => {
+        for (const keyHolder of ['yes', {}, null, 0]) {
+            await expect(
+                verifyBond({ message: 'junk', signature: '', source: chain(null), keyHolder: keyHolder as never })
+            ).rejects.toThrow(/verifyBond\(\): keyHolder must be a function/);
+            await expect(
+                checkBondCoin({ address: 'junk', outpoint: 'junk', source: chain(null), keyHolder: keyHolder as never })
+            ).rejects.toThrow(/checkBondCoin\(\): keyHolder must be a function/);
+        }
     });
 });
 

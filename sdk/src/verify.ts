@@ -88,7 +88,8 @@ async function verifySignature({ addr, msg, sig }: SignatureVerifyInput): Promis
  * True when `msg` is an attestation in canonical form (SPEC §7.1 step 1) and
  * `sig` is a valid signature by `addr` over it, or over it without its final LF
  * (SPEC §4.1); no chain lookup. The caller passes the canonical text: any other
- * message is false, whatever it signs.
+ * message is false, whatever it signs. No key-holder judge is asked (SPEC §7.1
+ * step 4): verify() with a `keyHolder` asks one.
  */
 export async function signatureIsValid(input: SignatureVerifyInput): Promise<boolean> {
     try {

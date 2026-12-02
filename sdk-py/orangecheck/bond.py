@@ -132,7 +132,9 @@ def verify_bond_signature(
     The signature may cover the message without its final LF (BOND.md §3
     step 4); the message passed in still needs it. Returns ``(True, bond_id)``
     or ``(False, reason)`` with BOND.md's reason codes. Requires the
-    ``[verify]`` extra for the signature.
+    ``[verify]`` extra for the signature. It asks no key-holder judge: since
+    OC Attest 2.3.0 a registry also judges the signature under KEY-HOLDER.md
+    §8 (BOND.md §3 steps 4 and 6), which this package does not do.
     """
     from .verify_sig import signs_text
 
