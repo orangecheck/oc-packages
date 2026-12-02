@@ -9,6 +9,11 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- `ws` is `^8.23.0` (was `^8.18.0`), so an install never resolves a release
+  without the fix for GHSA-37g9-w4hg-h9qr. vote-cli reads relays over `ws`.
+
 ## [0.9.0] — 2026-12-01
 
 ### Changed
