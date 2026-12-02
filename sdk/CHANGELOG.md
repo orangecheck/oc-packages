@@ -9,6 +9,30 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added — an optional key-holder check (OC Attest 2.3.0)
+
+- `verify(input, { keyHolder })` judges a signature that verifies under
+  KEY-HOLDER.md §8 with no evidence (SPEC §7.1 step 4). A refusal is
+  `sig_key_held` and records that could not be read are `sig_key_unread`,
+  each in place of `sig_ok_*`, and neither is ok. A judge that throws, or
+  answers nothing a verdict looks like, is `sig_key_unread`, never a refusal.
+  `check()` passes `verifyOptions.keyHolder` through.
+- `verifyChallenge({ keyHolder })` judges the same way (Appendix A.3): a
+  refusal is `key_held`, unread records are `key_unread`, which is not a
+  refusal: wait and try again. `keyHolderLive: true` sends `{ live: true }` as
+  the evidence, for a relying party that resolved the address's key holder
+  before it issued the challenge.
+- A `keyHolder` that is not a function is a TypeError before any check, as in
+  the verb cores, and so is a `keyHolderLive` that is not a boolean or is true
+  with no `keyHolder`. `KeyHolderJudge`, `KeyHolderEvidence` and
+  `KeyHolderVerdict` are typed here, so nothing of `@orangecheck/keys` is
+  installed; keys' own tests check that its `keyHolderJudge` fits.
+- `sig_key_unread` is an `UnreadReason`, so `check()` never puts `below_min_*`
+  beside it. `STATUS_META` words both codes.
+- The conformance runner reads `key_holder_check` on vectors `tv38`–`tv41`.
+
+Without a `keyHolder`, nothing changes.
+
 ## [1.28.0] — 2026-11-24
 
 ### Changed

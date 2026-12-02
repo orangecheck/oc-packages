@@ -2,6 +2,10 @@
  * Core type definitions for OrangeCheck Protocol
  */
 
+import type { KeyHolderJudge } from './key-holder';
+
+export type { KeyHolderEvidence, KeyHolderJudge, KeyHolderVerdict } from './key-holder';
+
 /**
  * Bitcoin signature scheme
  */
@@ -39,6 +43,8 @@ export type StatusCode =
     | 'sig_ok_legacy' // Legacy signature verified
     | 'sig_invalid' // Signature verification failed
     | 'sig_unsupported_script' // A BIP-322 full or proof-of-funds signature, not supported
+    | 'sig_key_held' // Verifies, and the key-holder judge refuses it (KEY-HOLDER.md §8), in place of sig_ok_*
+    | 'sig_key_unread' // Verifies, and the address's key-holder records could not be read in full. Not a refusal: ask again
     | 'bond_confirmed' // Bond amount confirmed
     | 'bond_zero' // No bond amount
     | 'bond_pending' // Bond pending confirmation
@@ -86,6 +92,14 @@ export interface VerifyOptions {
      * made inside the window is not seen until it ends.
      */
     utxoKeepMs?: number;
+    /**
+     * Judge a signature that verifies under KEY-HOLDER.md §8, with no evidence
+     * (SPEC §7.1 step 4): a refusal is `sig_key_held` and records that could
+     * not be read are `sig_key_unread`, each in place of `sig_ok_*`, and
+     * neither is ok. @orangecheck/keys `keyHolderJudge` fits it. Unset, no
+     * judge is asked.
+     */
+    keyHolder?: KeyHolderJudge;
 }
 
 /**

@@ -208,7 +208,15 @@ class Client(_Common):
         sig: str,
         scheme: str = "bip322",
     ) -> VerifyOutcome:
-        """Verify a raw ``(addr, msg, sig)`` attestation against live chain state."""
+        """
+        Verify a raw ``(addr, msg, sig)`` attestation against live chain state,
+        on the host this client calls. A host that judges the address's key
+        holder (OC Attest SPEC §7.1 step 4, KEY-HOLDER.md §8) answers
+        ``sig_key_held`` in place of ``sig_ok_*`` when the rule refuses the
+        signature, and ``sig_key_unread`` when it could not read the records in
+        full, which is not a refusal: ask again. Neither is ``ok``. An
+        acceptance leaves ``sig_ok_bip322`` or ``sig_ok_legacy``.
+        """
         _, body = self._post(
             "/api/verify",
             {"addr": addr, "msg": msg, "sig": sig, "scheme": scheme},
@@ -254,7 +262,14 @@ class Client(_Common):
         expected_audience: str | None = None,
         expected_purpose: str | None = None,
     ) -> ChallengeVerified:
-        """Verify a signed challenge. Raises :class:`VerificationError` on failure."""
+        """
+        Verify a signed challenge on the host this client calls. Raises
+        :class:`VerificationError` on failure, with the host's ``reason`` in
+        its ``body``. A host that judges the address's key holder (OC Attest
+        SPEC Appendix A.3, KEY-HOLDER.md §8) refuses with ``key_held``, and
+        answers ``key_unread`` when it could not read the records in full:
+        that is not a refusal, so wait and try again.
+        """
         body: dict[str, Any] = {
             "message": message,
             "signature": signature,
@@ -351,6 +366,15 @@ class AsyncClient(_Common):
         sig: str,
         scheme: str = "bip322",
     ) -> VerifyOutcome:
+        """
+        Verify a raw ``(addr, msg, sig)`` attestation against live chain state,
+        on the host this client calls. A host that judges the address's key
+        holder (OC Attest SPEC §7.1 step 4, KEY-HOLDER.md §8) answers
+        ``sig_key_held`` in place of ``sig_ok_*`` when the rule refuses the
+        signature, and ``sig_key_unread`` when it could not read the records in
+        full, which is not a refusal: ask again. Neither is ``ok``. An
+        acceptance leaves ``sig_ok_bip322`` or ``sig_ok_legacy``.
+        """
         _, body = await self._post(
             "/api/verify", {"addr": addr, "msg": msg, "sig": sig, "scheme": scheme}
         )
@@ -393,6 +417,14 @@ class AsyncClient(_Common):
         expected_audience: str | None = None,
         expected_purpose: str | None = None,
     ) -> ChallengeVerified:
+        """
+        Verify a signed challenge on the host this client calls. Raises
+        :class:`VerificationError` on failure, with the host's ``reason`` in
+        its ``body``. A host that judges the address's key holder (OC Attest
+        SPEC Appendix A.3, KEY-HOLDER.md §8) refuses with ``key_held``, and
+        answers ``key_unread`` when it could not read the records in full:
+        that is not a refusal, so wait and try again.
+        """
         body: dict[str, Any] = {
             "message": message,
             "signature": signature,

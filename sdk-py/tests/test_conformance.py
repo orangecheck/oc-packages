@@ -137,6 +137,43 @@ def test_bip322_signature(vector: dict) -> None:
     )
 
 
+# ─── key_holder_check (SPEC §7.1 step 4, Appendix A.3) ─────────────────────
+#
+# tv38–tv41 give the verdict KEY-HOLDER.md §8 gives for a signature that
+# verifies. This SDK verifies attestations and challenges on the host it calls,
+# so the host judges, not this package: each code must be one that the method
+# answering it documents, on both clients. A vector that adds the check fails
+# the set below until it is placed.
+
+HOST_CHECKED = {"tv38", "tv39", "tv40", "tv41"}
+
+
+def test_key_holder_vectors_are_the_host_checked_set() -> None:
+    assert {v["id"] for v in VECTORS if "key_holder_check" in v} == HOST_CHECKED
+
+
+@pytest.mark.parametrize(
+    "vector",
+    [v for v in VECTORS if v["id"] in HOST_CHECKED],
+    ids=[v["id"] for v in VECTORS if v["id"] in HOST_CHECKED],
+)
+def test_key_holder_codes_are_documented(vector: dict) -> None:
+    from orangecheck import AsyncClient, Client
+
+    assert vector["category"] == "bip322_signature"
+    assert vector["expected"]["valid"] is True
+    kc = vector["key_holder_check"]
+    cases = kc["cases"] if "cases" in kc else [kc]
+    challenge = vector["input"]["message"].startswith("orangecheck-auth\n")
+    method = "challenge_verify" if challenge else "verify"
+    codes = [c["code"] for c in cases if c["code"] is not None]
+    assert codes, f"{vector['id']}: no code to look for"
+    for client in (Client, AsyncClient):
+        doc = getattr(client, method).__doc__ or ""
+        for code in codes:
+            assert f"``{code}``" in doc, f"{client.__name__}.{method} does not document {code}"
+
+
 # ─── bonds (BOND.md) ───────────────────────────────────────────────────────
 
 

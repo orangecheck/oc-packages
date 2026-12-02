@@ -46,6 +46,10 @@ def verify(
     scheme: str = "bip322",
     base_url: str | None = None,
 ) -> VerifyOutcome:
+    """
+    As :meth:`Client.verify`: a host that judges the key holder answers
+    ``sig_key_held`` or ``sig_key_unread``.
+    """
     with _client(base_url) as c:
         return c.verify(addr=addr, msg=msg, sig=sig, scheme=scheme)
 
@@ -84,6 +88,10 @@ def challenge_verify(
     expected_purpose: str | None = None,
     base_url: str | None = None,
 ) -> ChallengeVerified:
+    """
+    As :meth:`Client.challenge_verify`: a host that judges the key holder
+    answers ``key_held`` or ``key_unread``.
+    """
     with _client(base_url) as c:
         return c.challenge_verify(
             message=message,

@@ -29,6 +29,16 @@ export const STATUS_META: Record<StatusCode, StatusMeta> = {
         detail: 'Your wallet made a BIP-322 full or proof-of-funds signature. Sign with a BIP-322 simple signature, or with legacy message signing, which every address type here accepts.',
         severity: 'error',
     },
+    sig_key_held: {
+        label: 'Signature refused by its key holder',
+        detail: "The signature checks out, but the address's key-holder records refuse it: orangecheck holds or held this key, or the records conflict. It does not show that the person signed.",
+        severity: 'error',
+    },
+    sig_key_unread: {
+        label: 'Key holder not read',
+        detail: "The signature checks out, but the address's key-holder records could not be read in full, so nothing is concluded yet. Try again in a minute.",
+        severity: 'warn',
+    },
     bond_confirmed: {
         label: 'Bitcoin bond confirmed',
         detail: 'Found confirmed UTXOs on the blockchain for reputation scoring.',

@@ -230,6 +230,16 @@ describe('check(): unread coins are never below a threshold', () => {
         expect(publishedOutage(r.reasons!)).toBe(false);
     });
 
+    it('a key holder whose records were not read is the one reason, never below a threshold', async () => {
+        answer.outcome = outcome(['sig_key_unread']);
+        const keyHolder = async () => ({ accept: false as const, reason: 'unread' });
+        const r = await check({ addr: ADDR, minSats: 50_000, minDays: 30, relays: RELAYS, verifyOptions: { keyHolder } });
+        expect(r.ok).toBe(false);
+        expect(r.reasons).toEqual(['sig_key_unread']);
+        expect(unreadReason(r.reasons)).toBe('sig_key_unread');
+        expect(vi.mocked(verify).mock.calls.at(-1)?.[1]).toMatchObject({ keyHolder });
+    });
+
     it('coins that were read and fall short are still below the threshold', async () => {
         answer.outcome = {
             ok: true,
@@ -248,6 +258,7 @@ describe('unreadReason()', () => {
         expect(unreadReason(['sig_ok_bip322', 'bad_request', 'chain_unread', 'utxo_cap_unread'])).toBe('utxo_cap_unread');
         expect(unreadReason(['provider_refused_unread', 'chain_unread'])).toBe('provider_refused_unread');
         expect(unreadReason(['attestation_unread'])).toBe('attestation_unread');
+        expect(unreadReason(['sig_key_unread'])).toBe('sig_key_unread');
         expect(unreadReason(['sig_ok_bip322', 'bad_request'])).toBeNull();
         expect(unreadReason(undefined)).toBeNull();
     });
