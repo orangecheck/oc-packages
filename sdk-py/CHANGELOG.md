@@ -6,6 +6,8 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+## [3.24.0] — 2026-12-03
+
 ### Added
 
 - `origin` on `connect_provision`, `connect_claim_link` and `connect_delete`, as

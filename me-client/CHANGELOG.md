@@ -10,6 +10,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.67.0] — 2026-12-03
+
 ### Added
 
 - `origin` on `connectProvision`, `connectClaimLink` and `connectDelete`, and the
