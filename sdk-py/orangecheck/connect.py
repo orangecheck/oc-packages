@@ -12,9 +12,9 @@ A refusal or an outage is a result (``ConnectRefusal(reason, status)``), never
 an exception, so a failed call can't block the site's own login. Only a mistake
 in the call itself raises, before anything is sent: an argument it does not
 take, a missing key or user id, or ``consent=False``. Every call goes to
-https://ochk.io and nowhere else, and a redirect is an error. A project on
-orangecheck's test stack passes ``origin="https://oc-www-test.vercel.app"``;
-those are the only two origins, and any other raises before anything is sent.
+https://ochk.io unless ``origin`` names orangecheck's test stack
+(``"https://oc-www-test.vercel.app"``); those are the only two origins, any
+other raises before anything is sent, and a redirect is an error.
 
 The same requests and results as ``@orangecheck/me-client/server``, held to
 ``me-client/test-vectors/connect.json``.
