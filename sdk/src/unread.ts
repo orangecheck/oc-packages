@@ -16,13 +16,17 @@
  *   used up the signature budget. Ask again.
  * - `stake_unread`: the address's other attestations could not be read in
  *   full, so one address, one bond was not checked. Ask again.
+ * - `sig_key_unread`: the signature verifies, and the address's key-holder
+ *   records could not be read in full (a `keyHolder` was passed, SPEC §7.1
+ *   step 4). Never fails open. Ask again.
  */
 export type UnreadReason =
     | 'utxo_cap_unread'
     | 'provider_refused_unread'
     | 'chain_unread'
     | 'attestation_unread'
-    | 'stake_unread';
+    | 'stake_unread'
+    | 'sig_key_unread';
 
 /** In the order they outrank each other: a cap or a refusal beats an outage. */
 const UNREAD: readonly UnreadReason[] = [
@@ -31,6 +35,7 @@ const UNREAD: readonly UnreadReason[] = [
     'chain_unread',
     'attestation_unread',
     'stake_unread',
+    'sig_key_unread',
 ];
 
 /**

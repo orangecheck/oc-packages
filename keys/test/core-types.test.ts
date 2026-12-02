@@ -1,5 +1,5 @@
-// Each verb's core types the key-holder judge it takes structurally, so it
-// needs none of this package. This compiles keys' judge against each of those
+// Each verb's core, and the Attest SDK, types the key-holder judge it takes
+// structurally, so it needs none of this package. This compiles keys' judge against each of those
 // types, so a change on either side that breaks the fit fails here.
 import { join } from 'node:path';
 
@@ -18,6 +18,7 @@ const CORES: Record<string, string> = {
     'vote-core': 'vote-core/src/key-holder',
     'pledge-core': 'pledge-core/src/key-holder',
     'chat-core': 'chat-core/src/key-holder',
+    sdk: 'sdk/src/key-holder',
 };
 
 /** The diagnostics the compiler gives the probe, which assigns keys' judge to each core's type. */

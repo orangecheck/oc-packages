@@ -27,6 +27,7 @@ import {
     readMessageValue,
     selectedNetwork,
 } from './canonical';
+import { judgeKeyHolder } from './key-holder';
 import { checkVerifyOptions } from './options';
 import { computeAllScores, computeScore } from './scoring';
 import { createLogger } from './utils/logger';
@@ -536,12 +537,18 @@ export async function verify(input: VerifyInput, opts: VerifyOptions = {}): Prom
         }
 
         // Enhanced signature verification
-        const sigCode = await verifySignature({
+        let sigCode = await verifySignature({
             addr: input.addr,
             msg: input.msg,
             sig: input.sig,
             ...(input.scheme && { scheme: input.scheme }),
         });
+        // SPEC §7.1 step 4: a signature that verifies is judged with no evidence, since issued_at is the signer's claim.
+        if (opts.keyHolder && (sigCode === 'sig_ok_bip322' || sigCode === 'sig_ok_legacy')) {
+            const k = await judgeKeyHolder(opts.keyHolder, input.addr, {});
+            if (k === 'refused') sigCode = 'sig_key_held';
+            else if (k === 'unread') sigCode = 'sig_key_unread';
+        }
         codes.push(sigCode);
 
         const sigOk = sigCode === 'sig_ok_bip322' || sigCode === 'sig_ok_legacy';

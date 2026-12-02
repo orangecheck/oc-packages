@@ -1,5 +1,6 @@
 import type { IssueChallengeOptions } from './challenge';
 import type { CheckParams } from './check';
+import { checkKeyHolder } from './key-holder';
 import type { ScoringConfig } from './scoring';
 import type { VerifyOptions } from './types';
 
@@ -24,6 +25,7 @@ const VERIFY_OPTIONS: ReadonlySet<string> = new Set<keyof VerifyOptions>([
     'esploraTestnetBase',
     'coverSats',
     'utxoKeepMs',
+    'keyHolder',
 ]);
 
 /**
@@ -56,6 +58,7 @@ export function checkCheckParams(params: CheckParams): void {
 
 export function checkVerifyOptions(opts: VerifyOptions, where = 'verify()'): void {
     refuseUnknown(where, opts, VERIFY_OPTIONS);
+    checkKeyHolder(opts, `@orangecheck/sdk: ${where}`);
 }
 
 /** The options `issueChallenge()` reads. */

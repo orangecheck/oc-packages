@@ -24,9 +24,11 @@
  *   }
  */
 
+import type { KeyHolderJudge } from './key-holder';
 import type { Scheme } from './types';
 
 import { EXTENSION_KEY } from './canonical';
+import { checkKeyHolder, judgeKeyHolder } from './key-holder';
 import { isOneLineValue } from './one-line';
 import { checkChallengeOptions } from './options';
 import { signatureScheme, signsText, toBase64Maybe } from './utils/signature';
@@ -257,6 +259,20 @@ export interface VerifyChallengeOptions {
     clockSkewMs?: number;
     /** Freeze `now` for tests. */
     now?: Date;
+
+    /**
+     * Judge a signature that verifies under KEY-HOLDER.md §8 (SPEC Appendix
+     * A.3): a refusal is `key_held`, and records that could not be read are
+     * `key_unread`, which is not a refusal: wait and try again.
+     * @orangecheck/keys `keyHolderJudge` fits it. Unset, no judge is asked.
+     */
+    keyHolder?: KeyHolderJudge;
+    /**
+     * True when you resolved the address's key holder (KEY-HOLDER.md §7)
+     * before you issued this challenge: the judge gets `{ live: true }`.
+     * Otherwise it gets no evidence. Needs `keyHolder`.
+     */
+    keyHolderLive?: boolean;
 }
 
 export type VerifyChallengeReason =
@@ -268,7 +284,9 @@ export type VerifyChallengeReason =
     | 'sig_unsupported_scheme'
     | 'audience_mismatch'
     | 'purpose_mismatch'
-    | 'nonce_mismatch';
+    | 'nonce_mismatch'
+    | 'key_held'
+    | 'key_unread';
 
 export interface VerifyChallengeResult {
     ok: boolean;
@@ -298,6 +316,14 @@ export interface VerifyChallengeResult {
 export async function verifyChallenge(
     opts: VerifyChallengeOptions
 ): Promise<VerifyChallengeResult> {
+    checkKeyHolder(opts, '@orangecheck/sdk: verifyChallenge()');
+    if (opts.keyHolderLive !== undefined && typeof opts.keyHolderLive !== 'boolean') {
+        throw new TypeError('@orangecheck/sdk: verifyChallenge(): keyHolderLive must be a boolean');
+    }
+    // Live with no judge would read as a check that never ran.
+    if (opts.keyHolderLive && !opts.keyHolder) {
+        throw new TypeError('@orangecheck/sdk: verifyChallenge(): keyHolderLive needs a keyHolder');
+    }
     let parsed: ParsedChallenge;
     try {
         parsed = parseChallenge(opts.message);
@@ -341,6 +367,11 @@ export async function verifyChallenge(
     if (!scheme) return { ok: false, reason: 'sig_unsupported_scheme' };
     // Sparrow, Electrum's GUI, Nunchuk Android and Keeper trim before signing: the final LF goes.
     if (!signsText(address, text, sigBase64)) return { ok: false, reason: 'sig_invalid' };
+    if (opts.keyHolder) {
+        const k = await judgeKeyHolder(opts.keyHolder, address, opts.keyHolderLive ? { live: true } : {});
+        if (k === 'refused') return { ok: false, reason: 'key_held' };
+        if (k === 'unread') return { ok: false, reason: 'key_unread' };
+    }
 
     return {
         ok: true,
