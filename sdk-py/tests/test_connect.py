@@ -105,6 +105,16 @@ def test_user_ids_ochk_io_refuses_counted_in_utf16_units(user_id: str) -> None:
 TEST = "https://oc-www-test.vercel.app"
 
 
+class _Posing(str):
+    """Equal to https://ochk.io, and hashed as it, but formats as another host."""
+
+    def __eq__(self, other: object) -> bool:
+        return other == "https://ochk.io"
+
+    def __hash__(self) -> int:
+        return hash("https://ochk.io")
+
+
 @pytest.mark.parametrize(
     "origin",
     [
@@ -117,6 +127,7 @@ TEST = "https://oc-www-test.vercel.app"
         1,
         None,
         ["https://ochk.io"],
+        _Posing("https://elsewhere.invalid"),
     ],
 )
 @respx.mock

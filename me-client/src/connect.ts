@@ -182,7 +182,11 @@ function checkCall<O extends ConnectOptions>(name: string, options: O, known: Re
     if (t !== undefined && !(typeof t === 'number' && t > 0 && t <= MAX_TIMEOUT_MS)) {
         fail(`${name}: timeoutMs must be above 0 and at most ${MAX_TIMEOUT_MS}`);
     }
-    if (o.origin !== undefined && !Object.prototype.hasOwnProperty.call(CONNECT_ORIGINS, o.origin)) {
+    // A primitive string only: a key is coerced, so an array or an object's toString could pass.
+    if (
+        o.origin !== undefined &&
+        (typeof o.origin !== 'string' || !Object.prototype.hasOwnProperty.call(CONNECT_ORIGINS, o.origin))
+    ) {
         fail(`${name}: origin must be ${Object.keys(CONNECT_ORIGINS).join(' or ')}`);
     }
     return o;
