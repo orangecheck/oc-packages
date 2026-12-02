@@ -12,7 +12,9 @@ A refusal or an outage is a result (``ConnectRefusal(reason, status)``), never
 an exception, so a failed call can't block the site's own login. Only a mistake
 in the call itself raises, before anything is sent: an argument it does not
 take, a missing key or user id, or ``consent=False``. Every call goes to
-https://ochk.io and nowhere else, and a redirect is an error.
+https://ochk.io and nowhere else, and a redirect is an error. A project on
+orangecheck's test stack passes ``origin="https://oc-www-test.vercel.app"``;
+those are the only two origins, and any other raises before anything is sent.
 
 The same requests and results as ``@orangecheck/me-client/server``, held to
 ``me-client/test-vectors/connect.json``.
@@ -37,8 +39,13 @@ CONNECT_CONSENT_BLURB = (
     "other sites, or delete it."
 )
 
-#: The only place a call goes: the key never travels anywhere else.
-_ORIGIN = "https://ochk.io"
+#: The only places a call goes, each with the one host its claim links are on:
+#: the key never travels anywhere but orangecheck's auth host or its test stack's.
+_ORIGINS: dict[str, str] = {
+    "https://ochk.io": "ochk.app",
+    "https://oc-www-test.vercel.app": "oc-app-test.vercel.app",
+}
+_DEFAULT_ORIGIN = "https://ochk.io"
 _DEFAULT_TIMEOUT = 5.0
 _MAX_TIMEOUT = 30.0
 
@@ -96,19 +103,23 @@ def _utf16_units(s: str) -> int:
     return len(s.encode("utf-16-le")) // 2
 
 
-def _check_call(api_key: Any, user_id: Any, timeout: Any) -> None:
+def _check_call(api_key: Any, user_id: Any, timeout: Any, origin: Any) -> None:
     if not isinstance(api_key, str) or not js_strip(api_key):
         raise ValueError("api_key is required (your Connect API key)")
     if not isinstance(user_id, str) or not 1 <= _utf16_units(user_id) <= 256:
         raise ValueError("user_id must be your user's id, 1 to 256 characters")
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= _MAX_TIMEOUT:
         raise ValueError(f"timeout must be above 0 and at most {_MAX_TIMEOUT:g} seconds")
+    if not isinstance(origin, str) or origin not in _ORIGINS:
+        raise ValueError(f"origin must be {' or '.join(_ORIGINS)}")
 
 
-def _post(path: str, api_key: str, body: dict[str, Any], timeout: float) -> tuple[int, Optional[dict[str, Any]]]:
+def _post(
+    origin: str, path: str, api_key: str, body: dict[str, Any], timeout: float
+) -> tuple[int, Optional[dict[str, Any]]]:
     try:
         resp = httpx.post(
-            f"{_ORIGIN}{path}",
+            f"{origin}{path}",
             json=body,
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             timeout=timeout,
@@ -117,7 +128,7 @@ def _post(path: str, api_key: str, body: dict[str, Any], timeout: float) -> tupl
     except httpx.HTTPError:
         return 0, None
     # These endpoints never redirect, so a redirect is an error, as in me-client:
-    # the key and the body go to ochk.io and nowhere else.
+    # the key and the body go to that origin and nowhere else.
     if resp.is_redirect or 300 <= resp.status_code < 400:
         return 0, None
     try:
@@ -142,6 +153,7 @@ def connect_provision(
     email: Optional[str] = None,
     email_verified: Optional[bool] = None,
     timeout: float = _DEFAULT_TIMEOUT,
+    origin: str = _DEFAULT_ORIGIN,
 ) -> Union[ConnectAccount, ConnectRefusal]:
     """Make (or find) the orangecheck account for one of your users.
 
@@ -150,7 +162,7 @@ def connect_provision(
     orangecheck account" box just now; leave it out when you show no box. An
     unticked box means no call at all, so ``consent=False`` raises.
     """
-    _check_call(api_key, user_id, timeout)
+    _check_call(api_key, user_id, timeout, origin)
     if consent is not None and consent is not True:
         raise ValueError(
             "consent must be True or left out. An unticked box means no call at all; "
@@ -169,7 +181,7 @@ def connect_provision(
         body["email"] = email
     if email_verified is not None:
         body["email_verified"] = email_verified
-    status, data = _post("/api/connect/provision", api_key, body, timeout)
+    status, data = _post(origin, "/api/connect/provision", api_key, body, timeout)
     if status != 200:
         return _refused(status, data, _PROVISION_REASONS)
     did = data.get("did_oc") if data else None
@@ -184,14 +196,16 @@ def connect_claim_link(
     user_id: str,
     *,
     timeout: float = _DEFAULT_TIMEOUT,
+    origin: str = _DEFAULT_ORIGIN,
 ) -> Union[ConnectClaimLink, ConnectRefusal]:
     """A link for your signed-in user to claim their account at ochk.app. Good once, for fifteen minutes.
 
-    A link anywhere but https://ochk.app is refused (``unavailable``), so you
-    never send your user somewhere else.
+    A link anywhere but https://ochk.app (on the test stack,
+    https://oc-app-test.vercel.app) is refused (``unavailable``), so you never
+    send your user somewhere else.
     """
-    _check_call(api_key, user_id, timeout)
-    status, data = _post("/api/connect/claim-link", api_key, {"user_id": user_id}, timeout)
+    _check_call(api_key, user_id, timeout, origin)
+    status, data = _post(origin, "/api/connect/claim-link", api_key, {"user_id": user_id}, timeout)
     if status != 200:
         return _refused(status, data, _CLAIM_LINK_REASONS)
     url = data.get("url") if data else None
@@ -201,8 +215,8 @@ def connect_claim_link(
         and data.get("ok") is True
         and isinstance(url, str)
         and urlsplit(url).scheme == "https"
-        # The whole netloc, so a user name, password or port on ochk.app is refused too.
-        and urlsplit(url).netloc == "ochk.app"
+        # The whole netloc, so a user name, password or port on the claim host is refused too.
+        and urlsplit(url).netloc == _ORIGINS[origin]
         and isinstance(expires_at, str)
         and expires_at
     ):
@@ -215,10 +229,11 @@ def connect_delete(
     user_id: str,
     *,
     timeout: float = _DEFAULT_TIMEOUT,
+    origin: str = _DEFAULT_ORIGIN,
 ) -> Union[ConnectDeleted, ConnectRefusal]:
     """Your user deleted their account with you: delete the one Connect made for them."""
-    _check_call(api_key, user_id, timeout)
-    status, data = _post("/api/connect/delete", api_key, {"user_id": user_id}, timeout)
+    _check_call(api_key, user_id, timeout, origin)
+    status, data = _post(origin, "/api/connect/delete", api_key, {"user_id": user_id}, timeout)
     if status != 200:
         return _refused(status, data, _DELETE_REASONS)
     result = data.get("result") if data else None

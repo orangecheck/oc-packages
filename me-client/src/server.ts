@@ -42,6 +42,8 @@
  *   connectClaimLink({ apiKey, userId })           → { ok, url, expires_at }
  *   connectDelete({ apiKey, userId })              → { ok, result }
  *
+ * Each takes `origin`: https://ochk.io by default, or https://oc-www-test.vercel.app.
+ *
  * Native sign-in, for an app on a person's device (ochk.io/docs/integration/native-sign-in):
  *
  *   exchangeNativeCode({ code, codeVerifier, redirectUri, audience }, { projectKey })
@@ -228,6 +230,7 @@ export {
 export { connectProvision, connectClaimLink, connectDelete } from './connect';
 export type {
     ConnectOptions,
+    ConnectOrigin,
     ConnectProvisionOptions,
     ConnectProvisionResult,
     ConnectProvisionRefusal,

@@ -137,11 +137,12 @@ describe('only the caller\'s own options are read', () => {
         delete (Object.prototype as Record<string, unknown>).consent;
     });
 
-    it('a polluted Object.prototype.origin does not move the call', async () => {
-        (Object.prototype as Record<string, unknown>).origin = 'https://evil.example';
+    it('a polluted Object.prototype.origin is refused, and nothing is sent anywhere', async () => {
+        (Object.prototype as Record<string, unknown>).origin = 'https://oc-www-test.vercel.app';
         answer(500, { ok: false, reason: 'server_error' });
-        await connectProvision({ apiKey: KEY, userId: 'u' });
-        expect(sent[0]!.url).toBe('https://ochk.io/api/connect/provision');
+        expect(() => connectProvision({ apiKey: KEY, userId: 'u' })).toThrow(/option origin is inherited/);
+        expect(() => connectDelete({ apiKey: KEY, userId: 'u' })).toThrow(/option origin is inherited/);
+        expect(sent).toHaveLength(0);
     });
 
     it('a polluted Object.prototype.consent is refused, never sent as the box ticked', async () => {
@@ -157,7 +158,7 @@ describe('only the caller\'s own options are read', () => {
             { apiKey: KEY, userId: 'u' }
         ) as { apiKey: string; userId: string };
         answer(500, { ok: false, reason: 'server_error' });
-        expect(() => connectProvision(options)).toThrow(/option consent is inherited/);
+        expect(() => connectProvision(options)).toThrow(/option origin, consent is inherited/);
         expect(sent).toHaveLength(0);
     });
 
@@ -174,6 +175,60 @@ describe('only the caller\'s own options are read', () => {
         await connectProvision(options);
         expect(reads).toBe(1);
         expect(JSON.parse(String(sent[0]!.init.body))).toEqual({ user_id: 'checked' });
+    });
+});
+
+describe('the test stack, by origin', () => {
+    const TEST = 'https://oc-www-test.vercel.app';
+    for (const r of V.requests) {
+        it(`${r.name}, to the test stack`, async () => {
+            answer(500, { ok: false, reason: 'server_error' });
+            const input = { ...r.input };
+            const opts = {
+                apiKey: KEY,
+                userId: input.user_id as string,
+                origin: TEST,
+                ...(input.consent !== undefined ? { consent: input.consent as true } : {}),
+                ...(input.email !== undefined ? { email: input.email as string } : {}),
+                ...(input.email_verified !== undefined ? { emailVerified: input.email_verified as boolean } : {}),
+            } as const;
+            if (r.call === 'provision') await connectProvision(opts);
+            else if (r.call === 'delete') await connectDelete(opts);
+            else await connectClaimLink(opts);
+            expect(sent).toHaveLength(1);
+            expect(sent[0]!.url).toBe(`${TEST}${r.path}`);
+            expect(sent[0]!.init.redirect).toBe('error');
+            expect(new Headers(sent[0]!.init.headers).get('authorization')).toBe(`Bearer ${KEY}`);
+            expect(JSON.parse(String(sent[0]!.init.body))).toEqual(r.body);
+        });
+    }
+
+    it('ochk.io named outright is the default', async () => {
+        answer(500, { ok: false, reason: 'server_error' });
+        await connectDelete({ apiKey: KEY, userId: 'u', origin: 'https://ochk.io' });
+        expect(sent[0]!.url).toBe('https://ochk.io/api/connect/delete');
+    });
+
+    it("a test claim link is on the test app, and each stack refuses the other's", async () => {
+        const at = (host: string) => ({ ok: true, url: `https://${host}/connect/claim#t=a`, expires_at: 'x' });
+        answer(200, at('oc-app-test.vercel.app'));
+        expect(await connectClaimLink({ apiKey: KEY, userId: 'u', origin: TEST })).toEqual({
+            ok: true,
+            url: 'https://oc-app-test.vercel.app/connect/claim#t=a',
+            expires_at: 'x',
+        });
+        answer(200, at('ochk.app'));
+        expect(await connectClaimLink({ apiKey: KEY, userId: 'u', origin: TEST })).toEqual({
+            ok: false,
+            reason: 'unavailable',
+            status: 200,
+        });
+        answer(200, at('oc-app-test.vercel.app'));
+        expect(await connectClaimLink({ apiKey: KEY, userId: 'u' })).toEqual({
+            ok: false,
+            reason: 'unavailable',
+            status: 200,
+        });
     });
 });
 
@@ -274,11 +329,25 @@ describe('a mistake in the call throws before anything is sent', () => {
         expect(sent).toHaveLength(0);
     });
 
-    it('an origin: a call carrying the key goes to ochk.io and nowhere else', () => {
+    it('an origin but ochk.io or the test stack: the key goes nowhere else', () => {
         answer(200, {});
-        expect(() =>
-            connectProvision({ apiKey: KEY, userId: 'u', origin: 'https://evil.example' } as never)
-        ).toThrow(/unknown option origin/);
+        for (const origin of [
+            'https://evil.example',
+            'https://ochk.io/',
+            'http://ochk.io',
+            'https://ochk.io.evil.example',
+            'https://oc-app-test.vercel.app',
+            'toString',
+            '',
+            1,
+            null,
+        ]) {
+            expect(() => connectProvision({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(
+                /origin must be https:\/\/ochk\.io or https:\/\/oc-www-test\.vercel\.app/
+            );
+            expect(() => connectDelete({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(/origin must be/);
+            expect(() => connectClaimLink({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(/origin must be/);
+        }
         expect(sent).toHaveLength(0);
     });
 });

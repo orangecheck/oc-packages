@@ -10,6 +10,16 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added
+
+- `origin` on `connectProvision`, `connectClaimLink` and `connectDelete`, and the
+  `ConnectOrigin` type: `https://ochk.io` (the default) or orangecheck's test stack,
+  `https://oc-www-test.vercel.app`, so a site can prove its Connect calls against a
+  test project before it has live keys. Any other value throws before anything is
+  sent, as an inherited `origin` does. With the test stack's origin a claim link is
+  accepted on `https://oc-app-test.vercel.app` only, and with ochk.io on
+  `https://ochk.app` only.
+
 ## [0.66.0] — 2026-11-27
 
 ### Added
