@@ -909,6 +909,45 @@ Two cross-checks outside the TypeScript:
 - `test/fedimint-xcheck/`: Fedimint's own HKDF crate and rust-bip39 print
   the root and client secrets `test/derive.test.ts` pins.
 
+## §9 The frame's calls
+
+The key frame (keys.ochk.app) calls ochk.io over these routes. This package
+builds each request and reads each answer (`src/frame.ts`), and ochk.io's
+tests send the same requests and read their answers with the same readers, so
+a field renamed on one side fails the other's tests.
+
+- Every call but the two abandons carries the attempt's one-time ticket in
+  `x-oc-takeover-ticket` (`TICKET_HEADER`) and no cookie. An abandon is a
+  simple request: `text/plain`, the ticket in the body (`leaveBody`).
+- A refusal is a non-2xx answer whose `reason` is a word of lower case,
+  digits and underscores (`reasonWord`). Every reader takes what `JSON.parse`
+  gave and never throws.
+
+| call (`FRAME_ROUTES`) | request | answer, as read |
+|---|---|---|
+| POST `takeover.start` | `{}` | `readAttempt`: `takeover_id` (uuid), `did_oc`, `address`, `nostr` (64 hex), `binding` (the signed envelope, an object), `issuer`, `since` `{ height, block }`, `create` (an object) |
+| POST `takeover.handover` | `handoverRequest`: `takeover_id`, `frame_key`, `registration` | `answeredState(v, 'awaiting_handover')` |
+| GET `takeover.handover` (`attemptPath`) | none | `readHandoverPoll`: `handover` `{ enc, ciphertext }`, `state: 'awaiting_handover'`, or ended with `reason` |
+| PUT `takeover.copy` | `copyRequest`: `takeover_id`, `copy` | `answeredState(v, 'copy_stored')` |
+| GET `takeover.copy` (`attemptPath`) | none | `readStoredCopy`: `copy`, field by field the copy sent; `get.challenge`, base64url of 16 bytes or more (`FINISH_CHALLENGE_MIN`); `get.timeout` |
+| POST `takeover.finish` | `finishRequest`: `takeover_id`, `assertion`, `request` `{ record, address_sig, nostr_sig }` | `readFinished`: `state: 'taken_over'`, `record_published` (a boolean) |
+| POST `takeover.abandon` | `leaveBody({ takeover_id }, ticket)` | none |
+| POST `lock.start` | `{}` | `readLockChange`: `change_id` (uuid), `operation: 'add_passkey'`, `did_oc`, `address`, `nonce` (64 hex), `copies` `[{ credential_id, transports?, copy }]`, `create?` |
+| POST `lock.finish` | `lockFinishRequest`: `change_id`, `registration`, `copy`, `address_sig` | `readLockFinished`: `state: 'committed'`, `credential_id` (the passkey sent), `another_device` (a boolean) |
+| POST `lock.abandon` | `leaveBody({ change_id }, ticket)` | none |
+
+`readAttempt` and `readLockChange` answer `wrong_account` for a well-formed
+answer about another account than the one the frame expects, and
+`attempt_invalid` for anything else they refuse. `readAttempt` checks the
+binding offline: in canonical form, a custodial binding of this did_oc,
+address and Nostr key, its since block at or below the attempt's, and
+signed by the attempt's issuer and by the address. The issuer's terms and the
+header chain are ochk.io's to check, at finish (§7). `readLockChange` takes
+only passkey copies of this account and address, each under its own
+credential id. `readStoredCopy` answers `copy_invalid` for a copy that differs
+from the one sent in any field, and `attempt_invalid` for a challenge it
+cannot use.
+
 ## Using it
 
 ```ts
