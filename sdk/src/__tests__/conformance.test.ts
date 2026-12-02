@@ -38,6 +38,8 @@ import {
     verifyBondSignature,
     verifyChallenge,
     type BondFields,
+    type KeyHolderEvidence,
+    type KeyHolderVerdict,
     type StatusCode,
 } from '../index';
 
@@ -161,6 +163,56 @@ describe('conformance: bip322_signature', () => {
             expect(verifySignature(input.address, input.message, input.signature)).toBe(
                 expected.valid
             );
+        });
+    }
+});
+
+type KeyHolderCase = { evidence: KeyHolderEvidence; verdict: KeyHolderVerdict; code: string | null };
+
+describe('conformance: key_holder_check (SPEC §7.1 step 4, Appendix A.3)', () => {
+    // The vector supplies the verdict KEY-HOLDER §8 gives; the SDK turns it into the code.
+    // An accepted attestation goes on to read the chain, stubbed here with no coins.
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }))
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const judged = vectors.filter((x) => (x as { key_holder_check?: unknown }).key_holder_check);
+    it('tv38 to tv41 carry key_holder_check, every one a bip322_signature vector', () => {
+        expect(judged.map((v) => [v.id, v.category])).toEqual(
+            ['tv38', 'tv39', 'tv40', 'tv41'].map((id) => [id, 'bip322_signature'])
+        );
+    });
+
+    for (const v of judged) {
+        const input = v.input as { address: string; message: string; signature: string };
+        const kc = (v as unknown as { key_holder_check: KeyHolderCase | { cases: KeyHolderCase[] } }).key_holder_check;
+        const challenge = input.message.startsWith('orangecheck-auth\n');
+        const cases = 'cases' in kc ? kc.cases : [kc];
+        it.each(cases.map((c) => [c.verdict.reason, c] as const))(`${v.id}: %s gives the vector's code`, async (_, c) => {
+            const calls: [string, KeyHolderEvidence][] = [];
+            const keyHolder = async (address: string, evidence: KeyHolderEvidence) => (calls.push([address, evidence]), c.verdict);
+            if (challenge) {
+                const r = await verifyChallenge({
+                    message: input.message,
+                    signature: input.signature,
+                    now: new Date('2026-04-22T12:01:00Z'),
+                    keyHolder,
+                    ...(c.evidence.live ? { keyHolderLive: true } : {}),
+                });
+                expect(r.ok ? null : r.reason).toBe(c.code);
+                if (c.code === null) expect(r).toMatchObject({ ok: true, reason: 'ok', address: input.address });
+            } else {
+                const r = await verify({ addr: input.address, msg: input.message, sig: input.signature }, { keyHolder });
+                expect(r.codes[0]).toBe(c.code);
+                expect(r.ok).toBe(false);
+                if (c.code === 'sig_ok_bip322') expect(r.codes).toEqual(['sig_ok_bip322', 'bond_zero']);
+                else expect(r.codes).toEqual([c.code]);
+            }
+            expect(calls).toEqual([[input.address, c.evidence]]);
         });
     }
 });

@@ -6,6 +6,19 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+### Added
+
+- `verify()` and `challenge_verify()`, on both clients and at the top level,
+  document the key-holder codes of OC Attest 2.3.0 (SPEC §7.1 step 4,
+  Appendix A.3). A host that judges the address's key holder answers
+  `sig_key_held` or `sig_key_unread` in place of `sig_ok_*`, and for a
+  challenge refuses with `key_held` or answers `key_unread`. An unread answer
+  is not a refusal: ask again. This package checks no key holder itself; the
+  host it calls does.
+- The conformance runner holds vectors `tv38`–`tv41`, which carry
+  `key_holder_check`, as the set the host checks, and fails when a vector
+  adds the check or a method stops documenting a code the vectors give.
+
 ## [3.24.0] — 2026-12-03
 
 ### Added

@@ -134,6 +134,8 @@ app.post('/auth/verify', async (req, res) => {
 });
 ```
 
+To apply OC Attest's key-holder rule (KEY-HOLDER.md §8), pass a judge as `keyHolder`, such as the one `@orangecheck/keys` makes. A signature whose key orangecheck holds is then `key_held`. When the address's records could not be read in full, the answer is `key_unread`. That is not a refusal: ask the person to try again. Pass `keyHolderLive: true` when you resolved the address's key holder before you issued the challenge. `verify()` takes the same `keyHolder` and answers `sig_key_held` or `sig_key_unread` in place of `sig_ok_*`.
+
 The challenge message uses a distinct `orangecheck-auth` header and `ack` literal, so a signed auth challenge can never be confused with a reputation attestation. Pair with `@orangecheck/gate` like so:
 
 ```ts
