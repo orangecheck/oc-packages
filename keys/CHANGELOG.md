@@ -8,6 +8,22 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-05
+
+### Added
+
+- **Signing for a page** (README §11). The key window signs only a closed
+  set of texts with the identity address: an OC Attest A.1 re-proof for
+  ochk.app, and an OC Lock v3 bind or v2 revocation for chat.ochk.io and
+  vault.ochk.io.
+  - `signable` checks a text against the set; `signFor` signs one it takes.
+  - `@orangecheck/keys/page`, a new entry that imports nothing, holds the
+    page's request and answer, the purposes each opener may ask, and the
+    reason words.
+  - `FRAME_ROUTES.sign` names ochk.io's ticket and start routes, and
+    `readSignStart` reads start's answer, its `opener` included.
+  - Vectors `kg01` and `kg02`.
+
 ## [0.4.0] — 2026-12-04
 
 ### Added

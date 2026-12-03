@@ -5,6 +5,7 @@ export default defineConfig({
         index: 'src/index.ts',
         read: 'src/read.ts',
         rule: 'src/rule.ts',
+        page: 'src/page.ts',
     },
     format: ['cjs', 'esm'],
     dts: true,
