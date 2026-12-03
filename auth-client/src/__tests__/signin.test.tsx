@@ -298,6 +298,115 @@ describe('OcSignIn · the auth host refuses the address or the signed text', () 
     });
 });
 
+describe('OcSignIn · a pasted signature ochk.io answers takes a new message', () => {
+    const SIG = 'AkcwRAIgXk3o9vTq0b1c2d3e4f5g6h7i8j9kAiBvOvnMEzFhPq';
+    const NEW = /This is a new message\. Sign it, then paste the new signature\./;
+
+    /** Each challenge is a new message; `signin` answers each post in turn. */
+    function wallet(signin: Array<{ status: number; body: unknown } | 'offline'>, challenges = Infinity) {
+        let issued = 0;
+        const posts: Array<Record<string, unknown>> = [];
+        globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+            const u = String(url);
+            let hit: { status?: number; body: unknown } = { status: 404, body: {} };
+            if (u.endsWith('/api/auth/providers')) hit = { body: { providers: [] } };
+            else if (u.includes('/api/challenge')) {
+                issued += 1;
+                hit =
+                    issued <= challenges
+                        ? { body: { message: `sign this ${issued}`, nonce: `n${issued}` } }
+                        : { status: 429, body: { error: 'rate_limited' } };
+            } else if (u.endsWith('/api/auth/signin')) {
+                posts.push(JSON.parse(String(init?.body)));
+                const next = signin[Math.min(posts.length, signin.length) - 1]!;
+                if (next === 'offline') throw new TypeError('Failed to fetch');
+                hit = next;
+            }
+            return new Response(JSON.stringify(hit.body), { status: hit.status ?? 200 });
+        }) as unknown as typeof fetch;
+        render(<OcSignIn audience="https://ochk.io" linkPrompt={false} />);
+        fireEvent.click(screen.getByRole('tab', { name: 'Bitcoin wallet' }));
+        return { posts, issued: () => issued };
+    }
+
+    async function getMessage() {
+        await act(async () => {});
+        fireEvent.change(screen.getByLabelText('Bitcoin address'), { target: { value: ADDR } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /Get the message to sign/ }));
+        });
+    }
+
+    async function signWith(sig: string) {
+        fireEvent.change(screen.getByLabelText('Signature'), { target: { value: sig } });
+        // A press focuses the button, as a click or Enter on it does in a browser.
+        const button = screen.getByRole('button', { name: /Sign me in/ });
+        button.focus();
+        await act(async () => {
+            fireEvent.click(button);
+        });
+    }
+
+    it.each([
+        [401, { ok: false, reason: 'key_held' }, /orangecheck holds its key or retired it/],
+        [503, { ok: false, reason: 'key_unread' }, /Wait a minute, then try again\./],
+        [401, { ok: false, reason: 'sig_invalid' }, /doesn't match this address/],
+        [401, { ok: false, reason: 'challenge_unknown' }, /./],
+        [429, { error: 'rate_limited' }, /./],
+    ])('after %i %o, the next try signs a new message', async (status, body, words) => {
+        const { posts } = wallet([{ status, body }]);
+        await getMessage();
+        await signWith(SIG);
+        expect(screen.getByRole('alert').textContent).toMatch(words);
+        // The new message is on show, the old signature is gone, and the field waits for the new one.
+        expect(screen.getByLabelText('Message to sign')).toHaveProperty('value', 'sign this 2');
+        const field = screen.getByLabelText('Signature');
+        expect(field).toHaveProperty('value', '');
+        expect(document.activeElement).toBe(field);
+        expect(screen.getByText(NEW)).toBeTruthy();
+        expect(field.getAttribute('aria-describedby')).toContain(screen.getByText(NEW).parentElement!.id);
+
+        await signWith(SIG);
+        expect(posts.map((p) => [p.message, p.expectedNonce])).toEqual([
+            ['sign this 1', 'n1'],
+            ['sign this 2', 'n2'],
+        ]);
+    });
+
+    it('a try that got no answer keeps the message and the signature', async () => {
+        const { issued } = wallet(['offline']);
+        await getMessage();
+        await signWith(SIG);
+        expect(issued()).toBe(1);
+        expect(screen.getByLabelText('Message to sign')).toHaveProperty('value', 'sign this 1');
+        expect(screen.getByLabelText('Signature')).toHaveProperty('value', SIG);
+        expect(screen.queryByText(NEW)).toBeNull();
+    });
+
+    it('with no new message to be had, goes back to the address, whose next press fetches one', async () => {
+        const { issued } = wallet([{ status: 503, body: { ok: false, reason: 'key_unread' } }], 1);
+        await getMessage();
+        await signWith(SIG);
+        expect(issued()).toBe(2);
+        expect(screen.queryByLabelText('Message to sign')).toBeNull();
+        expect(screen.getByLabelText('Bitcoin address')).toHaveProperty('value', ADDR);
+        expect(screen.getByRole('alert').textContent).toMatch(/Wait a minute, then try again\./);
+    });
+
+    it('a new address starts plain: no word of a new message', async () => {
+        wallet([{ status: 401, body: { ok: false, reason: 'key_held' } }]);
+        await getMessage();
+        await signWith(SIG);
+        expect(screen.getByText(NEW)).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Use a different address' }));
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /Get the message to sign/ }));
+        });
+        expect(screen.getByLabelText('Message to sign')).toHaveProperty('value', 'sign this 3');
+        expect(screen.queryByText(NEW)).toBeNull();
+    });
+});
+
 describe('OcSignIn · a sign-in that a sign-out or deletion ends while it mints', () => {
     const SIGNED_OUT = { status: 401, body: { ok: false, reason: 'signed_out' } };
     const DELETED = { status: 410, body: { ok: false, reason: 'account_deleted' } };
