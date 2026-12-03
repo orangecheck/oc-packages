@@ -8,6 +8,18 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-04
+
+### Added
+
+- `@orangecheck/keys/rule` (README §10): `keyHolderRule(value, unknown?)`
+  reads a host's off, report or enforce flag, and
+  `ruledJudge(rule, judge, { budgetMs, surface, log })` gives the judge a
+  verifier takes under it. Under report nothing is refused and each
+  non-acceptance answers `not_enforced`; under enforce a slow, missing or
+  throwing judge is unread. Each call is logged with its time against the
+  budget. The entry imports nothing, so a page can load it.
+
 ## [0.3.0] — 2026-12-03
 
 ### Added
