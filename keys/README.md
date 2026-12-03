@@ -989,9 +989,11 @@ judge itself.
   none and reads nothing.
 - `issuer` is the first issuer (§5), a mainnet P2WPKH address, trimmed.
   `relays` is a list or one string split at commas and spaces, each asked
-  once: nostr-core's DEFAULT_RELAYS when unset or empty. An issuer of any
-  other kind, fewer than WRITE_QUORUM relays, or one that is not a wss URL
-  leaves the judge missing, which is unread under enforce, never a pass.
+  once: nostr-core's DEFAULT_RELAYS when unset or empty. Relays are counted
+  as the judge asks them, so two spellings of one relay (case, a trailing
+  slash, `:443`) count once. An issuer of any other kind, fewer than
+  WRITE_QUORUM relays, or one that is not a wss URL leaves the judge
+  missing, which is unread under enforce, never a pass.
 - `headers` is mempool.space's, with a 4 s read (`HEADER_READ_MS`), unless the
   site gives its own.
 - `unknown` hears `rule` with the value cut to 32 characters, or `issuer` or
