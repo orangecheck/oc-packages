@@ -207,6 +207,20 @@ describe('connectFrame', () => {
         port.close();
     });
 
+    it("sends the run's id even when the request carries one of its own", async () => {
+        const { host, frameWin, got, stop, frameSide } = setup({ ...request, id: 'other-id' });
+        host.send({ origin: O, source: frameWin as never, data: { oc_keys: 1, type: 'ready' } });
+        const { port, inbox } = frameSide();
+        await tick();
+        expect(inbox).toEqual([{ ...request, id: 'req-1' }]);
+        port.postMessage({ id: 'other-id', ok: true, address: ADDR });
+        port.postMessage({ id: 'req-1', ok: false, reason: 'busy' });
+        await tick();
+        expect(got.answers).toEqual([{ id: 'req-1', ok: false, reason: 'busy' }]);
+        stop();
+        port.close();
+    });
+
     it('cancels an unanswered request when stopped, and stops listening', async () => {
         const { host, frameWin, stop, frameSide } = setup();
         host.send({ origin: O, source: frameWin as never, data: { oc_keys: 1, type: 'ready' } });
