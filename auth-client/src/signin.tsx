@@ -1268,10 +1268,16 @@ interface FlowProps {
     onSeveralSessions?: () => unknown;
 }
 
-/** After ochk.io refused an add for several sign-ins, the site reads its session again. */
-/** A refusal ochk.io answered, as against no answer at all. */
-class Answered extends Error {}
+/** A refusal ochk.io answered, as against no answer at all; `reason` is its code. */
+class Answered extends Error {
+    readonly reason: string | undefined;
+    constructor(message: string, reason: string | undefined) {
+        super(message);
+        this.reason = reason;
+    }
+}
 
+/** After ochk.io refused an add for several sign-ins, the site reads its session again. */
 function recheckAfter(err: unknown, recheck: (() => unknown) | undefined): void {
     if (!recheck || !isSeveralSessions(err)) return;
     void Promise.resolve()
@@ -1409,12 +1415,23 @@ function WalletFlow({
         });
         const json = (await res.json()) as SigninJson;
         if (!res.ok || !('ok' in json) || !json.ok || !json.account) {
-            throw new Answered(signinRefusal(json as SigninJsonErr, 'verify_failed'));
+            const refused = json as SigninJsonErr;
+            const code = refused.reason || refused.error;
+            throw new Answered(signinRefusal(refused, 'verify_failed'), code);
         }
         onSuccess(json.account, json.token);
     }
 
-    /** A new message for the pasted path, or, with none to be had, back to the address, whose next press fetches one. */
+    /** Back to the address, whose next press fetches a message; the address field takes focus. */
+    function toAddress(): void {
+        setManual(null);
+        setPasted('');
+        setCopied('idle');
+        setRenewed(false);
+        setBack(true);
+    }
+
+    /** A new message for the pasted path, or, with none to be had, back to the address. */
     async function renewMessage(): Promise<void> {
         let next: { message: string; nonce: string } | null = null;
         try {
@@ -1422,11 +1439,11 @@ function WalletFlow({
         } catch {
             // The refusal's words stay; the new message waits for the next press.
         }
+        if (!next) return toAddress();
         setManual(next);
         setPasted('');
         setCopied((c) => (c === 'copied' ? 'idle' : c));
-        setRenewed(next !== null);
-        if (!next) setBack(true);
+        setRenewed(true);
     }
 
     async function signIn(e: React.FormEvent): Promise<void> {
@@ -1494,8 +1511,11 @@ function WalletFlow({
         } catch (err) {
             setError(failureMessage(err, 'wallet', 'submit', authOrigin));
             recheckAfter(err, onSeveralSessions);
-            // An answer may have spent the message, so a second press would send a dead one.
-            if (err instanceof Answered) await renewMessage();
+            // An answer may spend the message; key_held answers every one from this address alike.
+            if (err instanceof Answered) {
+                if (err.reason === 'key_held') toAddress();
+                else await renewMessage();
+            }
             setSubmitting(false);
         }
     }
@@ -1578,12 +1598,8 @@ function WalletFlow({
                 <button
                     type="button"
                     onClick={() => {
-                        setBack(true);
-                        setManual(null);
-                        setPasted('');
+                        toAddress();
                         setError(null);
-                        setCopied('idle');
-                        setRenewed(false);
                     }}
                     style={linkButtonStyle}
                 >

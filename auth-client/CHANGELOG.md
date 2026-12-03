@@ -22,6 +22,8 @@ this file tracks the package's TS / Node / runtime API surface.
   answers a signature, since an answer can spend the one on show. The form
   says it is a new message and puts focus in the signature field; with no new
   message to be had, it goes back to the address, whose next press fetches one.
+  After `key_held`, which ochk.io answers for every message from that address,
+  it goes back to the address with no new message.
 
 ## [2.53.0] — 2026-11-26
 
