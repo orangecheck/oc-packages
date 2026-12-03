@@ -6,6 +6,7 @@ import * as root from '../src/index';
 import * as read from '../src/read';
 import * as page from '../src/page';
 import * as rule from '../src/rule';
+import * as host from '../src/host';
 
 // Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
 const ROOT = [
@@ -139,6 +140,11 @@ describe('the package root', () => {
     it('keeps the host rule off the root: @orangecheck/keys/rule exports exactly this list', () => {
         expect(root).not.toHaveProperty('ruledJudge');
         expect(Object.keys(rule).sort()).toEqual(['keyHolderRule', 'ruledJudge']);
+    });
+
+    it('keeps the site judge off the root: @orangecheck/keys/host exports exactly this list', () => {
+        expect(root).not.toHaveProperty('hostKeyHolder');
+        expect(Object.keys(host).sort()).toEqual(['HEADER_READ_MS', 'hostKeyHolder']);
     });
 
     it('keeps the window request off the root: @orangecheck/keys/page exports exactly this list', () => {

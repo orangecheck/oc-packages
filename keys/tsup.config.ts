@@ -6,6 +6,7 @@ export default defineConfig({
         read: 'src/read.ts',
         rule: 'src/rule.ts',
         page: 'src/page.ts',
+        host: 'src/host.ts',
     },
     format: ['cjs', 'esm'],
     dts: true,

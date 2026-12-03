@@ -980,6 +980,27 @@ reads no environment: the caller passes its own flag value.
     an empty surface, or a judge or log that is not a function is a
     TypeError.
 
+`@orangecheck/keys/host` gives a reader site the whole step from what it
+set: `hostKeyHolder({ rule, issuer, relays, surface, budgetMs, log, unknown,
+headers })` answers the `keyHolder` its verifiers take, so no site builds the
+judge itself.
+
+- `rule` is the flag as set, read with `keyHolderRule`. Under off it answers
+  none and reads nothing.
+- `issuer` is the first issuer (§5), a mainnet P2WPKH address, trimmed.
+  `relays` is a list or one string split at commas and spaces, each asked
+  once: nostr-core's DEFAULT_RELAYS when unset or empty. An issuer of any
+  other kind, fewer than WRITE_QUORUM relays, or one that is not a wss URL
+  leaves the judge missing, which is unread under enforce, never a pass.
+- `headers` is mempool.space's, with a 4 s read (`HEADER_READ_MS`), unless the
+  site gives its own.
+- `unknown` hears `rule` with the value cut to 32 characters, or `issuer` or
+  `relays` with none, so nothing it hears holds an address. What it throws
+  reaches the caller.
+- It reads no environment. This entry carries the relay and OpenTimestamps
+  code, so a page that may run with the rule off asks `keyHolderRule` first
+  and imports this only when the rule is on.
+
 ## §11 Signing for a page
 
 After a takeover, a page can ask the key window to sign one of three texts
