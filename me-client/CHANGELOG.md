@@ -10,6 +10,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.68.0] — 2026-12-04
+
 ### Changed
 
 - A mistake in the call now rejects the returned promise with the same `TypeError`

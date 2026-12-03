@@ -6,6 +6,8 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+## [3.25.0] — 2026-12-04
+
 ### Added
 
 - `verify()` and `challenge_verify()`, on both clients and at the top level,
