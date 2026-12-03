@@ -40,6 +40,11 @@
       "types": "./dist/page.d.ts",
       "import": "./dist/page.mjs",
       "require": "./dist/page.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.mjs",
+      "require": "./dist/host.js"
     }
   },
   "sideEffects": false,
