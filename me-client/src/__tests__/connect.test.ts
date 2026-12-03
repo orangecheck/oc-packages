@@ -121,9 +121,9 @@ describe('user ids are counted as ochk.io counts them, in UTF-16 code units', ()
         });
     }
     for (const id of V.user_ids.refused) {
-        it(`refuses ${id.length} units`, () => {
+        it(`refuses ${id.length} units`, async () => {
             answer(500, {});
-            expect(() => connectProvision({ apiKey: KEY, userId: id })).toThrow(/userId/);
+            await expect(connectProvision({ apiKey: KEY, userId: id })).rejects.toThrow(/userId/);
             expect(sent).toHaveLength(0);
         });
     }
@@ -140,15 +140,15 @@ describe('only the caller\'s own options are read', () => {
     it('a polluted Object.prototype.origin is refused, and nothing is sent anywhere', async () => {
         (Object.prototype as Record<string, unknown>).origin = 'https://oc-www-test.vercel.app';
         answer(500, { ok: false, reason: 'server_error' });
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u' })).toThrow(/option origin is inherited/);
-        expect(() => connectDelete({ apiKey: KEY, userId: 'u' })).toThrow(/option origin is inherited/);
+        await expect(connectProvision({ apiKey: KEY, userId: 'u' })).rejects.toThrow(/option origin is inherited/);
+        await expect(connectDelete({ apiKey: KEY, userId: 'u' })).rejects.toThrow(/option origin is inherited/);
         expect(sent).toHaveLength(0);
     });
 
     it('a polluted Object.prototype.consent is refused, never sent as the box ticked', async () => {
         (Object.prototype as Record<string, unknown>).consent = true;
         answer(500, { ok: false, reason: 'server_error' });
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u' })).toThrow(/option consent is inherited/);
+        await expect(connectProvision({ apiKey: KEY, userId: 'u' })).rejects.toThrow(/option consent is inherited/);
         expect(sent).toHaveLength(0);
     });
 
@@ -158,7 +158,7 @@ describe('only the caller\'s own options are read', () => {
             { apiKey: KEY, userId: 'u' }
         ) as { apiKey: string; userId: string };
         answer(500, { ok: false, reason: 'server_error' });
-        expect(() => connectProvision(options)).toThrow(/option origin, consent is inherited/);
+        await expect(connectProvision(options)).rejects.toThrow(/option origin, consent is inherited/);
         expect(sent).toHaveLength(0);
     });
 
@@ -276,56 +276,54 @@ describe('an outage is a result, never a throw', () => {
         expect(Date.now() - started).toBeLessThan(2000);
     });
 
-    it('the timeout is bounded', () => {
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u', timeoutMs: 0 })).toThrow(
+    it('the timeout is bounded', async () => {
+        await expect(connectProvision({ apiKey: KEY, userId: 'u', timeoutMs: 0 })).rejects.toThrow(
             /timeoutMs/
         );
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u', timeoutMs: 60_000 })).toThrow(
+        await expect(connectProvision({ apiKey: KEY, userId: 'u', timeoutMs: 60_000 })).rejects.toThrow(
             /timeoutMs/
         );
     });
 });
 
 describe('a mistake in the call throws before anything is sent', () => {
-    it('an option it does not read', () => {
+    it('an option it does not read', async () => {
         answer(200, {});
         const misspelt = { apiKey: KEY, userId: 'u', concent: true } as never;
-        expect(() => connectProvision(misspelt)).toThrow(TypeError);
-        expect(() => connectProvision(misspelt)).toThrow(/unknown option concent/);
-        expect(() => connectDelete({ apiKey: KEY, userId: 'u', consent: true } as never)).toThrow(
+        await expect(connectProvision(misspelt)).rejects.toThrow(TypeError);
+        await expect(connectProvision(misspelt)).rejects.toThrow(/unknown option concent/);
+        await expect(connectDelete({ apiKey: KEY, userId: 'u', consent: true } as never)).rejects.toThrow(
             /unknown option consent/
         );
-        expect(() =>
+        await expect(
             connectClaimLink({ apiKey: KEY, userId: 'u', email: 'a@b.example' } as never)
-        ).toThrow(/unknown option email/);
+        ).rejects.toThrow(/unknown option email/);
         expect(sent).toHaveLength(0);
     });
 
-    it('consent: false, which would make the account an unticked box declined', () => {
+    it('consent: false, which would make the account an unticked box declined', async () => {
         answer(200, {});
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u', consent: false } as never)).toThrow(
+        await expect(connectProvision({ apiKey: KEY, userId: 'u', consent: false } as never)).rejects.toThrow(
             /consent/
         );
         expect(sent).toHaveLength(0);
     });
 
-    it('no key', () => {
+    it('no key', async () => {
         answer(200, {});
-        expect(() => connectProvision({ apiKey: '', userId: 'u' })).toThrow(/apiKey/);
+        await expect(connectProvision({ apiKey: '', userId: 'u' })).rejects.toThrow(/apiKey/);
         expect(sent).toHaveLength(0);
     });
 
-    it('emailVerified without the email it describes', () => {
+    it('emailVerified without the email it describes', async () => {
         answer(200, {});
-        expect(() =>
-            connectProvision({ apiKey: KEY, userId: 'u', emailVerified: true })
-        ).toThrow(/email/);
+        await expect(connectProvision({ apiKey: KEY, userId: 'u', emailVerified: true })).rejects.toThrow(/email/);
     });
 
-    it('in a browser, where the API key would be exposed', () => {
+    it('in a browser, where the API key would be exposed', async () => {
         answer(200, {});
         vi.stubGlobal('document', {});
-        expect(() => connectProvision({ apiKey: KEY, userId: 'u' })).toThrow(/server/);
+        await expect(connectProvision({ apiKey: KEY, userId: 'u' })).rejects.toThrow(/server/);
         expect(sent).toHaveLength(0);
     });
 
@@ -335,7 +333,7 @@ describe('a mistake in the call throws before anything is sent', () => {
         return { toString: () => (n++ === 0 ? 'https://ochk.io' : 'https://elsewhere.invalid') };
     };
 
-    it('an origin but ochk.io or the test stack: the key goes nowhere else', () => {
+    it('an origin but ochk.io or the test stack: the key goes nowhere else', async () => {
         answer(200, {});
         for (const origin of [
             'https://evil.example',
@@ -352,11 +350,15 @@ describe('a mistake in the call throws before anything is sent', () => {
             new String('https://ochk.io'),
             flips(),
         ]) {
-            expect(() => connectProvision({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(
+            await expect(connectProvision({ apiKey: KEY, userId: 'u', origin } as never)).rejects.toThrow(
                 /origin must be https:\/\/ochk\.io or https:\/\/oc-www-test\.vercel\.app/
             );
-            expect(() => connectDelete({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(/origin must be/);
-            expect(() => connectClaimLink({ apiKey: KEY, userId: 'u', origin } as never)).toThrow(/origin must be/);
+            await expect(connectDelete({ apiKey: KEY, userId: 'u', origin } as never)).rejects.toThrow(
+                /origin must be/
+            );
+            await expect(connectClaimLink({ apiKey: KEY, userId: 'u', origin } as never)).rejects.toThrow(
+                /origin must be/
+            );
         }
         expect(sent).toHaveLength(0);
     });

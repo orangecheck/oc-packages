@@ -327,7 +327,7 @@ if (r.ok) await saveDid(user.id, r.did_oc); // keep it on your user record
 // 'invalid_api_key', 'app_suspended', 'bad_request' or 'unavailable'
 ```
 
-A refusal or an outage is a result, never a throw, so it can't block your own sign-in; a call is given up after `timeoutMs` (5 s, at most 30 s). Every call goes to `https://ochk.io` unless `origin` names orangecheck's test stack, `'https://oc-www-test.vercel.app'`, whose claim links are on `https://oc-app-test.vercel.app`; any other value throws before anything is sent, and a redirect is an error. Only a mistake in the call throws: an option it does not read, a missing key or user id, or `consent: false`. Only your options object's own keys are read, once, so nothing inherited (a polluted `Object.prototype`) can tick consent.
+A refusal or an outage is a result, never a throw, so it can't block your own sign-in; a call is given up after `timeoutMs` (5 s, at most 30 s). Every call goes to `https://ochk.io` unless `origin` names orangecheck's test stack, `'https://oc-www-test.vercel.app'`, whose claim links are on `https://oc-app-test.vercel.app`; any other value is refused before anything is sent, and a redirect is an error. Only a mistake in the call is an error, a `TypeError` the promise rejects with: an option it does not read, a missing key or user id, or `consent: false`. Only your options object's own keys are read, once, so nothing inherited (a polluted `Object.prototype`) can tick consent.
 
 **With or without asking.** Make the account with no prompt, or show an opt-in box on your sign-in or sign-up with the canonical words, from a module with no dependencies that any UI can use:
 

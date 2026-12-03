@@ -10,6 +10,15 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- A mistake in the call now rejects the returned promise with the same `TypeError`
+  instead of throwing before it returns: `connectProvision`, `connectClaimLink`,
+  `connectDelete`, `spendOnce`, `revokeToken` and `signInWithOcOutcome`. Code that
+  awaits them sees no change; code that only calls `.catch()` now sees the mistake
+  too. Nothing is sent either way, and `signInWithOcOutcome` still opens its window
+  before it returns.
+
 ## [0.67.0] — 2026-12-03
 
 ### Added

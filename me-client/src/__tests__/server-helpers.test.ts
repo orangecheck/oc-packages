@@ -162,9 +162,9 @@ describe('spendOnce · a token starts one session', () => {
         }
     });
 
-    it.each(H.spend_once.refused as SpendRefused[])('refuses a call that cannot be right: $name', (s) => {
+    it.each(H.spend_once.refused as SpendRefused[])('refuses a call that cannot be right: $name', async (s) => {
         const add = vi.fn(() => true);
-        expect(() => spendOnce(s.jti as string, s.exp as number, { add })).toThrow(SDK);
+        await expect(spendOnce(s.jti as string, s.exp as number, { add })).rejects.toThrow(SDK);
         expect(add).not.toHaveBeenCalled();
     });
 
@@ -203,9 +203,9 @@ describe('spendOnce · a token starts one session', () => {
         ).rejects.toThrow('db down');
     });
 
-    it('needs a store', () => {
-        expect(() => spendOnce('jti-1', H.now + 60, undefined as unknown as JtiStore)).toThrow(SDK);
-        expect(() => spendOnce('jti-1', H.now + 60, {} as JtiStore)).toThrow(SDK);
+    it('needs a store', async () => {
+        await expect(spendOnce('jti-1', H.now + 60, undefined as unknown as JtiStore)).rejects.toThrow(SDK);
+        await expect(spendOnce('jti-1', H.now + 60, {} as JtiStore)).rejects.toThrow(SDK);
     });
 });
 
@@ -237,9 +237,9 @@ describe('revokeToken · ending a token at ochk.io', () => {
         expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ tokens: expand(body.tokens) });
     });
 
-    it.each(H.revoke.refused as RevokeRefused[])('refuses before sending: $name', (r) => {
+    it.each(H.revoke.refused as RevokeRefused[])('refuses before sending: $name', async (r) => {
         const calls = stub({ status: 200, body: { ok: true, revoked: 1 } });
-        expect(() => revokeToken(expand(r.input) as string)).toThrow(SDK);
+        await expect(revokeToken(expand(r.input) as string)).rejects.toThrow(SDK);
         expect(calls).toHaveLength(0);
     });
 
@@ -256,8 +256,8 @@ describe('revokeToken · ending a token at ochk.io', () => {
             'https://oc-www-test.vercel.app/api/auth/revoke',
             'http://localhost:3000/api/auth/revoke',
         ]);
-        expect(() => revokeToken('a.b.c', { issuer: 'http://ochk.io' })).toThrow(SDK);
-        expect(() => revokeToken('a.b.c', { issuer: 'not a url' })).toThrow(SDK);
+        await expect(revokeToken('a.b.c', { issuer: 'http://ochk.io' })).rejects.toThrow(SDK);
+        await expect(revokeToken('a.b.c', { issuer: 'not a url' })).rejects.toThrow(SDK);
         // One origin and nothing else: a path, query, fragment or user name sends the tokens elsewhere.
         for (const bad of [
             'https://ochk.io/#',
@@ -266,15 +266,15 @@ describe('revokeToken · ending a token at ochk.io', () => {
             'https://u:p@ochk.io',
             'https://ochk.io\\@evil.example',
         ]) {
-            expect(() => revokeToken('a.b.c', { issuer: bad }), bad).toThrow(SDK);
+            await expect(revokeToken('a.b.c', { issuer: bad }), bad).rejects.toThrow(SDK);
         }
     });
 
-    it('refuses an option it does not read', () => {
+    it('refuses an option it does not read', async () => {
         stub({ status: 200, body: { ok: true, revoked: 1 } });
-        expect(() => revokeToken('a.b.c', { timeout: 5 } as never)).toThrow(/unknown option timeout/);
-        expect(() => revokeToken('a.b.c', { timeoutMs: 0 })).toThrow(SDK);
-        expect(() => revokeToken('a.b.c', { timeoutMs: 30_001 })).toThrow(SDK);
+        await expect(revokeToken('a.b.c', { timeout: 5 } as never)).rejects.toThrow(/unknown option timeout/);
+        await expect(revokeToken('a.b.c', { timeoutMs: 0 })).rejects.toThrow(SDK);
+        await expect(revokeToken('a.b.c', { timeoutMs: 30_001 })).rejects.toThrow(SDK);
     });
 });
 
