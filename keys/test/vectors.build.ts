@@ -3299,6 +3299,8 @@ export async function buildVectors(): Promise<unknown> {
                         ['a bind made 11 minutes ago', 'device_bind', bindText({ ...BIND, created_at: signAt(-660_000, true) }), 'text_refused'],
                         ['a bind dated 11 minutes ahead', 'device_bind', bindText({ ...BIND, created_at: signAt(660_000, true) }), 'text_refused'],
                         ['a device_pk in upper case', 'device_bind', bindText({ ...BIND, device_pk: BIND.device_pk.toUpperCase() }), 'text_refused'],
+                        ['a nostr_pk in upper case', 'device_bind', bindText({ ...BIND, nostr_pk: BIND.nostr_pk.toUpperCase() }), 'text_refused'],
+                        ['a nostr_pk of 31 bytes', 'device_bind', bindText({ ...BIND, nostr_pk: BIND.nostr_pk.slice(2) }), 'text_refused'],
                         ['a device_id of 15 bytes', 'device_bind', bindText({ ...BIND, device_id: BIND.device_id.slice(2) }), 'text_refused'],
                         ['a created_at on February 30', 'device_bind', bindText({ ...BIND, created_at: '2026-02-30T12:00:00.000Z' }), 'text_refused'],
                         ['a created_at with an offset', 'device_bind', bindText({ ...BIND, created_at: '2026-12-03T11:59:30+00:00' }), 'text_refused'],
