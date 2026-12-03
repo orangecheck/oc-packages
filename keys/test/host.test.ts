@@ -97,7 +97,9 @@ describe('hostKeyHolder', () => {
         refusing();
         await hostKeyHolder({ ...base, rule: 'enforce', relays: ` ${R1}, ${R2}\n${R1} ` });
         await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, ` ${R2}`, R1] });
+        await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, 'wss://RELAY.ochk.io:443/', R2, `${R2}/`] });
         expect(made.mock.calls.map(([o]) => o.relays)).toEqual([
+            [R1, R2],
             [R1, R2],
             [R1, R2],
         ]);
@@ -126,7 +128,19 @@ describe('hostKeyHolder', () => {
 
     it('leaves no judge for relays it cannot use: one alone, or any that is not a wss URL', async () => {
         refusing();
-        const unusable = [R1, [R1], `${R1},https://nos.lol`, [R1, 'ws://nos.lol'], [R1, R2, 'wss://a b'], [R1, 7]];
+        const unusable = [
+            R1,
+            [R1],
+            `${R1},https://nos.lol`,
+            [R1, 'ws://nos.lol'],
+            [R1, R2, 'wss://a b'],
+            [R1, 7],
+            // One relay, spelled two ways: the judge would ask it once.
+            [R1, 'wss://RELAY.ochk.io'],
+            [R1, `${R1}/`],
+            [R1, 'wss://relay.ochk.io:443'],
+            `${R1} WSS://Relay.Ochk.Io:443/`,
+        ];
         for (const relays of unusable) {
             const unknown = vi.fn();
             const k = await hostKeyHolder({ ...base, relays: relays as never, rule: 'enforce', unknown });

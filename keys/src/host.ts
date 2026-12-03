@@ -4,7 +4,7 @@ import { mempoolHeaderSource, type BlockHeaderSource } from '@orangecheck/stamp-
 
 import { relayJudge } from './read';
 import { isMainnetP2wpkh } from './records';
-import { WRITE_QUORUM } from './relay-source';
+import { distinctRelays, WRITE_QUORUM } from './relay-source';
 import { keyHolderRule, ruledJudge, type KeyHolderRuleLine, type RuledJudge } from './rule';
 
 /** How long mempool.space may take for one header: its first read from a cold function takes up to about 1.5 s. */
@@ -19,7 +19,8 @@ export interface HostKeyHolderOptions {
     issuer: string | undefined | null;
     /**
      * The relays asked, as a list or one string split at commas and spaces: nostr-core's DEFAULT_RELAYS when unset or
-     * empty. Fewer than WRITE_QUORUM, or one that is not a wss URL, leaves no judge.
+     * empty. Counted as the judge asks them, once per relay however spelled (case, a trailing slash, :443): fewer than
+     * WRITE_QUORUM, or one that is not a wss URL, leaves no judge.
      */
     relays?: string | readonly string[] | null;
     /** Names the verifier in each log line. */
@@ -39,10 +40,11 @@ export interface HostKeyHolderOptions {
 
 function relayList(v: HostKeyHolderOptions['relays']): readonly string[] | undefined | null {
     const list = typeof v === 'string' ? v.split(/[\s,]+/) : (v ?? []);
-    const named = [...new Set(list.map((u) => (typeof u === 'string' ? u.trim() : u)).filter((u) => u !== ''))];
+    const named = list.map((u) => (typeof u === 'string' ? u.trim() : u)).filter((u) => u !== '');
     if (named.length === 0) return undefined;
-    const ok = named.every((u) => typeof u === 'string' && WSS.test(u));
-    return ok && named.length >= WRITE_QUORUM ? (named as string[]) : null;
+    if (!named.every((u) => typeof u === 'string' && WSS.test(u))) return null;
+    const asked = distinctRelays(named as string[]);
+    return asked.length >= WRITE_QUORUM ? asked : null;
 }
 
 /**

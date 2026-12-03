@@ -49,7 +49,7 @@ export interface RelaySourceOptions {
  * each time, which the judge asks once per block per call.
  */
 export function relaySource(o: RelaySourceOptions): KeyHolderSource {
-    const relays = distinct(o.relays ?? DEFAULT_RELAYS);
+    const relays = distinctRelays(o.relays ?? DEFAULT_RELAYS);
     return {
         read: async (tag, issuers) => {
             const filter: Filter = { kinds: [30078], '#t': [tag] };
@@ -108,7 +108,7 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
 }
 
 /** Each relay once, by its URL as a pool tells relays apart: scheme and host in lowercase, no default port or trailing slash. */
-function distinct(relays: readonly string[]): string[] {
+export function distinctRelays(relays: readonly string[]): string[] {
     const seen = new Map<string, string>();
     for (const relay of relays) {
         let key = relay.trim();
