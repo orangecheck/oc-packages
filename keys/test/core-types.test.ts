@@ -41,6 +41,7 @@ function compile(body: string): string[] {
 const probe = (judge: string) =>
     [
         `import { keyHolderJudge } from '../src/judge';`,
+        `import { ruledJudge } from '../src/rule';`,
         ...Object.entries(CORES).map(([name, file], i) => `import type { KeyHolderJudge as J${i} } from '${join(ROOT, file)}'; // ${name}`),
         `const { judge } = keyHolderJudge({ issuer: '', read: async () => ({ complete: false, records: [] }), blockHash: () => undefined });`,
         `const j = ${judge};`,
@@ -51,6 +52,10 @@ const probe = (judge: string) =>
 describe("keys' judge fits each core's structural type", { timeout: 60_000 }, () => {
     it('compiles with no error', () => {
         expect(compile(probe('judge'))).toEqual([]);
+    });
+
+    it('compiles the judge keys/rule gives, wrapping it, with no error', () => {
+        expect(compile(probe(`ruledJudge('enforce', judge, { budgetMs: 3000, surface: 'probe' })!`))).toEqual([]);
     });
 
     it('fails to compile a judge that does not fit, so the check has teeth', () => {

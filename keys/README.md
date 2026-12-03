@@ -948,6 +948,35 @@ credential id. `readStoredCopy` answers `copy_invalid` for a copy that differs
 from the one sent in any field, and `attempt_invalid` for a challenge it
 cannot use.
 
+## §10 The rule a host runs
+
+A host turns the key-holder rule (§5) on in steps, and times its judge
+before it refuses anything. `@orangecheck/keys/rule` holds that step for
+every verifier, so each reads its flag the same way. It imports nothing and
+reads no environment: the caller passes its own flag value.
+
+- `keyHolderRule(value, unknown?)` reads the flag: `report` and `enforce` as
+  written, trimmed, and anything else `off`. `unknown` hears a value that is
+  set but none of the three, so a typo can be logged.
+- `ruledJudge(rule, judge, { budgetMs, surface, log })` gives the judge a
+  verifier takes as its `keyHolder`:
+  - `off`: none, so the verifier asks no judge.
+  - `enforce`: the judge's verdict. A judge that is missing, throws, answers
+    no verdict, or takes longer than `budgetMs` gives `unread`, which is
+    never a pass.
+  - `report`: an acceptance as the judge gave it, and
+    `{ accept: true, reason: 'not_enforced' }` for anything else, so nothing
+    is refused.
+  - Under both, `log` gets one line per call: `surface`, `rule`,
+    `key_holder` (`accepted`, `refused` or `unread`; for many signatures the
+    worst), `signatures`, `judge_ms`, `budget_ms` and `timed_out`. A line
+    never holds an address.
+  - It carries `judgeMany` only where the judge does. A wrong count, a
+    throw or a slow call leaves every signature unread.
+  - A rule that is none of the three, a budget that is not a positive
+    finite number, an empty surface, or a judge or log that is not a
+    function is a TypeError.
+
 ## Using it
 
 ```ts
