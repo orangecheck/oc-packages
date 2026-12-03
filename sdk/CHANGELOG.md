@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [1.29.0] — 2026-12-04
+
 ### Added — an optional key-holder check (OC Attest 2.3.0)
 
 - `verify(input, { keyHolder })` judges a signature that verifies under
