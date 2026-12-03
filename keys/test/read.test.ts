@@ -263,6 +263,25 @@ describe('relaySource', () => {
         expect(asked).toEqual(['wss://a.example', 'wss://b.example']);
     });
 
+    it('asks a relay with a path once, with or without its trailing slash, and keeps the path apart from the host', async () => {
+        const asked: string[] = [];
+        const query = async (_f: Filter, relays: readonly string[]) => {
+            asked.push(relays[0]!);
+            return { events: [], relayStatus: [{ relay: relays[0]!, eose: true, events: 0, rejected: 0 }] };
+        };
+        const { headers } = chainOf({});
+        const relays = [
+            'wss://c.example/nostr',
+            'wss://c.example/nostr/',
+            'WSS://C.EXAMPLE:443/nostr//',
+            'wss://c.example',
+            'wss://c.example/Nostr',
+        ];
+        expect((await relaySource({ headers, relays, query }).read(tag)).complete).toBe(true);
+        // The path is the relay's own, so another case of it is another relay, as a pool reads it.
+        expect(asked).toEqual(['wss://c.example/nostr', 'wss://c.example', 'wss://c.example/Nostr']);
+    });
+
     it('drops an event whose signature does not verify or that is not under the tag', async () => {
         const [binding] = input.lookup.records;
         const forged = { ...event(tag, binding.envelope), sig: '00'.repeat(64) };
