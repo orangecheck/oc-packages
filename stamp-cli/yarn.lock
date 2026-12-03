@@ -214,9 +214,9 @@
     "@scure/base" "^1.2.6"
 
 "@orangecheck/stamp-core@^1.0.0", "@orangecheck/stamp-core@^1.4.0":
-  version "1.4.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.4.0.tgz#7991ab7b2af1cd178b13e44cd30ba8534d1e58b3"
-  integrity sha512-bewIib2F0hNWHM9iwtXH9B/MyE7HG0wKwLalqNqnylbz3ZxpMD6CyWqpH5s3sbOa+euWT4MXPzh23GDWorM7dw==
+  version "1.5.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.5.0.tgz#b9a822c15a290aab24d511e936406a6507aa369b"
+  integrity sha512-DyDWbcSFwax7VpdP0GePTA5DlBfx2OsO9s8EgiIakUa+G04zt3Tn36X6DQopP7Mf/JikKfhyEKyMq3llhub1Tg==
   dependencies:
     "@noble/hashes" "^1.5.0"
 
