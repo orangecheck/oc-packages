@@ -16,6 +16,13 @@ this file tracks the package's TS / Node / runtime API surface.
   KEY-HOLDER §8), for an address whose key orangecheck holds or retired, and
   for one whose records did not load.
 
+### Changed
+
+- The pasted-signature sign-in takes a new message to sign after ochk.io
+  answers a signature, since an answer can spend the one on show. The form
+  says it is a new message and puts focus in the signature field; with no new
+  message to be had, it goes back to the address, whose next press fetches one.
+
 ## [2.53.0] — 2026-11-26
 
 ### Added

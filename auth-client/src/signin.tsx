@@ -1269,6 +1269,9 @@ interface FlowProps {
 }
 
 /** After ochk.io refused an add for several sign-ins, the site reads its session again. */
+/** A refusal ochk.io answered, as against no answer at all. */
+class Answered extends Error {}
+
 function recheckAfter(err: unknown, recheck: (() => unknown) | undefined): void {
     if (!recheck || !isSeveralSessions(err)) return;
     void Promise.resolve()
@@ -1320,6 +1323,7 @@ function WalletFlow({
         signature: `${uid}-signature`,
         prompt: `${uid}-prompt`,
         error: `${uid}-error`,
+        renewed: `${uid}-renewed`,
     };
     const [address, setAddress] = React.useState('');
     const [error, setError] = React.useState<string | null>(null);
@@ -1335,6 +1339,13 @@ function WalletFlow({
     const [manual, setManual] = React.useState<{ message: string; nonce: string } | null>(null);
     const [pasted, setPasted] = React.useState('');
     const [copied, setCopied] = React.useState<'idle' | 'copied' | 'failed'>('idle');
+    // The message on show replaced one ochk.io answered: a signature of the old one is spent.
+    const [renewed, setRenewed] = React.useState(false);
+    const signatureField = React.useRef<HTMLTextAreaElement>(null);
+    // The pressed button waits for a new signature, so the next step is the field.
+    React.useEffect(() => {
+        if (renewed) signatureField.current?.focus();
+    }, [renewed, manual]);
 
     React.useEffect(() => {
         let cancelled = false;
@@ -1398,9 +1409,24 @@ function WalletFlow({
         });
         const json = (await res.json()) as SigninJson;
         if (!res.ok || !('ok' in json) || !json.ok || !json.account) {
-            throw new Error(signinRefusal(json as SigninJsonErr, 'verify_failed'));
+            throw new Answered(signinRefusal(json as SigninJsonErr, 'verify_failed'));
         }
         onSuccess(json.account, json.token);
+    }
+
+    /** A new message for the pasted path, or, with none to be had, back to the address, whose next press fetches one. */
+    async function renewMessage(): Promise<void> {
+        let next: { message: string; nonce: string } | null = null;
+        try {
+            next = await fetchChallenge(address.trim());
+        } catch {
+            // The refusal's words stay; the new message waits for the next press.
+        }
+        setManual(next);
+        setPasted('');
+        setCopied((c) => (c === 'copied' ? 'idle' : c));
+        setRenewed(next !== null);
+        if (!next) setBack(true);
     }
 
     async function signIn(e: React.FormEvent): Promise<void> {
@@ -1467,8 +1493,10 @@ function WalletFlow({
             await submitSignature(manual.message, manual.nonce, sig, undefined);
         } catch (err) {
             setError(failureMessage(err, 'wallet', 'submit', authOrigin));
-            setSubmitting(false);
             recheckAfter(err, onSeveralSessions);
+            // An answer may have spent the message, so a second press would send a dead one.
+            if (err instanceof Answered) await renewMessage();
+            setSubmitting(false);
         }
     }
 
@@ -1510,6 +1538,7 @@ function WalletFlow({
                     <textarea
                         data-oca-field=""
                         id={ids.signature}
+                        ref={signatureField}
                         value={pasted}
                         onChange={(e) => {
                             setPasted(e.target.value);
@@ -1521,7 +1550,12 @@ function WalletFlow({
                         autoFocus
                         aria-invalid={error ? true : undefined}
                         // Focus lands here, past the instruction and the message: both are read with it.
-                        aria-describedby={describedBy(ids.prompt, ids.message, error && ids.error)}
+                        aria-describedby={describedBy(
+                            ids.prompt,
+                            ids.message,
+                            error && ids.error,
+                            renewed && ids.renewed
+                        )}
                         style={{ ...inputStyle, resize: 'vertical' }}
                     />
                 </div>
@@ -1534,6 +1568,12 @@ function WalletFlow({
                     {submitting ? 'Checking…' : <Submit>Sign me in</Submit>}
                 </button>
                 {error && <ErrorLine id={ids.error}>{error}</ErrorLine>}
+                {/* Under the button, like the error, so the button never moves. */}
+                {renewed && (
+                    <div id={ids.renewed}>
+                        <Hint>This is a new message. Sign it, then paste the new signature.</Hint>
+                    </div>
+                )}
                 <Busy>{submitting ? 'Checking…' : null}</Busy>
                 <button
                     type="button"
@@ -1543,6 +1583,7 @@ function WalletFlow({
                         setPasted('');
                         setError(null);
                         setCopied('idle');
+                        setRenewed(false);
                     }}
                     style={linkButtonStyle}
                 >
