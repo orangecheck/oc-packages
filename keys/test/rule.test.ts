@@ -36,6 +36,14 @@ describe('keyHolderRule', () => {
         keyHolderRule('x'.repeat(100), unknown);
         expect(unknown.mock.calls).toEqual([['Enforce'], ['x'.repeat(32)]]);
     });
+
+    it('lets what unknown throws reach its caller', () => {
+        const unknown = () => {
+            throw new Error('typo');
+        };
+        expect(() => keyHolderRule('enforced', unknown)).toThrow('typo');
+        expect(keyHolderRule('enforce', unknown)).toBe('enforce');
+    });
 });
 
 describe('ruledJudge', () => {
@@ -54,6 +62,20 @@ describe('ruledJudge', () => {
             const ruled = ruledJudge('enforce', judge, opts)!;
             expect(await ruled(ADDRESS, { anchoredAt: 900_000 })).toEqual(v);
             expect(judge).toHaveBeenCalledWith(ADDRESS, { anchoredAt: 900_000 });
+        }
+    });
+
+    it('keeps only accept, reason and read: partial of what the judge answered, under enforce and report', async () => {
+        const extra = { read: 'full', address: ADDRESS, extra: 1 };
+        const cases: [string, unknown, unknown][] = [
+            ['enforce', { accept: true, reason: 'unbound', ...extra }, { accept: true, reason: 'unbound' }],
+            ['enforce', { ...PARTIAL, address: ADDRESS }, PARTIAL],
+            ['enforce', { ...HELD, ...extra, read: 'partial' }, HELD],
+            ['report', { accept: true, reason: 'unbound', ...extra }, { accept: true, reason: 'unbound' }],
+        ];
+        for (const [rule, v, want] of cases) {
+            const ruled = ruledJudge(rule as 'enforce' | 'report', answers(v), opts)!;
+            expect([rule, await ruled(ADDRESS)]).toStrictEqual([rule, want]);
         }
     });
 
@@ -163,6 +185,9 @@ describe('ruledJudge', () => {
             ['enforce', judge, { ...opts, budgetMs: -1 }],
             ['enforce', judge, { ...opts, budgetMs: Number.NaN }],
             ['enforce', judge, { ...opts, budgetMs: Number.POSITIVE_INFINITY }],
+            ['enforce', judge, { ...opts, budgetMs: 2_147_483_648 }],
+            ['enforce', judge, { ...opts, budgetMs: 3e9 }],
+            ['enforce', judge, { ...opts, budgetMs: '1000' }],
             ['enforce', judge, { ...opts, surface: '' }],
             ['enforce', judge, { ...opts, log: 'console' }],
             ['enforce', 'judge', opts],
@@ -172,6 +197,13 @@ describe('ruledJudge', () => {
             expect(() => ruledJudge(rule as never, j as never, o as never)).toThrow(TypeError);
         }
         expect(judge).not.toHaveBeenCalled();
+    });
+
+    it("takes a budget up to setTimeout's longest delay, and waits for the judge under it", async () => {
+        const { got, log } = lines();
+        const ruled = ruledJudge('enforce', answers(HELD), { budgetMs: 2_147_483_647, surface: 'longest', log })!;
+        expect(await ruled(ADDRESS)).toEqual(HELD);
+        expect(got.map((l) => [l.key_holder, l.timed_out, l.budget_ms])).toEqual([['refused', false, 2_147_483_647]]);
     });
 });
 

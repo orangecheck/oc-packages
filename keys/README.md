@@ -957,7 +957,9 @@ reads no environment: the caller passes its own flag value.
 
 - `keyHolderRule(value, unknown?)` reads the flag: `report` and `enforce` as
   written, trimmed, and anything else `off`. `unknown` hears a value that is
-  set but none of the three, so a typo can be logged.
+  set but none of the three, so a typo can be logged. What `unknown` throws
+  reaches the caller; what `log` throws is ignored, since it runs inside a
+  verification.
 - `ruledJudge(rule, judge, { budgetMs, surface, log })` gives the judge a
   verifier takes as its `keyHolder`:
   - `off`: none, so the verifier asks no judge.
@@ -974,8 +976,9 @@ reads no environment: the caller passes its own flag value.
   - It carries `judgeMany` only where the judge does. A wrong count, a
     throw or a slow call leaves every signature unread.
   - A rule that is none of the three, a budget that is not a positive
-    finite number, an empty surface, or a judge or log that is not a
-    function is a TypeError.
+    number of milliseconds at most 2147483647 (setTimeout's longest delay),
+    an empty surface, or a judge or log that is not a function is a
+    TypeError.
 
 ## Using it
 
