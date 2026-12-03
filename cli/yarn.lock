@@ -256,9 +256,9 @@
     "@orangecheck/stamp-ots" "^0.7.0"
 
 "@orangecheck/lock-core@^1.4.0":
-  version "1.5.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/lock-core/-/lock-core-1.5.1.tgz#9771d5183a502065de8e098e7a3c8390a53227c9"
-  integrity sha512-/9QVT/iXL82aVBL8wCZkuBKI7juoUSQRnHrbzDUSKcAlfheYztykpy/2e0lZqOic9QvvBqTGCcHkcd0lkjPr6g==
+  version "1.6.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/lock-core/-/lock-core-1.6.0.tgz#b9a6463c675a939be6433483248a09c3692fac0f"
+  integrity sha512-nPO34KjMMdZpgWaTv2vs0D/C49qVmMKYlEjkGvExAn2/uCnWX+cVySwTt6S4VXZpYUpPeKfJv1Q+nZp0eNpOXg==
   dependencies:
     "@orangecheck/lock-crypto" "^0.1.0"
     "@orangecheck/stamp-ots" "^0.7.0"
