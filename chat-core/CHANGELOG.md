@@ -8,6 +8,13 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-05
+
+### Changed
+
+- Depends on `@orangecheck/lock-device` `^0.10.0`, so a consumer installs one
+  copy of it.
+
 ## [0.4.0] — 2026-11-30
 
 ### Added — an optional key-holder step (OC Chat 0.7.0, SPEC §0, §8.2.5 step 4, §8.3.3 (5), §8.6)

@@ -9,7 +9,12 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
-- _(no pending changes)_
+## [0.6.0] — 2026-12-05
+
+### Changed
+
+- Depends on `@orangecheck/agent-core` `^3.0.1` and `@orangecheck/agent-signer`
+  `^0.7.0` at run time, across agent-core's major.
 
 ## [0.5.4] — 2026-10-26
 
