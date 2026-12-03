@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as root from '../src/index';
 import * as read from '../src/read';
+import * as rule from '../src/rule';
 
 // Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
 const ROOT = [
@@ -129,6 +130,11 @@ describe('the package root', () => {
     it('keeps the relay read off the root: @orangecheck/keys/read exports exactly this list', () => {
         expect(root).not.toHaveProperty('relayJudge');
         expect(Object.keys(read).sort()).toEqual(['TAG_HEADER_READS', 'WRITE_QUORUM', 'readFloor', 'relayJudge']);
+    });
+
+    it('keeps the host rule off the root: @orangecheck/keys/rule exports exactly this list', () => {
+        expect(root).not.toHaveProperty('ruledJudge');
+        expect(Object.keys(rule).sort()).toEqual(['keyHolderRule', 'ruledJudge']);
     });
 
     it('exports the re-seal types', () => {

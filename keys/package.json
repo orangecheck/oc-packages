@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/keys",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reference implementation of orangecheck account keys: two secrets per account, the passkey PRF lock, and the binding, takeover, retire and issuer records with their key-holder rule.",
   "keywords": [
     "bitcoin",
@@ -30,6 +30,11 @@
       "types": "./dist/read.d.ts",
       "import": "./dist/read.mjs",
       "require": "./dist/read.js"
+    },
+    "./rule": {
+      "types": "./dist/rule.d.ts",
+      "import": "./dist/rule.mjs",
+      "require": "./dist/rule.js"
     }
   },
   "sideEffects": false,
