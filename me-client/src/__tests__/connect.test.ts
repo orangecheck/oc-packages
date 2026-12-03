@@ -286,7 +286,7 @@ describe('an outage is a result, never a throw', () => {
     });
 });
 
-describe('a mistake in the call throws before anything is sent', () => {
+describe('a mistake in the call rejects before anything is sent', () => {
     it('an option it does not read', async () => {
         answer(200, {});
         const misspelt = { apiKey: KEY, userId: 'u', concent: true } as never;

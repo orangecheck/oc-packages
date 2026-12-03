@@ -11,8 +11,8 @@
  *
  * A refusal or an outage is a result (`{ ok: false, reason, status }`), never a
  * throw, so a failed call can't block the site's own login. Only a mistake in
- * the call itself throws, before anything is sent: an option it does not read,
- * a missing key or user id, or `consent: false`.
+ * the call itself rejects, with a TypeError, before anything is sent: an
+ * option it does not read, a missing key or user id, or `consent: false`.
  *
  * They refuse to run where there is a `document`, as a hint for the most common
  * mistake. That is not a guard: a browser Web Worker has no `document`. What
@@ -54,7 +54,7 @@ export interface ConnectOptions {
     /**
      * https://ochk.io, the default, or https://oc-www-test.vercel.app for a project on
      * orangecheck's test stack, whose claim links are on https://oc-app-test.vercel.app.
-     * Any other value throws before anything is sent.
+     * Any other value rejects the call before anything is sent.
      */
     origin?: ConnectOrigin;
 }
