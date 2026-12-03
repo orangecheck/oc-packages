@@ -11167,6 +11167,38 @@
           }
         },
         {
+          "name": "a nostr_pk in upper case",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: B9F8A0C062C2C9AA8061A2DA46C9061A0BF5CC7C137E690AA5188AF83F851FAE\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a nostr_pk of 31 bytes",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
           "name": "a device_id of 15 bytes",
           "input": {
             "purpose": "device_bind",
