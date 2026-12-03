@@ -9,6 +9,13 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-05
+
+### Changed
+
+- Depends on `@orangecheck/chat-core` `^0.4.0` and `@orangecheck/lock-device`
+  `^0.10.0`, so the CLI reads device binds under chat-core 0.4's key-holder rule.
+
 ## [0.6.0] — 2026-12-01
 
 ### Dependencies

@@ -6,7 +6,12 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
-- _(no pending changes)_
+## [1.2.0] — 2026-12-05
+
+### Changed
+
+- Depends on `@orangecheck/agent-core` `^3.0.1` and `@orangecheck/agent-signer`
+  `^0.7.0` at run time, across agent-core's major.
 
 ## [1.1.5] — 2026-10-26
 

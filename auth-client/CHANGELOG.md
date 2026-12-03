@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.53.1] — 2026-12-05
+
 ### Added
 
 - Sign-in and the Bitcoin link form say ochk.io's `key_held` and `key_unread`
