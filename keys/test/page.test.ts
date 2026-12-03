@@ -40,7 +40,8 @@ describe('who may ask for what', () => {
 
     it('names the words of the note, the window’s own apart from those it passes on', () => {
         expect(SIGN_REFUSALS.filter((w) => (SIGN_PASSED_REASONS as readonly string[]).includes(w))).toEqual([]);
-        expect([SIGN_REFUSALS.length, SIGN_PASSED_REASONS.length, SIGN_STEPS]).toEqual([8, 8, ['ready', 'unlock', 'signing']]);
+        expect([SIGN_REFUSALS.length, SIGN_PASSED_REASONS.length, SIGN_STEPS]).toEqual([9, 8, ['ready', 'unlock', 'signing']]);
+        expect(SIGN_REFUSALS).toContain('uv_required');
     });
 });
 

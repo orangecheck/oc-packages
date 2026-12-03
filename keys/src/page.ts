@@ -29,6 +29,9 @@ export const SIGN_REFUSALS = [
     'purpose_refused',
     'prf_unsupported',
     'prf_unstable',
+    // An assertion without the UV flag: no server checks the window's unlock,
+    // so the window holds it to `required` itself.
+    'uv_required',
     'busy',
 ] as const;
 
