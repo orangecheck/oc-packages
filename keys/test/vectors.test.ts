@@ -42,6 +42,7 @@ import {
     type VerifyContext,
     type WalletLinkState,
 } from '../src/records';
+import { signFor, signable } from '../src/sign';
 import { buildVectors } from './vectors.build';
 
 const FILE = join(__dirname, '..', 'test-vectors', 'keys-v1.json');
@@ -293,6 +294,24 @@ describe('authorize vectors', () => {
         const good = byId('ka01').cases[0];
         const holder = resolveKeyHolder(good.input.address, byId('ka02').cases[0].input.lookup, ctx);
         expect(checkAuthorize({ ...authFields(c.input), addressSig: good.expected.address_sig, holder })).toEqual(c.expected);
+    });
+});
+
+describe('sign vectors', () => {
+    const ctxOf = (c: Any) => ({ didOc: c.ctx.did_oc, address: c.ctx.address, now: c.ctx.now });
+
+    it.each<Case>(flat('sign'))('$label', (c: Any) => {
+        const i = c.input;
+        // A's key, from the derivation vector, signs exactly what the vector holds.
+        const keyA = identityKeys(hex(byId('kd01').input.identity_secret));
+        expect(keyA.address).toBe(i.ctx.address);
+        expect(signable(i.purpose, i.text, ctxOf(i))).toEqual({ ok: true });
+        expect(signFor(i.purpose, i.text, keyA, ctxOf(i))).toEqual(c.expected);
+        expect(verifySignature(i.ctx.address, i.text, c.expected.signature)).toBe(true);
+    });
+
+    it.each<Case>(flat('sign_refused'))('$label', (c: Any) => {
+        expect(signable(c.input.purpose, c.input.text, ctxOf(c.input))).toEqual(c.expected);
     });
 });
 

@@ -10732,6 +10732,555 @@
       ]
     },
     {
+      "id": "kg01",
+      "category": "sign",
+      "description": "the three texts the key window signs for A at its clock, each built as the page builds it, and the signature by A's identity address over its bytes",
+      "cases": [
+        {
+          "name": "reproof",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            },
+            "fields": {
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "nonce": "cd13fe61e61e6d3d20df67201d0ce87e",
+              "issued_at": "2026-12-03T11:59:00Z",
+              "expires_at": "2026-12-03T12:04:00Z",
+              "audience": "did:oc:0123456789abcdef0123456789abcdef",
+              "purpose": "sudo"
+            }
+          },
+          "expected": {
+            "ok": true,
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "signature": "AkcwRAIgX6UaGaWi1DvPceTDrDXH43gFmk0//kIzDAGjc6bpIJgCIHgoxk+4MnxgHUnxmUgUhtReMdUvaqFEG1ZF3SHoJrUgASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
+          }
+        },
+        {
+          "name": "device_bind",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            },
+            "fields": {
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "device_pk": "acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492",
+              "nostr_pk": "b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae",
+              "device_id": "749d137f941bd3dd4792347acf257b02",
+              "created_at": "2026-12-03T11:59:30.345Z"
+            }
+          },
+          "expected": {
+            "ok": true,
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "signature": "AkcwRAIgKsocySmyhyxdjvGkVRuD3r1MHx8E5Uol+bpREzhrJwECIEnHic+eYbQHa/GlK4d+O55P4JMrc2B/IdKV+id028e1ASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
+          }
+        },
+        {
+          "name": "device_revoke",
+          "input": {
+            "purpose": "device_revoke",
+            "text": "oc-lock:device-revoke:v2\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_id: 749d137f941bd3dd4792347acf257b02\nrevoked_at: 2026-12-03T12:00:05.678Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            },
+            "fields": {
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "device_id": "749d137f941bd3dd4792347acf257b02",
+              "revoked_at": "2026-12-03T12:00:05.678Z"
+            }
+          },
+          "expected": {
+            "ok": true,
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "signature": "AkcwRAIgah97GxStS1qcPgCiMqUtyy+yRJPER12DCLzum2/9WMECIHJaXU9267rhexWE4TNhnhdBnOMY92kRawsG9GbWAepXASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI="
+          }
+        }
+      ]
+    },
+    {
+      "id": "kg02",
+      "category": "sign_refused",
+      "description": "texts the key window refuses for A at the same clock, each one condition away from kg01's",
+      "cases": [
+        {
+          "name": "a purpose the window does not have: login",
+          "input": {
+            "purpose": "login",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "purpose_refused"
+          }
+        },
+        {
+          "name": "a login challenge",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: login\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "an extension after purpose",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\nzone: keys\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "no audience",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "B's address",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "B's did:oc as the audience",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:fedcba9876543210fedcba9876543210\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a 30-minute window",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:29:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "expired a second ago",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:54:59Z\nexpires_at: 2026-12-03T11:59:59Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "issued three minutes ahead",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T12:03:00Z\nexpires_at: 2026-12-03T12:08:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "times with milliseconds",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00.000Z\nexpires_at: 2026-12-03T12:04:00.000Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a nonce in upper case",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: CD13FE61E61E6D3D20DF67201D0CE87E\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "another ack",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this login under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "no final LF",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "CR LF line ends",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\r\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\r\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\r\nissued_at: 2026-12-03T11:59:00Z\r\nexpires_at: 2026-12-03T12:04:00Z\r\nack: I authorize this session under the OrangeCheck auth challenge.\r\naudience: did:oc:0123456789abcdef0123456789abcdef\r\npurpose: sudo\r\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "two LFs at the end",
+          "input": {
+            "purpose": "reproof",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a re-proof asked as a bind",
+          "input": {
+            "purpose": "device_bind",
+            "text": "orangecheck-auth\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnonce: cd13fe61e61e6d3d20df67201d0ce87e\nissued_at: 2026-12-03T11:59:00Z\nexpires_at: 2026-12-03T12:04:00Z\nack: I authorize this session under the OrangeCheck auth challenge.\naudience: did:oc:0123456789abcdef0123456789abcdef\npurpose: sudo\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a bind of B's address",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a v2 bind, with no nostr_pk",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v2\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a v2 header over the v3 lines",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v2\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a bind made 11 minutes ago",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:49:00.000Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a bind dated 11 minutes ahead",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T12:11:00.000Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a device_pk in upper case",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: ACD39C02A798CD0A7D2E8876F714E19C75363B8A2358A2C7A8E55D9AF06B9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a device_id of 15 bytes",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 9d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30.345Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a created_at on February 30",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-02-30T12:00:00.000Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a created_at with an offset",
+          "input": {
+            "purpose": "device_bind",
+            "text": "oc-lock:device-bind:v3\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_pk: acd39c02a798cd0a7d2e8876f714e19c75363b8a2358a2c7a8e55d9af06b9492\nnostr_pk: b9f8a0c062c2c9aa8061a2da46c9061a0bf5cc7c137e690aa5188af83f851fae\ndevice_id: 749d137f941bd3dd4792347acf257b02\ncreated_at: 2026-12-03T11:59:30+00:00\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a revocation of B's address",
+          "input": {
+            "purpose": "device_revoke",
+            "text": "oc-lock:device-revoke:v2\naddress: bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g\ndevice_id: 749d137f941bd3dd4792347acf257b02\nrevoked_at: 2026-12-03T12:00:05.678Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a revocation dated 11 minutes ago",
+          "input": {
+            "purpose": "device_revoke",
+            "text": "oc-lock:device-revoke:v2\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_id: 749d137f941bd3dd4792347acf257b02\nrevoked_at: 2026-12-03T11:49:00.000Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a device_id in upper case",
+          "input": {
+            "purpose": "device_revoke",
+            "text": "oc-lock:device-revoke:v2\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_id: 749D137F941BD3DD4792347ACF257B02\nrevoked_at: 2026-12-03T12:00:05.678Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        },
+        {
+          "name": "a v1 revocation",
+          "input": {
+            "purpose": "device_revoke",
+            "text": "oc-lock:device-revoke:v1\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\ndevice_id: 749d137f941bd3dd4792347acf257b02\nrevoked_at: 2026-12-03T12:00:05.678Z\n",
+            "ctx": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "now": 1796299200000
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "text_refused"
+          }
+        }
+      ]
+    },
+    {
       "id": "kw01",
       "category": "wallet_record",
       "description": "a wallet link: signed by the identity address and the wallet address, no issuer",

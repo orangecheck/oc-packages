@@ -5,6 +5,7 @@
 import { fromB64url } from './bytes';
 import type { TakeoverRequest } from './issue';
 import type { LockedCopy } from './lock';
+import type { SignPurpose } from './page';
 import { isDidOc, isMainnetP2wpkh, parseRecord, verifyRecord, type SignedRecord, type Since } from './records';
 
 /** Carries the attempt's one-time ticket on every call but the two abandons, which carry it in the body. */
@@ -23,6 +24,10 @@ export const FRAME_ROUTES = {
         start: '/api/auth/keys/lock/start',
         finish: '/api/auth/keys/lock/finish',
         abandon: '/api/auth/keys/lock/abandon',
+    },
+    sign: {
+        ticket: '/api/auth/keys/sign/ticket',
+        start: '/api/auth/keys/sign/start',
     },
 } as const;
 
@@ -221,6 +226,29 @@ export interface FrameLockChange {
     create?: Record<string, unknown>;
 }
 
+/** Each live passkey's copy, as lock start and sign start list them: at least one, each a passkey copy of this account. */
+function readCopies(list: unknown, didOc: string, address: string): LockChangeCopy[] | null {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const copies: LockChangeCopy[] = [];
+    for (const x of list as unknown[]) {
+        if (!isObject(x) || typeof x.credential_id !== 'string') return null;
+        const id = fromB64url(x.credential_id);
+        const t = x.transports;
+        if (!id || id.length === 0) return null;
+        if (t !== undefined && !(Array.isArray(t) && t.every((s) => typeof s === 'string'))) return null;
+        const copy = x.copy;
+        if (!isObject(copy) || copy.method !== 'passkey' || copy.credential_id !== x.credential_id) return null;
+        if (copy.did_oc !== didOc || copy.address !== address) return null;
+        copies.push({
+            id,
+            credential_id: x.credential_id,
+            ...(t === undefined ? {} : { transports: t as string[] }),
+            copy: copy as unknown as LockedCopy,
+        });
+    }
+    return copies;
+}
+
 /** Reads lock start's answer for add_passkey: its account, nonce and each live passkey's copy. */
 export function readLockChange(
     v: unknown,
@@ -233,24 +261,8 @@ export function readLockChange(
     if (v.did_oc !== expect.did_oc || v.address !== expect.address) return { ok: false, reason: 'wrong_account' };
     if (typeof v.nonce !== 'string' || !HEX64.test(v.nonce)) return bad;
     if (v.create !== undefined && !isObject(v.create)) return bad;
-    if (!Array.isArray(v.copies) || v.copies.length === 0) return bad;
-    const copies: LockChangeCopy[] = [];
-    for (const x of v.copies as unknown[]) {
-        if (!isObject(x) || typeof x.credential_id !== 'string') return bad;
-        const id = fromB64url(x.credential_id);
-        const t = x.transports;
-        if (!id || id.length === 0) return bad;
-        if (t !== undefined && !(Array.isArray(t) && t.every((s) => typeof s === 'string'))) return bad;
-        const copy = x.copy;
-        if (!isObject(copy) || copy.method !== 'passkey' || copy.credential_id !== x.credential_id) return bad;
-        if (copy.did_oc !== v.did_oc || copy.address !== v.address) return bad;
-        copies.push({
-            id,
-            credential_id: x.credential_id,
-            ...(t === undefined ? {} : { transports: t as string[] }),
-            copy: copy as unknown as LockedCopy,
-        });
-    }
+    const copies = readCopies(v.copies, v.did_oc, v.address);
+    if (!copies) return bad;
     return {
         ok: true,
         change: {
@@ -263,6 +275,56 @@ export function readLockChange(
             ...(v.create === undefined ? {} : { create: v.create as Record<string, unknown> }),
         },
     };
+}
+
+/** What sign start answers, read: the ticket spent, for this account, purpose and opener. */
+export interface FrameSignStart {
+    sign_id: string;
+    purpose: SignPurpose;
+    /** The origin the ticket was issued to, which must be the window's opener. */
+    opener: string;
+    did_oc: string;
+    address: string;
+    copies: LockChangeCopy[];
+    /** The unlock's get() challenge, 16 bytes or more. ochk.io never sees the assertion. */
+    challenge: Uint8Array;
+}
+
+/**
+ * Reads sign start's answer: `wrong_account` for another account than `expect` names, `wrong_opener` for a ticket
+ * issued to another origin than the one that opened the window, and `attempt_invalid` for anything else it refuses,
+ * a missing opener or another purpose than the one asked included.
+ */
+export function readSignStart(
+    v: unknown,
+    expect: { did_oc: string; address: string; opener: string },
+    purpose: SignPurpose
+): { ok: true; start: FrameSignStart } | { ok: false; reason: AttemptFailure | 'wrong_opener' } {
+    const bad = { ok: false as const, reason: 'attempt_invalid' as const };
+    if (!isObject(v)) return bad;
+    if (typeof v.sign_id !== 'string' || !UUID.test(v.sign_id) || v.purpose !== purpose) return bad;
+    if (!isDidOc(v.did_oc) || !isMainnetP2wpkh(v.address)) return bad;
+    if (typeof v.opener !== 'string' || !isOrigin(v.opener)) return bad;
+    if (v.did_oc !== expect.did_oc || v.address !== expect.address) return { ok: false, reason: 'wrong_account' };
+    if (v.opener !== expect.opener) return { ok: false, reason: 'wrong_opener' };
+    const get: Record<string, unknown> = isObject(v.get) ? v.get : {};
+    const challenge = typeof get.challenge === 'string' ? fromB64url(get.challenge) : null;
+    if (!challenge || challenge.length < FINISH_CHALLENGE_MIN) return bad;
+    const copies = readCopies(v.copies, v.did_oc, v.address);
+    if (!copies) return bad;
+    return {
+        ok: true,
+        start: { sign_id: v.sign_id, purpose, opener: v.opener, did_oc: v.did_oc, address: v.address, copies, challenge },
+    };
+}
+
+/** An origin as a browser writes one: scheme, host and port, nothing after. */
+function isOrigin(v: string): boolean {
+    try {
+        return new URL(v).origin === v;
+    } catch {
+        return false;
+    }
 }
 
 /** What lock finish answers once add_passkey is committed for exactly the passkey sent, or null. */

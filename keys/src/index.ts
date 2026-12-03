@@ -56,11 +56,12 @@ export {
     readHandoverPoll,
     readLockChange,
     readLockFinished,
+    readSignStart,
     readStoredCopy,
     reasonWord,
     sameCopy,
 } from './frame';
-export type { AttemptFailure, FrameAttempt, FrameLockChange, HandoverPoll, LockChangeCopy } from './frame';
+export type { AttemptFailure, FrameAttempt, FrameLockChange, FrameSignStart, HandoverPoll, LockChangeCopy } from './frame';
 export { addressSigned, handoversReached, ISSUER_TAG, keyHolderJudge } from './judge';
 export type { KeyHolderJudge, KeyHolderJudgeOptions, KeyHolderJudges, KeyHolderSource } from './judge';
 export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, RESEAL_TEXT_V1, requestText, resealJobText } from './opener';
@@ -78,6 +79,8 @@ export {
     phraseKek,
 } from './lock';
 export type { LockMethod, LockedCopy, OpenFailure } from './lock';
+export { signFor, signable } from './sign';
+export type { SignCheck, SignContext, SignResult } from './sign';
 export {
     ANCHOR_DIGEST_TAG,
     CUSTODIAL_TRUST,

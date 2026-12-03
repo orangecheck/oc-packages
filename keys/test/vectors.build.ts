@@ -201,6 +201,60 @@ async function hpkeSeal(to: Uint8Array, info: string, ekm: Uint8Array, plain: Ui
     return { enc: toB64url(new Uint8Array(enc)), ct: toB64url(new Uint8Array(ct)) };
 }
 
+// The key window's closed set of texts (README §11): what each page builds a text from, the text, and the clock the
+// window reads it at. sign.test.ts rebuilds every accepted text with the builders the pages use.
+const SIGN_NOW = Date.UTC(2026, 11, 3, 12, 0, 0);
+const signAt = (ms: number, fraction = false) => {
+    const s = new Date(SIGN_NOW + ms).toISOString();
+    return fraction ? s : `${s.slice(0, 19)}Z`;
+};
+const SIGN_CTX = { did_oc: DID_A, address: KEYS_A.address, now: SIGN_NOW };
+const AUTH_ACK_LINE = 'ack: I authorize this session under the OrangeCheck auth challenge.';
+type ReproofFields = { address: string; nonce: string; issued_at: string; expires_at: string; audience: string; purpose: string };
+const reproofText = (f: ReproofFields, extra = '') =>
+    [
+        'orangecheck-auth',
+        `address: ${f.address}`,
+        `nonce: ${f.nonce}`,
+        `issued_at: ${f.issued_at}`,
+        `expires_at: ${f.expires_at}`,
+        AUTH_ACK_LINE,
+        `audience: ${f.audience}`,
+        `purpose: ${f.purpose}`,
+    ].join('\n') +
+    '\n' +
+    extra;
+type BindFields = { address: string; device_pk: string; nostr_pk: string; device_id: string; created_at: string };
+const bindText = (f: BindFields) =>
+    [
+        'oc-lock:device-bind:v3',
+        `address: ${f.address}`,
+        `device_pk: ${f.device_pk}`,
+        `nostr_pk: ${f.nostr_pk}`,
+        `device_id: ${f.device_id}`,
+        `created_at: ${f.created_at}`,
+    ].join('\n') + '\n';
+type RevokeFields = { address: string; device_id: string; revoked_at: string };
+const revokeText = (f: RevokeFields, version = 'v2') =>
+    [`oc-lock:device-revoke:${version}`, `address: ${f.address}`, `device_id: ${f.device_id}`, `revoked_at: ${f.revoked_at}`].join('\n') +
+    '\n';
+const REPROOF: ReproofFields = {
+    address: KEYS_A.address,
+    nonce: toHex(label('sign reproof nonce')).slice(0, 32),
+    issued_at: signAt(-60_000),
+    expires_at: signAt(240_000),
+    audience: DID_A,
+    purpose: 'sudo',
+};
+const BIND: BindFields = {
+    address: KEYS_A.address,
+    device_pk: toHex(label('sign device_pk')),
+    nostr_pk: toHex(label('sign nostr_pk')),
+    device_id: toHex(label('sign device_id')).slice(0, 32),
+    created_at: signAt(-29_655, true),
+};
+const REVOKE: RevokeFields = { address: KEYS_A.address, device_id: BIND.device_id, revoked_at: signAt(5_678, true) };
+
 export async function buildVectors(): Promise<unknown> {
     const idA = deriveIdentity(I_A);
     const idB = deriveIdentity(I_B);
@@ -3169,6 +3223,105 @@ export async function buildVectors(): Promise<unknown> {
                         ],
                     ] as [string, Record<string, string>][]
                 ).map(([name, input]) => ({ name, input, expected: { ok: false, reason: 'malformed' } })),
+            },
+            {
+                id: 'kg01',
+                category: 'sign',
+                description:
+                    "the three texts the key window signs for A at its clock, each built as the page builds it, and the signature by A's identity address over its bytes",
+                cases: (
+                    [
+                        ['reproof', REPROOF, reproofText(REPROOF)],
+                        ['device_bind', BIND, bindText(BIND)],
+                        ['device_revoke', REVOKE, revokeText(REVOKE)],
+                    ] as const
+                ).map(([purpose, fields, text]) => ({
+                    name: purpose,
+                    input: { purpose, text, ctx: SIGN_CTX, fields },
+                    expected: { ok: true, address: KEYS_A.address, signature: signMessage(KEYS_A.address, text, KEYS_A.addressKey) },
+                })),
+            },
+            {
+                id: 'kg02',
+                category: 'sign_refused',
+                description: "texts the key window refuses for A at the same clock, each one condition away from kg01's",
+                cases: (
+                    [
+                        ['a purpose the window does not have: login', 'login', reproofText(REPROOF), 'purpose_refused'],
+                        ['a login challenge', 'reproof', reproofText({ ...REPROOF, purpose: 'login' }), 'text_refused'],
+                        ['an extension after purpose', 'reproof', reproofText(REPROOF, 'zone: keys\n'), 'text_refused'],
+                        [
+                            'no audience',
+                            'reproof',
+                            reproofText(REPROOF).replace(`audience: ${DID_A}\n`, ''),
+                            'text_refused',
+                        ],
+                        ["B's address", 'reproof', reproofText({ ...REPROOF, address: KEYS_B.address }), 'text_refused'],
+                        ["B's did:oc as the audience", 'reproof', reproofText({ ...REPROOF, audience: DID_B }), 'text_refused'],
+                        [
+                            'a 30-minute window',
+                            'reproof',
+                            reproofText({ ...REPROOF, expires_at: signAt(1_740_000) }),
+                            'text_refused',
+                        ],
+                        [
+                            'expired a second ago',
+                            'reproof',
+                            reproofText({ ...REPROOF, issued_at: signAt(-301_000), expires_at: signAt(-1_000) }),
+                            'text_refused',
+                        ],
+                        [
+                            'issued three minutes ahead',
+                            'reproof',
+                            reproofText({ ...REPROOF, issued_at: signAt(180_000), expires_at: signAt(480_000) }),
+                            'text_refused',
+                        ],
+                        [
+                            'times with milliseconds',
+                            'reproof',
+                            reproofText({ ...REPROOF, issued_at: signAt(-60_000, true), expires_at: signAt(240_000, true) }),
+                            'text_refused',
+                        ],
+                        ['a nonce in upper case', 'reproof', reproofText({ ...REPROOF, nonce: REPROOF.nonce.toUpperCase() }), 'text_refused'],
+                        ['another ack', 'reproof', reproofText(REPROOF).replace('this session', 'this login'), 'text_refused'],
+                        ['no final LF', 'reproof', reproofText(REPROOF).slice(0, -1), 'text_refused'],
+                        ['CR LF line ends', 'reproof', reproofText(REPROOF).replace(/\n/g, '\r\n'), 'text_refused'],
+                        ['two LFs at the end', 'reproof', `${reproofText(REPROOF)}\n`, 'text_refused'],
+                        ['a re-proof asked as a bind', 'device_bind', reproofText(REPROOF), 'text_refused'],
+                        ["a bind of B's address", 'device_bind', bindText({ ...BIND, address: KEYS_B.address }), 'text_refused'],
+                        [
+                            'a v2 bind, with no nostr_pk',
+                            'device_bind',
+                            bindText(BIND).replace('device-bind:v3', 'device-bind:v2').replace(`nostr_pk: ${BIND.nostr_pk}\n`, ''),
+                            'text_refused',
+                        ],
+                        ['a v2 header over the v3 lines', 'device_bind', bindText(BIND).replace('device-bind:v3', 'device-bind:v2'), 'text_refused'],
+                        ['a bind made 11 minutes ago', 'device_bind', bindText({ ...BIND, created_at: signAt(-660_000, true) }), 'text_refused'],
+                        ['a bind dated 11 minutes ahead', 'device_bind', bindText({ ...BIND, created_at: signAt(660_000, true) }), 'text_refused'],
+                        ['a device_pk in upper case', 'device_bind', bindText({ ...BIND, device_pk: BIND.device_pk.toUpperCase() }), 'text_refused'],
+                        ['a device_id of 15 bytes', 'device_bind', bindText({ ...BIND, device_id: BIND.device_id.slice(2) }), 'text_refused'],
+                        ['a created_at on February 30', 'device_bind', bindText({ ...BIND, created_at: '2026-02-30T12:00:00.000Z' }), 'text_refused'],
+                        ['a created_at with an offset', 'device_bind', bindText({ ...BIND, created_at: '2026-12-03T11:59:30+00:00' }), 'text_refused'],
+                        ["a revocation of B's address", 'device_revoke', revokeText({ ...REVOKE, address: KEYS_B.address }), 'text_refused'],
+                        [
+                            'a revocation dated 11 minutes ago',
+                            'device_revoke',
+                            revokeText({ ...REVOKE, revoked_at: signAt(-660_000, true) }),
+                            'text_refused',
+                        ],
+                        [
+                            'a device_id in upper case',
+                            'device_revoke',
+                            revokeText({ ...REVOKE, device_id: REVOKE.device_id.toUpperCase() }),
+                            'text_refused',
+                        ],
+                        ['a v1 revocation', 'device_revoke', revokeText(REVOKE, 'v1'), 'text_refused'],
+                    ] as const
+                ).map(([name, purpose, text, reason]) => ({
+                    name,
+                    input: { purpose, text, ctx: SIGN_CTX },
+                    expected: { ok: false, reason },
+                })),
             },
 
             {

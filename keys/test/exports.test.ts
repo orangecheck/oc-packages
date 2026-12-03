@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as root from '../src/index';
 import * as read from '../src/read';
+import * as page from '../src/page';
 import * as rule from '../src/rule';
 
 // Every runtime export of the package root, so one dropped or added shows here, not first in a consumer.
@@ -90,6 +91,7 @@ const ROOT = [
     'readHandoverPoll',
     'readLockChange',
     'readLockFinished',
+    'readSignStart',
     'readStoredCopy',
     'reasonWord',
     'recordId',
@@ -105,7 +107,9 @@ const ROOT = [
     'sealCustody',
     'sealHandover',
     'secretToMnemonic',
+    'signFor',
     'signTakeover',
+    'signable',
     'takeoverRecord',
     'toB64url',
     'toHex',
@@ -135,6 +139,20 @@ describe('the package root', () => {
     it('keeps the host rule off the root: @orangecheck/keys/rule exports exactly this list', () => {
         expect(root).not.toHaveProperty('ruledJudge');
         expect(Object.keys(rule).sort()).toEqual(['keyHolderRule', 'ruledJudge']);
+    });
+
+    it('keeps the window request off the root: @orangecheck/keys/page exports exactly this list', () => {
+        expect(Object.keys(page).sort()).toEqual([
+            'SIGN_PASSED_REASONS',
+            'SIGN_PURPOSES',
+            'SIGN_REFUSALS',
+            'SIGN_STEPS',
+            'mayAsk',
+            'readSignAnswer',
+            'readSignRequest',
+            'signRequest',
+        ]);
+        expect(root).not.toHaveProperty('signRequest');
     });
 
     it('exports the re-seal types', () => {
