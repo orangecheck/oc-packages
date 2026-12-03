@@ -60,7 +60,7 @@ export class MemoryJtiStore implements JtiStore {
  * session; on false, refuse the sign-in. A store that fails throws, so the
  * sign-in fails closed.
  */
-export function spendOnce(jti: string, exp: number, store: JtiStore): Promise<boolean> {
+export async function spendOnce(jti: string, exp: number, store: JtiStore): Promise<boolean> {
     if (typeof jti !== 'string' || jti === '') fail('spendOnce: jti must be one non-empty string');
     if (typeof exp !== 'number' || !Number.isFinite(exp)) {
         fail("spendOnce: exp must be the token's expiry, in seconds");
@@ -68,13 +68,10 @@ export function spendOnce(jti: string, exp: number, store: JtiStore): Promise<bo
     if (store === null || typeof store !== 'object' || typeof store.add !== 'function') {
         fail('spendOnce: store must have add(jti, exp)');
     }
-    if (exp <= nowSeconds()) return Promise.resolve(false);
-    return Promise.resolve()
-        .then(() => store.add(jti, exp))
-        .then((spent) => {
-            if (typeof spent !== 'boolean') fail('spendOnce: store.add must answer true or false');
-            return spent;
-        });
+    if (exp <= nowSeconds()) return false;
+    const spent = await store.add(jti, exp);
+    if (typeof spent !== 'boolean') fail('spendOnce: store.add must answer true or false');
+    return spent;
 }
 
 export interface RevokeTokenOptions {
@@ -108,7 +105,7 @@ const REVOKE_OPTIONS: ReadonlySet<string> = new Set<keyof RevokeTokenOptions>(['
  * over. Takes one token or up to eight. An outage is a result, never a throw,
  * so it can't break a sign-in.
  */
-export function revokeToken(
+export async function revokeToken(
     token: string | readonly string[],
     options: RevokeTokenOptions = {}
 ): Promise<RevokeTokenResult> {

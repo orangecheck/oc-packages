@@ -130,7 +130,7 @@ function checkPopupOptions(options: SignInWithOcOptions): void {
  * MUST be called inside a user-gesture handler (e.g. a button onClick).
  * Browsers block `window.open` outside of user gestures.
  */
-export function signInWithOcOutcome(options: SignInWithOcOptions = {}): Promise<OcPopupOutcome> {
+export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Promise<OcPopupOutcome> {
     checkPopupOptions(options);
     const popupOrigin = options.popupOrigin ?? DEFAULT_POPUP_ORIGIN;
     const popupPath = options.popupPath ?? DEFAULT_POPUP_PATH;

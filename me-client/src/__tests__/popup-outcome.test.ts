@@ -46,6 +46,12 @@ afterEach(() => {
 });
 
 describe('signInWithOcOutcome', () => {
+    it('opens the window before it returns, inside the click that called it', () => {
+        const w = fakeWindow(popupWindow());
+        void signInWithOcOutcome();
+        expect(w.open).toHaveBeenCalledTimes(1);
+    });
+
     it('says "blocked" when the browser refuses to open the window', async () => {
         fakeWindow(null);
         expect(await signInWithOcOutcome()).toEqual({ status: 'blocked' });

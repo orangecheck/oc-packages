@@ -49,9 +49,9 @@ describe('revokeToken', () => {
         expect(urls).toEqual([`${origin}/api/auth/revoke`]);
     });
 
-    it.each(V.refused)('throws for %j and sends nothing', (input) => {
+    it.each(V.refused)('rejects %j and sends nothing', async (input) => {
         const urls = fetches();
-        expect(() => revokeToken('a.b.c', { issuer: input })).toThrow(rule('revokeToken: issuer'));
+        await expect(revokeToken('a.b.c', { issuer: input })).rejects.toThrow(rule('revokeToken: issuer'));
         expect(urls).toEqual([]);
     });
 });

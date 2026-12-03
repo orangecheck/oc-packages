@@ -246,7 +246,7 @@ function refused<R extends string>(
  * the same user always gets the same `did_oc`. Call it once per user and keep
  * the `did_oc` on your user record.
  */
-export function connectProvision(
+export async function connectProvision(
     options: ConnectProvisionOptions
 ): Promise<ConnectProvisionResult> {
     const o = checkCall('connectProvision', options, PROVISION_KEYS);
@@ -291,7 +291,7 @@ export function connectProvision(
  * https://oc-app-test.vercel.app) is refused (`unavailable`), so you never send
  * your user somewhere else.
  */
-export function connectClaimLink(options: ConnectOptions): Promise<ConnectClaimLinkResult> {
+export async function connectClaimLink(options: ConnectOptions): Promise<ConnectClaimLinkResult> {
     const o = checkCall('connectClaimLink', options, USER_KEYS);
     return call('/api/connect/claim-link', o, { user_id: o.userId }).then(
         (answer): ConnectClaimLinkResult => {
@@ -310,7 +310,7 @@ export function connectClaimLink(options: ConnectOptions): Promise<ConnectClaimL
 }
 
 /** Your user deleted their account with you: delete the one Connect made for them. */
-export function connectDelete(options: ConnectOptions): Promise<ConnectDeleteResult> {
+export async function connectDelete(options: ConnectOptions): Promise<ConnectDeleteResult> {
     const o = checkCall('connectDelete', options, USER_KEYS);
     return call('/api/connect/delete', o, { user_id: o.userId }).then(
         (answer): ConnectDeleteResult => {
