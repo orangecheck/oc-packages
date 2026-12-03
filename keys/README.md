@@ -1034,6 +1034,14 @@ Each text ends in one LF and has no other line.
   - `mayAsk(opener, purpose)` gives who may ask for what.
   - The reason words: the window's own (`SIGN_REFUSALS`) and ochk.io's,
     which it passes on (`SIGN_PASSED_REASONS`).
+  - The handshake, for every operation, framed or in a window:
+    `openKeysWindow` opens the key page top-level on the click (by one name,
+    never `noopener`), and `watchClosed` says when it closed. `connectFrame`
+    takes one `ready` from that window at its origin (`isFrameReady`, version
+    `KEYS_PROTOCOL`), answers `connect` with a private port, sends the request,
+    and routes the steps and one answer back (`readFrameMessage`); `stop` and
+    `cancel` end it. ochk.app and wallet-adapter run this code, so neither
+    keeps a copy of the handshake.
 - **ochk.io's side** is in `FRAME_ROUTES.sign` (`ticket`, `start`).
   `readSignStart` reads start's answer: the account's lock copies, the
   unlock's challenge, and `opener`, the origin the ticket was issued to. It

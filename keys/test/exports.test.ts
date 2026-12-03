@@ -149,14 +149,22 @@ describe('the package root', () => {
 
     it('keeps the window request off the root: @orangecheck/keys/page exports exactly this list', () => {
         expect(Object.keys(page).sort()).toEqual([
+            'KEYS_PROTOCOL',
+            'KEYS_WINDOW_FEATURES',
+            'KEYS_WINDOW_NAME',
             'SIGN_PASSED_REASONS',
             'SIGN_PURPOSES',
             'SIGN_REFUSALS',
             'SIGN_STEPS',
+            'connectFrame',
+            'isFrameReady',
             'mayAsk',
+            'openKeysWindow',
+            'readFrameMessage',
             'readSignAnswer',
             'readSignRequest',
             'signRequest',
+            'watchClosed',
         ]);
         expect(root).not.toHaveProperty('signRequest');
     });
