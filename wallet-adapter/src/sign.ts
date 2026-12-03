@@ -1,6 +1,7 @@
 import { verifySignature } from "@orangecheck/bip322";
 
 import { toWalletError, TrimmedSignatureError, WalletNotFoundError } from "./failure";
+import { signWithPasskey } from "./passkey";
 import type { SignFn, SignOptions, WalletId } from "./types";
 
 /**
@@ -148,6 +149,8 @@ export function getSigner(wallet: WalletId, opts: SignOptions): SignFn {
         return signWithPhantom(opts);
       case "manual":
         return signManual(opts);
+      case "orangecheck":
+        return signWithPasskey(opts);
     }
   })();
   // Nothing leaves this package unless it is well-formed and verifies for the

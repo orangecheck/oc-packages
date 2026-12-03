@@ -18,6 +18,7 @@
  */
 
 export { detectWallets, isWalletDetected } from './detect';
+export { passkeyPurpose, PasskeySignError, WindowBlockedError } from './passkey';
 export {
     assertSignedBy,
     getSigner,
@@ -35,4 +36,4 @@ export {
     walletFailureText,
 } from './failure';
 export type { WalletFailure } from './failure';
-export type { SignFn, SignOptions, WalletId, WalletInfo } from './types';
+export type { PasskeyTicket, SignFn, SignOptions, WalletId, WalletInfo } from './types';

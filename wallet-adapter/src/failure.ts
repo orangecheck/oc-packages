@@ -12,6 +12,8 @@ export type WalletFailure =
   | "timed-out"
   | "changed"
   | "trimmed"
+  | "blocked"
+  | "passkey"
   | "other";
 
 /** The person declined the request in their wallet. */
@@ -83,6 +85,10 @@ export function walletFailure(err: unknown): WalletFailure {
   const { name, code, message } = fields(err);
   if (code === "E_WRONG_ACCOUNT" || name === "WrongAccountError") return "wrong-account";
   if (code === "E_WALLET_NOT_FOUND" || name === "WalletNotFoundError") return "not-found";
+  // Before the text checks: a passkey refusal's message names its word, `cancelled` among them.
+  if (code === "E_WINDOW_BLOCKED" || name === "WindowBlockedError") return "blocked";
+  if (code === "E_PASSKEY" || name === "PasskeySignError")
+    return (err as { reason?: unknown }).reason === "wrong_account" ? "wrong-account" : "passkey";
   if (code === "E_MESSAGE_CHANGED" || name === "MessageChangedError") return "changed";
   if (code === "E_TRIMMED_SIGNATURE" || name === "TrimmedSignatureError") return "trimmed";
   if (name === "TimeoutError" || name === "AbortError" || code === "E_TIMEOUT" || TIMEOUT_TEXT.test(message))
@@ -117,6 +123,14 @@ const TEXT: Record<WalletFailure, { plain: string; paste: string }> = {
       "Your wallet removed the message's last line break before signing it, and this message needs it. Sign with a browser wallet, or a wallet that signs the text exactly as shown.",
     paste:
       "Your wallet removed the message's last line break before signing it, and this message needs it. Use a browser wallet, or paste a signature from a wallet that signs the text exactly as shown.",
+  },
+  blocked: {
+    plain: "Your browser blocked the passkey window. Allow pop-ups for this site, then try again.",
+    paste: "Your browser blocked the passkey window. Allow pop-ups for this site and try again, or paste a signature.",
+  },
+  passkey: {
+    plain: "Your passkey did not sign. Try again, or choose a wallet.",
+    paste: "Your passkey did not sign. Try again, choose a wallet, or paste a signature.",
   },
   other: {
     plain: "Your wallet did not sign. Try again.",

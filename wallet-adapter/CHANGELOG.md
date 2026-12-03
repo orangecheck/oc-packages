@@ -9,6 +9,21 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added
+
+- The `orangecheck` adapter: the account's own passkey signs an OC Lock device
+  bind (`oc-lock:device-bind:v3`) or revocation (`oc-lock:device-revoke:v2`) in
+  orangecheck's key page, opened in a window on the click. The caller passes
+  ochk.io's sign ticket as `passkey` (`PasskeyTicket`). Without one, the adapter
+  is not offered. `OcWalletButton` lists "Your passkey" first when given one.
+  The request and the handshake are `@orangecheck/keys/page`'s (keys 0.5.0), a
+  new dependency, which the key page reads too.
+- `PasskeySignError` (`E_PASSKEY`, with the key page's word in `reason`),
+  `WindowBlockedError` (`E_WINDOW_BLOCKED`) and `passkeyPurpose`.
+  `walletFailure` gains `blocked` and `passkey`, each with its sentence.
+- `WalletId` gains `'orangecheck'`. `detectWallets()` never lists it, and
+  `isWalletDetected('orangecheck')` is `false`.
+
 ## [0.9.0] — 2026-11-25
 
 ### Changed

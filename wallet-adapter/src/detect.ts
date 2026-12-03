@@ -27,8 +27,10 @@ interface PhantomBitcoinGlobal {
  * The wallets that can sign BIP-322 for an address. Alby is not one: WebLN's
  * signMessage signs with a Lightning node key, which never verifies for a
  * Bitcoin address, so listing it offered a button that could only fail.
+ * The account's own passkey (`orangecheck`) is no extension: a caller offers
+ * it by passing a sign ticket (`PASSKEY_WALLET`).
  */
-type ListedWalletId = Exclude<WalletId, 'alby'>;
+type ListedWalletId = Exclude<WalletId, 'alby' | 'orangecheck'>;
 
 /**
  * Duck-typed checks against `window.*`. Each wallet uses a different global
@@ -110,6 +112,9 @@ const WALLETS: Record<ListedWalletId, Omit<WalletInfo, 'detected'>> = {
     },
 };
 
+/** The `orangecheck` row, which OcWalletButton lists first when it is given `passkey`. */
+export const PASSKEY_WALLET: WalletInfo = { id: 'orangecheck', name: 'Your passkey', detected: true };
+
 /**
  * Returns every supported wallet with a `detected` flag. Use in UIs to show
  * "Install UniSat" vs "Sign with UniSat" depending on whether the extension
@@ -138,6 +143,7 @@ export function listedWallets(): WalletInfo[] {
     }));
 }
 
+/** Never true for `orangecheck`: it is no extension, and is offered only where the caller passes `passkey`. */
 export function isWalletDetected(id: WalletId): boolean {
-    return id !== 'alby' && detect()[id];
+    return id !== 'alby' && id !== 'orangecheck' && detect()[id];
 }

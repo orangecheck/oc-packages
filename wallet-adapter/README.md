@@ -75,6 +75,26 @@ Without `onManualSign`, `manual` falls back to `window.prompt` with a one-time c
 
 `SignFn` is `(message: string) => Promise<string>`. Throws when the wallet isn't available or the user cancels, and throws `WrongAccountError` (`code: 'E_WRONG_ACCOUNT'`) when the signature is not by `address` — some wallets sign with their active account whatever address is asked for. `verifyBip322({ address, message, signature })` resolves to whether a signature obtained elsewhere passes the same check (BIP-322 or legacy BIP-137, base64 or hex); `assertSignedBy({ address, message, signature })` throws `WrongAccountError` instead.
 
+### The account's own passkey (`orangecheck`)
+
+An account that has taken over its key can sign an OC Lock device bind or revocation with its passkey, in orangecheck's key page. The page is opened in a window on the person's click. Ask ochk.io for a sign ticket first (`POST /api/auth/keys/sign/ticket` with `{ purpose }`, with the person's session): its answer names the account's `did_oc` and identity `address`. Offer the passkey only when that answer is a ticket, and pass the ticket as `passkey`:
+
+```ts
+const sign = getSigner('orangecheck', {
+    address: answer.address,
+    passkey: { keysOrigin: 'https://keys.ochk.app', purpose: 'device_bind', ...answer },
+});
+const signature = await sign(buildBindingStatement(...)); // call it in the click handler, before any await
+```
+
+- The window opens inside the call, so call `sign` before your handler awaits anything, or the browser blocks it (`WindowBlockedError`, `E_WINDOW_BLOCKED`).
+- `purpose` is what the ticket was asked for: `device_bind` signs an `oc-lock:device-bind:v3` text, and `device_revoke` an `oc-lock:device-revoke:v2` one. Any other text is refused before a window opens.
+- One ticket serves one attempt. After any answer, ask for a new one.
+- The request and the window handshake come from `@orangecheck/keys/page`, which the key page also reads.
+- A refusal throws `PasskeySignError` (`E_PASSKEY`), with the key page's word in `reason`: `cancelled` when the window closed, `expired`, `busy` and so on.
+- The signature is checked against `address` like any wallet's.
+- `detectWallets()` never lists it, and `isWalletDetected('orangecheck')` is `false`.
+
 ### Telling a person what failed
 
 A wallet's own error text is not for people ("User rejected the request", a bare `{ code: 4001 }`). `walletFailureText(err)` gives one sentence for each cause, the same on every site:
@@ -86,6 +106,8 @@ A wallet's own error text is not for people ("User rejected the request", a bare
 | `not-found` | `WalletNotFoundError` (`E_WALLET_NOT_FOUND`) | That wallet is not in this browser. Install it, or choose another wallet. |
 | `timed-out` | a `TimeoutError` | Your wallet did not answer. Open it to finish the request, then try again. |
 | `changed` | `MessageChangedError` (`E_MESSAGE_CHANGED`) | The message changed while your wallet signed. Sign the one shown now. |
+| `blocked` | `WindowBlockedError` (`E_WINDOW_BLOCKED`) | Your browser blocked the passkey window. Allow pop-ups for this site, then try again. |
+| `passkey` | `PasskeySignError` (`E_PASSKEY`), except `wrong_account` | Your passkey did not sign. Try again, or choose a wallet. |
 | `other` | anything else | Your wallet did not sign. Try again. |
 
 Pass `{ paste: true }` where the page also offers to paste a signature, and the sentence offers it too. `getSigner` always throws an `Error`, keeping the wallet's code, so `OcWalletButton`'s `onError` can be handed straight to it:
@@ -124,6 +146,7 @@ Props:
 | `onSigned`           | `(sig, walletId) => void` | Success callback.                                                |
 | `onError`            | `(err, walletId) => void` | Failure callback.                                                |
 | `hideUninstalled`    | `boolean`                 | Default `false` — uninstalled wallets render as install prompts. |
+| `passkey`            | `PasskeyTicket`           | A sign ticket from ochk.io. Given, "Your passkey" is listed first. |
 | `heading`            | `ReactNode`               | Header text. Default "Sign with your wallet".                    |
 | `className`, `style` |                           | Pass-through for the root container.                             |
 
