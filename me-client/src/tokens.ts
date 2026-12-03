@@ -7,7 +7,7 @@
  *
  * spendOnce keeps a token from starting a second session; revokeToken ends it
  * at the auth host once the site's own session has taken over. Only a mistake
- * in the call itself throws, before anything is read or sent.
+ * in the call itself rejects, with a TypeError, before anything is read or sent.
  */
 
 import { issuerOrigin } from './origin';
@@ -57,7 +57,7 @@ export class MemoryJtiStore implements JtiStore {
  * Spend a verified token's `jti` so it starts one session: true the first time,
  * false for a repeat or a token that has expired (`exp`, in seconds, at or
  * before now). Call it after verifying the token and before starting your own
- * session; on false, refuse the sign-in. A store that fails throws, so the
+ * session; on false, refuse the sign-in. A store that fails rejects, so the
  * sign-in fails closed.
  */
 export async function spendOnce(jti: string, exp: number, store: JtiStore): Promise<boolean> {
