@@ -243,10 +243,10 @@
     "@noble/curves" "^1.6.0"
     "@noble/hashes" "^1.5.0"
 
-"@orangecheck/lock-device@^0.9.0":
-  version "0.9.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/lock-device/-/lock-device-0.9.0.tgz#624d6a6e5739231bb34e9a0e2cfeab21dada6146"
-  integrity sha512-dbLFmX5ouaym5mrQTS4ey1nAR2TWHbgCKIkpJJYfg0QW7Ay+wejgPEEEXiQFzEszm/KreZpWSYJ4mQq/AfeLbA==
+"@orangecheck/lock-device@^0.10.0":
+  version "0.10.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/lock-device/-/lock-device-0.10.0.tgz#976dbffb983d3b276d509b4699955ec6b89d9c04"
+  integrity sha512-vQHKpZAEJi2uH6NRV8PFXSIWQfposIRbqZrxql8r96IUJ1/mim5A0mZ5WoV2HFbx9jNUInPLn++CBBgJbDA7ow==
   dependencies:
     "@noble/curves" "^1.6.0"
     "@orangecheck/lock-crypto" "^0.1.0"

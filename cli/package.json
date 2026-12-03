@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@orangecheck/bip322": "^1.2.0",
-    "@orangecheck/chat-core": "^0.3.1",
+    "@orangecheck/chat-core": "^0.4.0",
     "@orangecheck/lock-core": "^1.4.0",
     "@orangecheck/me-client": "^0.66.0",
     "@orangecheck/nostr-core": "^0.8.2",
@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "@noble/curves": "^1.9.7",
-    "@orangecheck/lock-device": "^0.9.0",
+    "@orangecheck/lock-device": "^0.10.0",
     "@types/node": "^22.10.2",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
