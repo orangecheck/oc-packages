@@ -189,6 +189,15 @@ export interface SessionPayload extends JWTPayload {
    */
   sudo_at?: number;
   /**
+   * Unix seconds when the account's own key last re-proved it: a Bitcoin
+   * signature from the account's identity address over a single-use challenge,
+   * made after a lock passkey opened the key. Its own claim, never `sudo_at` or
+   * `step_up_at`, so a gate that does not opt in refuses it. Read it with
+   * {@link verifyKeyReproofClaim}, which also requires a sign-in that named
+   * more than a passkey.
+   */
+  key_reproof_at?: number;
+  /**
    * The ceremonies of the sign-in this session comes from (RFC 8176 `amr`),
    * from {@link AUTH_METHODS}: `["bip322"]`, `["passkey"]`,
    * `["bip322","passkey"]`… Absent on a session minted before the auth host
@@ -362,6 +371,26 @@ export function reproofFresh(payload: SessionPayload, opts: { max_age_secs: numb
   if (verifySudoClaim(payload, opts)) return true;
   if (!verifyStepUpClaim(payload, opts)) return false;
   if (payload.amr === undefined) return true;
+  const { amr } = readSignInFacts(payload);
+  return amr !== null && amr.some((m) => m !== "passkey");
+}
+
+/**
+ * Whether a session holds a fresh `key_reproof_at` that a gate may count: the
+ * account's own key re-proved it within `max_age_secs`, on a session whose
+ * sign-in named more than a passkey. The passkey that opens the key cannot
+ * vouch for itself either. A session that states no `amr`, or one that does not
+ * read ({@link readSignInFacts}), is refused: no token minted before `amr`
+ * existed can carry this claim. False for a value that is missing, not a finite
+ * number or ahead of now, and for a window that is not positive. Only a gate
+ * that opts in reads it; {@link verifySudoClaim}, {@link verifyStepUpClaim}
+ * and {@link reproofFresh} never take it.
+ */
+export function verifyKeyReproofClaim(payload: SessionPayload, opts: { max_age_secs: number }): boolean {
+  const at = payload.key_reproof_at;
+  if (typeof at !== "number" || !Number.isFinite(at)) return false;
+  const ageSec = Math.floor(Date.now() / 1000) - at;
+  if (!(ageSec >= 0 && ageSec < opts.max_age_secs)) return false;
   const { amr } = readSignInFacts(payload);
   return amr !== null && amr.some((m) => m !== "passkey");
 }

@@ -9,6 +9,22 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.37.0] — 2026-12-04
+
+### Added
+
+- **`key_reproof_at` and `verifyKeyReproofClaim(payload, { max_age_secs })`.**
+  An account that holds its own identity key can re-prove with it: a Bitcoin
+  signature from its identity address, made after a lock passkey opens the
+  key. The auth host records that in its own claim, never in `sudo_at` or
+  `step_up_at`, so every gate that does not opt in refuses it as it is.
+  `verifyKeyReproofClaim` is its one reader. It answers true only for a
+  `key_reproof_at` that is a finite number, not ahead of now and younger than
+  the window, on a session whose `amr` reads and names more than a passkey: a
+  passkey cannot vouch for itself, as in `reproofFresh`. A session that states
+  no `amr` is refused, since no token minted before `amr` can carry the claim.
+  `verifySudoClaim`, `verifyStepUpClaim` and `reproofFresh` never take it.
+
 ## [2.36.0] — 2026-11-26
 
 ### Added
