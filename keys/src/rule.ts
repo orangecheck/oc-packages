@@ -47,6 +47,8 @@ export interface RuledJudgeOptions {
 }
 
 const RULES: readonly KeyHolderRule[] = ['off', 'report', 'enforce'];
+/** setTimeout's longest delay. A longer one fires at once, so every judge would be late. */
+const MAX_BUDGET_MS = 2_147_483_647;
 const UNREAD: RuleVerdict = { accept: false, reason: 'unread' };
 /** Under report, what any answer but an acceptance becomes: accepted, and saying it was not enforced. */
 const NOT_ENFORCED: RuleVerdict = { accept: true, reason: 'not_enforced' };
@@ -54,6 +56,7 @@ const NOT_ENFORCED: RuleVerdict = { accept: true, reason: 'not_enforced' };
 /**
  * A host's flag, read: `report` and `enforce` as written, trimmed, and anything else `off`. `unknown` hears a value
  * that is set but none of the three, cut to 32 characters, so a typo can be logged rather than silently run as off.
+ * What `unknown` throws reaches the caller.
  */
 export function keyHolderRule(value: string | undefined | null, unknown?: (value: string) => void): KeyHolderRule {
     const v = typeof value === 'string' ? value.trim() : '';
@@ -95,8 +98,8 @@ const WORST: Found[] = ['refused', 'unread', 'accepted'];
  * the judge's verdict, and unread for a judge that is missing, throws, answers no verdict, or takes longer than
  * `budgetMs`. Under `report` it answers an acceptance as the judge gave it and `{ accept: true, reason: 'not_enforced' }`
  * for anything else. Both log every call. It carries judgeMany only where the judge does. A rule that is none of the
- * three, a budget that is not a positive finite number, an empty surface, or a judge or log that is not a function is
- * the caller's mistake: a TypeError.
+ * three, a budget that is not a positive number of at most 2147483647 ms, an empty surface, or a judge or log that is
+ * not a function is the caller's mistake: a TypeError.
  */
 export function ruledJudge(
     rule: KeyHolderRule,
@@ -104,8 +107,8 @@ export function ruledJudge(
     { budgetMs, surface, log }: RuledJudgeOptions
 ): RuledJudge | undefined {
     if (!RULES.includes(rule)) throw new TypeError('ruledJudge: rule must be off, report or enforce');
-    if (typeof budgetMs !== 'number' || !Number.isFinite(budgetMs) || budgetMs <= 0) {
-        throw new TypeError('ruledJudge: budgetMs must be a positive finite number');
+    if (typeof budgetMs !== 'number' || !(budgetMs > 0 && budgetMs <= MAX_BUDGET_MS)) {
+        throw new TypeError('ruledJudge: budgetMs must be a positive number of milliseconds, at most 2147483647');
     }
     if (typeof surface !== 'string' || surface === '') throw new TypeError('ruledJudge: surface must be a word');
     if (judge !== null && judge !== undefined && typeof judge !== 'function') {
