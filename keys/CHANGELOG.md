@@ -23,6 +23,11 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   - `FRAME_ROUTES.sign` names ochk.io's ticket and start routes, and
     `readSignStart` reads start's answer, its `opener` included.
   - Vectors `kg01` and `kg02`.
+- **The rule a reader site runs** (README §10). `@orangecheck/keys/host`,
+  a new entry: `hostKeyHolder` takes the site's flag, the first issuer and
+  its relays as set, and answers the `keyHolder` a verifier takes, or none
+  under off. An issuer or relay list it cannot use leaves the judge missing,
+  so enforce reads it as unread. `HEADER_READ_MS` is its header read's bound.
 
 ## [0.4.0] — 2026-12-04
 
