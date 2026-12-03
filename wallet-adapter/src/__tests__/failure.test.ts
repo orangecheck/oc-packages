@@ -17,6 +17,7 @@ import {
   walletFailure,
   walletFailureText,
 } from "../failure";
+import { PasskeySignError, WindowBlockedError } from "../passkey";
 import { getSigner, WrongAccountError } from "../sign";
 
 afterEach(() => {
@@ -43,6 +44,12 @@ describe("walletFailure", () => {
     ["a timeout", Object.assign(new Error("signal timed out"), { name: "TimeoutError" }), "timed-out"],
     ["a wallet's own timeout text", new Error("Request timed out"), "timed-out"],
     ["a message changed while the wallet signed", new MessageChangedError(), "changed"],
+    ["a blocked passkey window", new WindowBlockedError(), "blocked"],
+    // Its message names the word, so the passkey reads before the decline text would.
+    ["a passkey window closed", new PasskeySignError("cancelled"), "passkey"],
+    ["a passkey refusal", new PasskeySignError("expired"), "passkey"],
+    ["a passkey refusal as a bare object", { code: "E_PASSKEY", reason: "busy", message: "x" }, "passkey"],
+    ["a passkey signature by another address", new PasskeySignError("wrong_account"), "wrong-account"],
     ["anything else", new Error("boom"), "other"],
     ["not an error at all", undefined, "other"],
   ])("%s", (_label, err, kind) => {
@@ -72,6 +79,18 @@ describe("walletFailureText", () => {
     );
     expect(walletFailureText(Object.assign(new Error("x"), { name: "TimeoutError" }))).toBe(
       "Your wallet did not answer. Open it to finish the request, then try again.",
+    );
+    expect(walletFailureText(new WindowBlockedError())).toBe(
+      "Your browser blocked the passkey window. Allow pop-ups for this site, then try again.",
+    );
+    expect(walletFailureText(new WindowBlockedError(), { paste: true })).toBe(
+      "Your browser blocked the passkey window. Allow pop-ups for this site and try again, or paste a signature.",
+    );
+    expect(walletFailureText(new PasskeySignError("cancelled"))).toBe(
+      "Your passkey did not sign. Try again, or choose a wallet.",
+    );
+    expect(walletFailureText(new PasskeySignError("cancelled"), { paste: true })).toBe(
+      "Your passkey did not sign. Try again, choose a wallet, or paste a signature.",
     );
     expect(walletFailureText(new Error("boom"), { paste: true })).toBe(
       "Your wallet did not sign. Try again, or paste a signature.",
@@ -137,5 +156,7 @@ describe("toWalletError", () => {
   it("passes an Error that is not a decline through untouched", () => {
     const original = new WrongAccountError(ADDRESS);
     expect(toWalletError(original)).toBe(original);
+    const closed = new PasskeySignError("cancelled");
+    expect(toWalletError(closed)).toBe(closed);
   });
 });

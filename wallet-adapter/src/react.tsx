@@ -14,7 +14,7 @@
  */
 
 import type { CSSProperties, ReactNode } from "react";
-import type { WalletId, WalletInfo } from "./types";
+import type { PasskeyTicket, WalletId, WalletInfo } from "./types";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -34,7 +34,7 @@ import {
   walletStrong,
   walletTracking,
 } from "./appearance";
-import { detectWallets, listedWallets } from "./detect";
+import { detectWallets, listedWallets, PASSKEY_WALLET } from "./detect";
 import { MessageChangedError } from "./failure";
 import { assertSignedBy, getSigner } from "./sign";
 
@@ -281,6 +281,12 @@ export interface OcWalletButtonProps {
   onSigned: (signature: string, walletId: WalletId) => void;
   /** Called if signing fails (user cancels, wallet errors, etc). */
   onError?: (err: Error, walletId: WalletId) => void;
+  /**
+   * A sign ticket from ochk.io for the account's own passkey. Given, "Your
+   * passkey" is listed first; its `address` must be `address`. One ticket
+   * serves one attempt: pass a new one after `onSigned` or `onError`.
+   */
+  passkey?: PasskeyTicket;
 
   /** Hide wallets that aren't installed. Default `false` (they render as install prompts). */
   hideUninstalled?: boolean;
@@ -309,6 +315,7 @@ export function OcWalletButton({
   emptyState,
   layout = "list",
   showManual = true,
+  passkey,
 }: OcWalletButtonProps) {
   // Every row from the first render, as in OcWalletPicker.
   const [wallets, setWallets] = useState<WalletInfo[]>(listedWallets);
@@ -344,15 +351,14 @@ export function OcWalletButton({
     setWallets(detectWallets());
   }, []);
 
-  const visible = useMemo(
-    () =>
-      wallets.filter((w) => {
-        if (!showManual && w.isManual) return false;
-        if (hideUninstalled && !w.detected && !w.isManual) return false;
-        return true;
-      }),
-    [wallets, hideUninstalled, showManual],
-  );
+  const visible = useMemo(() => {
+    const listed = wallets.filter((w) => {
+      if (!showManual && w.isManual) return false;
+      if (hideUninstalled && !w.detected && !w.isManual) return false;
+      return true;
+    });
+    return passkey ? [PASSKEY_WALLET, ...listed] : listed;
+  }, [wallets, hideUninstalled, showManual, passkey]);
 
   const handleSign = async (wallet: WalletInfo) => {
     if (busyId) return;
@@ -374,7 +380,8 @@ export function OcWalletButton({
     const asked = { address, message };
     setBusyId(wallet.id);
     try {
-      const sig = await getSigner(wallet.id, { address })(message);
+      // Called before any await: the passkey's window opens only inside the click.
+      const sig = await getSigner(wallet.id, { address, passkey })(message);
       // Drop the result if the user cancelled (different wallet picked,
       // or component unmounted). Prevents "I clicked UniSat, closed it,
       // clicked Xverse — now both popped up" confusion.
@@ -626,9 +633,11 @@ export function OcWalletButton({
                 aria-label={
                   w.isManual
                     ? w.name
-                    : w.detected
-                      ? `Sign with ${w.name}`
-                      : `Install ${w.name}`
+                    : w.id === "orangecheck"
+                      ? "Sign with your passkey"
+                      : w.detected
+                        ? `Sign with ${w.name}`
+                        : `Install ${w.name}`
                 }
                 aria-describedby={`${uid}-${w.id}`}
                 data-oc-wallet-button-option=""

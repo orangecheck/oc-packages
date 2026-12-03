@@ -15,7 +15,9 @@ export type WalletId =
     | 'alby'
     | 'okx'
     | 'phantom'
-    | 'manual';
+    | 'manual'
+    // The account's own passkey, through orangecheck's key page. Listed only when the caller passes `passkey`.
+    | 'orangecheck';
 
 export interface WalletInfo {
     id: WalletId;
@@ -51,4 +53,31 @@ export interface SignOptions {
      * adapter. Ignored when `onManualSign` is given.
      */
     manualPrompt?: string;
+    /**
+     * What the `orangecheck` adapter needs to sign with the account's own
+     * passkey. Without it, that adapter is not offered.
+     */
+    passkey?: PasskeyTicket;
+}
+
+/**
+ * A sign ticket ochk.io gave this page (`POST /api/auth/keys/sign/ticket`,
+ * with the person's session), and where its key page is. The adapter opens
+ * that page in a window on the person's click, and the page signs the message
+ * with the account's identity key once the person unlocks it with their
+ * passkey. One ticket serves one attempt: after any answer, ask for a new one.
+ */
+export interface PasskeyTicket {
+    /** The key page's origin for this site, e.g. `https://keys.ochk.app`. */
+    keysOrigin: string;
+    /** What the ticket was asked for. The message must be that kind of text. */
+    purpose: 'device_bind' | 'device_revoke';
+    ticket: string;
+    /** The account and identity address the ticket names. */
+    did_oc: string;
+    address: string;
+    /** The window's progress, to show beside the button. */
+    onStep?: (step: 'ready' | 'unlock' | 'signing') => void;
+    /** The page's theme, for the key page to match. */
+    theme?: () => 'light' | 'dark' | null;
 }

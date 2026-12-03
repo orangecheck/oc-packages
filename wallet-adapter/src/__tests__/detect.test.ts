@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { detectWallets, isWalletDetected } from '../detect';
+import { detectWallets, isWalletDetected, listedWallets, PASSKEY_WALLET } from '../detect';
 
 afterEach(() => {
     // Reset any globals we touched.
@@ -85,6 +85,16 @@ describe('detectWallets enumeration', () => {
             'phantom',
             'manual',
         ]);
+    });
+});
+
+describe('the account passkey', () => {
+    // No extension to find: a caller offers it by passing a sign ticket.
+    it('is never detected or listed, and has its own row', () => {
+        expect(isWalletDetected('orangecheck')).toBe(false);
+        expect(detectWallets().some((w) => w.id === 'orangecheck')).toBe(false);
+        expect(listedWallets().some((w) => w.id === 'orangecheck')).toBe(false);
+        expect(PASSKEY_WALLET).toEqual({ id: 'orangecheck', name: 'Your passkey', detected: true });
     });
 });
 
