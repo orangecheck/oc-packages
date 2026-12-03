@@ -302,8 +302,11 @@ describe('OcSignIn · a pasted signature ochk.io answers takes a new message', (
     const SIG = 'AkcwRAIgXk3o9vTq0b1c2d3e4f5g6h7i8j9kAiBvOvnMEzFhPq';
     const NEW = /This is a new message\. Sign it, then paste the new signature\./;
 
-    /** Each challenge is a new message; `signin` answers each post in turn. */
-    function wallet(signin: Array<{ status: number; body: unknown } | 'offline'>, challenges = Infinity) {
+    /** Each challenge is a new message, but those numbered in `refused`; `signin` answers each post in turn. */
+    function wallet(
+        signin: Array<{ status: number; body: unknown } | 'offline'>,
+        refused: number[] = []
+    ) {
         let issued = 0;
         const posts: Array<Record<string, unknown>> = [];
         globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -313,9 +316,9 @@ describe('OcSignIn · a pasted signature ochk.io answers takes a new message', (
             else if (u.includes('/api/challenge')) {
                 issued += 1;
                 hit =
-                    issued <= challenges
-                        ? { body: { message: `sign this ${issued}`, nonce: `n${issued}` } }
-                        : { status: 429, body: { error: 'rate_limited' } };
+                    refused.includes(issued)
+                        ? { status: 429, body: { error: 'rate_limited' } }
+                        : { body: { message: `sign this ${issued}`, nonce: `n${issued}` } };
             } else if (u.endsWith('/api/auth/signin')) {
                 posts.push(JSON.parse(String(init?.body)));
                 const next = signin[Math.min(posts.length, signin.length) - 1]!;
@@ -348,7 +351,6 @@ describe('OcSignIn · a pasted signature ochk.io answers takes a new message', (
     }
 
     it.each([
-        [401, { ok: false, reason: 'key_held' }, /orangecheck holds its key or retired it/],
         [503, { ok: false, reason: 'key_unread' }, /Wait a minute, then try again\./],
         [401, { ok: false, reason: 'sig_invalid' }, /doesn't match this address/],
         [401, { ok: false, reason: 'challenge_unknown' }, /./],
@@ -384,17 +386,41 @@ describe('OcSignIn · a pasted signature ochk.io answers takes a new message', (
     });
 
     it('with no new message to be had, goes back to the address, whose next press fetches one', async () => {
-        const { issued } = wallet([{ status: 503, body: { ok: false, reason: 'key_unread' } }], 1);
+        const { issued } = wallet([{ status: 503, body: { ok: false, reason: 'key_unread' } }], [2]);
         await getMessage();
         await signWith(SIG);
         expect(issued()).toBe(2);
         expect(screen.queryByLabelText('Message to sign')).toBeNull();
-        expect(screen.getByLabelText('Bitcoin address')).toHaveProperty('value', ADDR);
+        const field = screen.getByLabelText('Bitcoin address');
+        expect(field).toHaveProperty('value', ADDR);
+        expect(document.activeElement).toBe(field);
         expect(screen.getByRole('alert').textContent).toMatch(/Wait a minute, then try again\./);
+        // Then a press fetches one, which is the first on show: no word of a new message.
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /Get the message to sign/ }));
+        });
+        expect(screen.getByLabelText('Message to sign')).toHaveProperty('value', 'sign this 3');
+        expect(screen.queryByText(NEW)).toBeNull();
+    });
+
+    it('after key_held, goes back to the address and fetches no message: it answers them all', async () => {
+        const { posts, issued } = wallet([{ status: 401, body: { ok: false, reason: 'key_held' } }]);
+        await getMessage();
+        await signWith(SIG);
+        expect(issued()).toBe(1);
+        expect(posts).toHaveLength(1);
+        expect(screen.queryByLabelText('Message to sign')).toBeNull();
+        expect(screen.queryByText(NEW)).toBeNull();
+        const field = screen.getByLabelText('Bitcoin address');
+        expect(field).toHaveProperty('value', ADDR);
+        expect(document.activeElement).toBe(field);
+        expect(screen.getByRole('alert').textContent).toMatch(
+            /orangecheck holds its key or retired it.*Use an address whose key you hold\./
+        );
     });
 
     it('a new address starts plain: no word of a new message', async () => {
-        wallet([{ status: 401, body: { ok: false, reason: 'key_held' } }]);
+        wallet([{ status: 401, body: { ok: false, reason: 'sig_invalid' } }]);
         await getMessage();
         await signWith(SIG);
         expect(screen.getByText(NEW)).toBeTruthy();
