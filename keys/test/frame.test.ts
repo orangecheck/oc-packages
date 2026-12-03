@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sha256 } from '@noble/hashes/sha2';
 
-import { fromHex, toB64url, utf8 } from '../src/bytes';
+import { fromB64url, fromHex, toB64url, utf8 } from '../src/bytes';
 import { identityKeys } from '../src/derive';
 import {
     FINISH_CHALLENGE_MIN,
@@ -23,6 +23,7 @@ import {
     readHandoverPoll,
     readLockChange,
     readLockFinished,
+    readSignStart,
     readStoredCopy,
     reasonWord,
     sameCopy,
@@ -97,6 +98,7 @@ describe('the requests', () => {
                 abandon: '/api/auth/keys/takeover/abandon',
             },
             lock: { start: '/api/auth/keys/lock/start', finish: '/api/auth/keys/lock/finish', abandon: '/api/auth/keys/lock/abandon' },
+            sign: { ticket: '/api/auth/keys/sign/ticket', start: '/api/auth/keys/sign/start' },
         });
     });
 });
@@ -333,6 +335,79 @@ describe('the lock', () => {
         expect(readLockFinished({ ...done, state: 'taken_over' }, 'cred')).toBeNull();
         expect(readLockFinished({ ...done, another_device: undefined }, 'cred')).toBeNull();
         expect(readLockFinished(null, 'cred')).toBeNull();
+    });
+});
+
+describe('sign', () => {
+    const OPENER = 'https://chat.ochk.io';
+    const SIGN_EXPECT = { ...EXPECT, opener: OPENER };
+    const CHALLENGE = Uint8Array.from({ length: 32 }, (_, i) => i);
+    /** sign start's answer as the phase 2 note (section 4.2) has ochk.io build it. */
+    const start = (): Any => ({
+        ok: true,
+        sign_id: ID,
+        purpose: 'device_bind',
+        opener: OPENER,
+        did_oc: DID,
+        address: ADDRESS,
+        copies: [{ credential_id: COPY.credential_id, transports: ['internal'], copy: { ...COPY } }],
+        get: { challenge: toB64url(CHALLENGE) },
+    });
+
+    it('has its own routes, which no takeover or lock route shares', () => {
+        const all = Object.values(FRAME_ROUTES).flatMap((r) => Object.values(r));
+        expect(new Set(all).size).toBe(all.length);
+    });
+
+    it('reads start, each copy with its credential id’s bytes, and the unlock’s challenge', () => {
+        expect(readSignStart(start(), SIGN_EXPECT, 'device_bind')).toEqual({
+            ok: true,
+            start: {
+                sign_id: ID,
+                purpose: 'device_bind',
+                opener: OPENER,
+                did_oc: DID,
+                address: ADDRESS,
+                copies: [{ id: fromB64url(COPY.credential_id!), credential_id: COPY.credential_id, transports: ['internal'], copy: COPY }],
+                challenge: CHALLENGE,
+            },
+        });
+    });
+
+    it('is wrong_account for another account, and wrong_opener for a ticket issued to another origin', () => {
+        expect(readSignStart(start(), { ...SIGN_EXPECT, address: OTHER }, 'device_bind')).toEqual({ ok: false, reason: 'wrong_account' });
+        expect(readSignStart(start(), { ...SIGN_EXPECT, opener: 'https://vault.ochk.io' }, 'device_bind')).toEqual({
+            ok: false,
+            reason: 'wrong_opener',
+        });
+    });
+
+    const bent: [string, (c: Any) => void][] = [
+        ['no opener', (c) => delete c.opener],
+        ['an opener with a path', (c) => (c.opener = `${OPENER}/`)],
+        ['an opener that is not a URL', (c) => (c.opener = 'chat.ochk.io')],
+        ['another purpose than the one asked', (c) => (c.purpose = 'device_revoke')],
+        ['a sign id that is not a uuid', (c) => (c.sign_id = 'x')],
+        ['a did that is not a did:oc', (c) => (c.did_oc = 'did:key:z6Mk')],
+        ['an address that is not mainnet P2WPKH', (c) => (c.address = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx')],
+        ['no get', (c) => delete c.get],
+        ['a challenge of 15 bytes', (c) => (c.get.challenge = toB64url(CHALLENGE.slice(0, 15)))],
+        ['no copies', (c) => (c.copies = [])],
+        ['a phrase copy', (c) => (c.copies[0].copy.method = 'phrase')],
+        ['a copy for another address', (c) => (c.copies[0].copy.address = OTHER)],
+    ];
+    for (const [name, bend] of bent) {
+        it(`is attempt_invalid for ${name}`, () => {
+            const c = start();
+            bend(c);
+            expect(readSignStart(c, SIGN_EXPECT, 'device_bind')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        });
+    }
+
+    it('never throws on what JSON.parse could give', () => {
+        for (const v of [undefined, null, 0, 'x', [], [start()], { ...start(), copies: null, get: 1 }]) {
+            expect(readSignStart(v, SIGN_EXPECT, 'device_bind')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
     });
 });
 

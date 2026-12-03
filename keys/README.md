@@ -980,6 +980,48 @@ reads no environment: the caller passes its own flag value.
     an empty surface, or a judge or log that is not a function is a
     TypeError.
 
+## §11 Signing for a page
+
+After a takeover, a page can ask the key window to sign one of three texts
+with the identity address. The window opens the key with a lock passkey and
+hands the signature back to the page. Nothing else crosses: the page gives a
+ticket and the text it built, and the window gives back a signature over a
+text from a closed set.
+
+| purpose | who may ask | the text |
+|---|---|---|
+| `reproof` | ochk.app (the row's `parent`) | OC Attest SPEC A.1 `orangecheck-auth`: the account's address, `audience` its did:oc, `purpose: sudo`, no other extension, at most ten minutes long, not expired, issued no more than two minutes ahead |
+| `device_bind` | a `signers` origin (chat.ochk.io, vault.ochk.io) | OC Lock §3.2 v3 (`oc-lock:device-bind:v3`): the account's address, `device_pk` and `nostr_pk` as 64 lowercase hex, `device_id` as 32, `created_at` within ten minutes of the window's clock |
+| `device_revoke` | a `signers` origin | OC Lock §3.5 v2 (`oc-lock:device-revoke:v2`): the account's address, `device_id` as 32 lowercase hex, `revoked_at` within ten minutes |
+
+Each text ends in one LF and has no other line.
+
+- **`signable(purpose, text, { didOc, address, now })`** checks a text
+  against that set; `now` is Unix milliseconds. It answers `purpose_refused`
+  for another purpose and `text_refused` for any other text.
+- **`signFor(purpose, text, key, ctx)`** also refuses a key of another
+  address (`wrong_account`). Otherwise it returns `signMessage`'s signature
+  over the text's bytes.
+- **`@orangecheck/keys/page`** holds the page's side. It imports nothing.
+  - `signRequest` builds the message; `readSignRequest` is the window's read
+    of it.
+  - `readSignAnswer` reads the window's steps (`ready`, `unlock`, `signing`)
+    and its answer. A signature by another address reads as
+    `wrong_account`.
+  - `mayAsk(opener, purpose)` gives who may ask for what.
+  - The reason words: the window's own (`SIGN_REFUSALS`) and ochk.io's,
+    which it passes on (`SIGN_PASSED_REASONS`).
+- **ochk.io's side** is in `FRAME_ROUTES.sign` (`ticket`, `start`).
+  `readSignStart` reads start's answer: the account's lock copies, the
+  unlock's challenge, and `opener`, the origin the ticket was issued to. It
+  answers `wrong_opener` when that is not the window's opener.
+
+Vectors `kg01` (accepted, with their signatures) and `kg02` (each refusal
+alone) are in `keys-v1.json`. keys' tests rebuild every accepted text with
+the builders the pages use, sdk `issueChallenge` and lock-device
+`buildBindingStatement` and `buildRevocationStatement`, so a builder that
+drifts fails here.
+
 ## Using it
 
 ```ts
