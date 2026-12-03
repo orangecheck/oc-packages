@@ -77,6 +77,11 @@ const SIGNIN_ERRORS: Record<string, string> = {
     challenge_mismatch:
         'That sign-in message changed after it was issued. Get a new one and sign it again.',
     mainnet_only: 'Sign in with a mainnet Bitcoin address.',
+    // OC Attest KEY-HOLDER §8, where the host judges who holds the signing key.
+    key_held:
+        "As this address's records stand, orangecheck holds its key or retired it, so a signature from it can't show it's you. Use an address whose key you hold.",
+    key_unread:
+        "We couldn't check who holds this address's key just now. Wait a minute, then try again.",
     cross_site_blocked: 'Your browser blocked this request. Reload the page and try again.',
     rate_limited: 'Too many tries. Wait a minute, then try again.',
     invalid_email: "That email address doesn't look right.",

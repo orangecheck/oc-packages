@@ -9,6 +9,13 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added
+
+- Sign-in and the Bitcoin link form say ochk.io's `key_held` and `key_unread`
+  in words: the answers it gives, under its key-holder rule (OC Attest
+  KEY-HOLDER §8), for an address whose key orangecheck holds or retired, and
+  for one whose records did not load.
+
 ## [2.53.0] — 2026-11-26
 
 ### Added

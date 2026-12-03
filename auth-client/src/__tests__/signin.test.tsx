@@ -53,6 +53,17 @@ describe('humanSigninError', () => {
         expect(humanSigninError('verify_failed_401', 'wallet')).not.toMatch(/_/);
     });
 
+    it("says ochk.io's key-holder answers, at sign-in and at the link form", () => {
+        for (const step of ['challenge', 'submit'] as const) {
+            expect(humanSigninError('key_held', 'wallet', step)).toMatch(
+                /orangecheck holds its key or retired it.*Use an address whose key you hold\./
+            );
+            expect(humanSigninError('key_unread', 'wallet', step)).toMatch(
+                /couldn't check who holds this address's key.*Wait a minute, then try again\./
+            );
+        }
+    });
+
     it('passes a sentence through', () => {
         expect(humanSigninError('Your session ended.', 'wallet')).toBe('Your session ended.');
     });
@@ -268,6 +279,22 @@ describe('OcSignIn · the auth host refuses the address or the signed text', () 
         expect(screen.getByRole('alert').textContent).toBe(
             'That sign-in message changed after it was issued. Get a new one and sign it again.'
         );
+    });
+
+    it.each([
+        [401, 'key_held', /orangecheck holds its key or retired it/],
+        [503, 'key_unread', /Wait a minute, then try again\./],
+    ])('a signature answered %i %s says so in words', async (status, reason, words) => {
+        wallet(
+            { status: 200, body: { message: 'sign this', nonce: 'n1' } },
+            { status, body: { ok: false, reason } }
+        );
+        await askForMessage();
+        fireEvent.change(screen.getByLabelText('Signature'), { target: { value: 'AkcwRAIgXk3o9vTq0b1c2d3e4f5g6h7i8j9kAiBvOvnMEzFhPq' } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /Sign me in/ }));
+        });
+        expect(screen.getByRole('alert').textContent).toMatch(words);
     });
 });
 
