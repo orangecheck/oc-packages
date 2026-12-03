@@ -254,9 +254,9 @@
     "@orangecheck/stamp-core" "^1.0.0"
 
 "@orangecheck/vote-core@^3.0.1":
-  version "3.0.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/vote-core/-/vote-core-3.0.1.tgz#77fc39d9fa6f0233a860df0569430dc11254f775"
-  integrity sha512-SjqSac3ZPxzs5Cq1vvI7JDTL/k22UMKKaOWjL598vhzkTpoOT90ivw3ZK5L8sk7ULuMqOokxRLpSTWjox4rJAw==
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/vote-core/-/vote-core-3.1.0.tgz#0bff39bb8cfaa25bacd5a28d02e4f2d3ca1c6e71"
+  integrity sha512-ht1M8+3MWppad+1nQJHPHFnFXqx16TwkMyM5UKZjsGqdyBakvTaAT5DW29na5ZLShB1vCq4khiIGdjIUKY5HzQ==
   dependencies:
     "@noble/curves" "^1.9.7"
     "@noble/hashes" "^1.5.0"
