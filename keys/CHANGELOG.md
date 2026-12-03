@@ -20,6 +20,10 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   - `@orangecheck/keys/page`, a new entry that imports nothing, holds the
     page's request and answer, the purposes each opener may ask, and the
     reason words.
+  - It also holds the page's side of the handshake with the key page
+    (`openKeysWindow`, `watchClosed`, `connectFrame`, `isFrameReady`,
+    `readFrameMessage`, `KEYS_PROTOCOL`), as ochk.app has run it since the
+    takeover, so ochk.app and wallet-adapter share one copy.
   - `FRAME_ROUTES.sign` names ochk.io's ticket and start routes, and
     `readSignStart` reads start's answer, its `opener` included.
   - Vectors `kg01` and `kg02`.

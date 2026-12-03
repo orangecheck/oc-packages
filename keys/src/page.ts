@@ -136,3 +136,163 @@ export function readSignAnswer(v: unknown, expect: { id: string; address: string
     if (v.ok === false && typeof v.reason === 'string' && WORD.test(v.reason)) return { ok: false, reason: v.reason };
     return null;
 }
+
+// The page's side of the handshake with the key page, framed or in a window (README §9): one `ready` from the key
+// page's own window at its own origin, one `connect` back with a private port, then the request and its answers on
+// that port. ochk.app and wallet-adapter run this same code, so neither can drift from the key page alone.
+
+/** The handshake's version, in every `ready` and `connect`. */
+export const KEYS_PROTOCOL = 1;
+
+/** A `ready` counts only from the key page's own window, at its own origin. */
+export function isFrameReady(
+    e: { origin: string; source: unknown; data: unknown },
+    frameOrigin: string,
+    frameWindow: unknown
+): boolean {
+    if (e.origin !== frameOrigin || frameWindow == null || e.source !== frameWindow) return false;
+    const d = e.data as Record<string, unknown> | null;
+    return !!d && typeof d === 'object' && d.oc_keys === KEYS_PROTOCOL && d.type === 'ready';
+}
+
+export type FrameMessage =
+    | { kind: 'resize'; height: number }
+    | { kind: 'progress'; step: string }
+    | { kind: 'answer'; answer: Record<string, unknown> & { ok: boolean } };
+
+/** The frame's own height, kept to what a page can hold. */
+const MIN_HEIGHT = 96;
+const MAX_HEIGHT = 1600;
+
+/** One message on the port, for the request `id`; null for anything else. */
+export function readFrameMessage(data: unknown, id: string): FrameMessage | null {
+    if (!isObject(data)) return null;
+    if (data.event === 'resize') {
+        const h = data.height;
+        if (typeof h !== 'number' || !Number.isFinite(h)) return null;
+        return { kind: 'resize', height: Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(h))) };
+    }
+    if (data.id !== id) return null;
+    if (typeof data.progress === 'string') return { kind: 'progress', step: data.progress };
+    if (typeof data.ok === 'boolean') return { kind: 'answer', answer: data as Record<string, unknown> & { ok: boolean } };
+    return null;
+}
+
+/** Where the page hears the key page's `ready`: its own window. */
+export interface FrameHost {
+    addEventListener(type: 'message', f: (e: MessageEvent) => void): void;
+    removeEventListener(type: 'message', f: (e: MessageEvent) => void): void;
+}
+
+/** The key page's window, as the page holds it now: null before it loads. */
+export type FrameWindow = {
+    postMessage(message: unknown, targetOrigin: string, transfer: Transferable[]): void;
+} | null;
+
+export interface FrameRun {
+    host: FrameHost;
+    frame: () => FrameWindow;
+    /** The key page's origin: the row's frame. */
+    origin: string;
+    /** The operation and its fields: `{op: 'takeover', ticket, expect}`, or a `signRequest` without its id. */
+    request: Readonly<Record<string, unknown>> & { op: string };
+    theme: () => 'light' | 'dark' | null;
+    id: string;
+    on: {
+        resize(height: number): void;
+        step(step: string): void;
+        answer(answer: Record<string, unknown> & { ok: boolean }): void;
+    };
+}
+
+/** The key page's window: one name, so a second attempt reuses it, sized for the passkey prompts. */
+export const KEYS_WINDOW_NAME = 'oc-keys';
+export const KEYS_WINDOW_FEATURES = 'popup,width=480,height=680';
+
+/**
+ * Opens the key page top-level, on the person's click; null when the browser blocked it. Never with noopener or
+ * noreferrer: the key page talks only to the window that opened it.
+ */
+export function openKeysWindow(
+    w: { open(url: string, target: string, features: string): Window | null },
+    origin: string
+): Window | null {
+    return w.open(`${origin}/`, KEYS_WINDOW_NAME, KEYS_WINDOW_FEATURES);
+}
+
+/** Calls `closed` once, when `win` has closed. Returns the stop. */
+export function watchClosed(win: { closed: boolean }, closed: () => void, every = 500): () => void {
+    const t = setInterval(() => {
+        if (!win.closed) return;
+        clearInterval(t);
+        closed();
+    }, every);
+    return () => clearInterval(t);
+}
+
+export interface FrameLink {
+    /** Cancels an unanswered request and closes the port at once: for unmounting. */
+    stop(): void;
+    /**
+     * Asks the key page to cancel and keeps the port open for its answer, so it can end the attempt at ochk.io
+     * before it goes. Answers `cancelled` itself if the key page never connected, or has not answered within
+     * `within` ms.
+     */
+    cancel(within: number): void;
+}
+
+/**
+ * Connects to the key page on its first `ready` from its own window and origin, sends `request` over a private
+ * port, and routes what comes back. Later `ready`s are ignored.
+ */
+export function connectFrame(run: FrameRun): FrameLink {
+    let port: MessagePort | null = null;
+    let answered = false;
+    let cancelSent = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onMessage = (e: MessageEvent) => {
+        const frame = run.frame();
+        if (!isFrameReady(e, run.origin, frame)) return;
+        const channel = new MessageChannel();
+        port = channel.port1;
+        port.onmessage = (m: MessageEvent) => {
+            const msg = readFrameMessage(m.data, run.id);
+            if (!msg) return;
+            if (msg.kind === 'resize') run.on.resize(msg.height);
+            else if (answered) return;
+            else if (msg.kind === 'progress') run.on.step(msg.step);
+            else {
+                answered = true;
+                clearTimeout(timer);
+                run.on.answer(msg.answer);
+            }
+        };
+        frame!.postMessage({ oc_keys: KEYS_PROTOCOL, type: 'connect', theme: run.theme() }, run.origin, [channel.port2]);
+        port.postMessage({ ...run.request, id: run.id });
+        run.host.removeEventListener('message', onMessage);
+    };
+    run.host.addEventListener('message', onMessage);
+    const giveUp = () => {
+        if (answered) return;
+        answered = true;
+        port?.close();
+        run.on.answer({ ok: false, reason: 'cancelled' });
+    };
+    return {
+        stop() {
+            run.host.removeEventListener('message', onMessage);
+            clearTimeout(timer);
+            if (port && !answered && !cancelSent) port.postMessage({ id: run.id, op: 'cancel' });
+            answered = true;
+            port?.close();
+        },
+        cancel(within) {
+            run.host.removeEventListener('message', onMessage);
+            if (answered || cancelSent) return;
+            if (!port) return giveUp();
+            cancelSent = true;
+            port.postMessage({ id: run.id, op: 'cancel' });
+            timer = setTimeout(giveUp, within);
+        },
+    };
+}
