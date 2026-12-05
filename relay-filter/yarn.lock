@@ -229,9 +229,9 @@
     "@noble/hashes" "^1.8.0"
 
 "@orangecheck/sdk@^1.25.0":
-  version "1.28.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.28.0.tgz#afb50dd0311c23f4923a628221e55e4fe4b5cd73"
-  integrity sha512-spJYChKj/aeANrUTcywiMVPpxHZf+FUBfN8E+lVkKDD/0Wzs8AzytqGl7IEkx6rJ+vpYmbv+t9DvKK49wjl7rQ==
+  version "1.29.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.29.0.tgz#5e9ffe00c4f52c23d3e1aab1b5f42bdbcd5d428f"
+  integrity sha512-YG5C2qpXGUDksKXawv3Jm9JRzpBeVACmSqF9XNnQYaIx2I/nd0PvduS9B6hZPbEUExpPcZD8ELg6XDiGoDp9Fg==
   dependencies:
     "@noble/curves" "^2.2.0"
     "@noble/hashes" "^1.5.0"

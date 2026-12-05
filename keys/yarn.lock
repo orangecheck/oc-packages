@@ -236,11 +236,11 @@
   integrity sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==
 
 "@orangecheck/auth-core@^2.35.0":
-  version "2.36.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/auth-core/-/auth-core-2.36.0.tgz#09308b1f3f111278f7ac9d41231f8cb24221af57"
-  integrity sha512-JIvJ6ebtE57U5Clxgv9xNFKxiftjov8eQlRlHNZvj/A8hTbH3orN/L/P6YCmjpZBgo2UjXD0GzKshTC8fVry+g==
+  version "2.37.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/auth-core/-/auth-core-2.37.0.tgz#71cf9b50cec95f64fec1ba479b5a321108cb7f17"
+  integrity sha512-2ZECZS0XsTEdJOx1TymYPz0wdqcf+FZ3vObQjJk13xLAkG3DiUga14MVs3+in4CiAdzVoE0HJ5nKk/TAUaYocQ==
   dependencies:
-    "@orangecheck/stamp-core" "1.4.0"
+    "@orangecheck/stamp-core" "1.5.0"
     jose "^6.2.2"
 
 "@orangecheck/bip322@^1.2.0":
@@ -278,9 +278,9 @@
     "@noble/hashes" "^1.8.0"
 
 "@orangecheck/sdk@^1.28.0":
-  version "1.28.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.28.0.tgz#afb50dd0311c23f4923a628221e55e4fe4b5cd73"
-  integrity sha512-spJYChKj/aeANrUTcywiMVPpxHZf+FUBfN8E+lVkKDD/0Wzs8AzytqGl7IEkx6rJ+vpYmbv+t9DvKK49wjl7rQ==
+  version "1.29.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.29.0.tgz#5e9ffe00c4f52c23d3e1aab1b5f42bdbcd5d428f"
+  integrity sha512-YG5C2qpXGUDksKXawv3Jm9JRzpBeVACmSqF9XNnQYaIx2I/nd0PvduS9B6hZPbEUExpPcZD8ELg6XDiGoDp9Fg==
   dependencies:
     "@noble/curves" "^2.2.0"
     "@noble/hashes" "^1.5.0"
@@ -289,7 +289,14 @@
     "@scure/base" "^1.1.9"
     buffer "^6.0.3"
 
-"@orangecheck/stamp-core@1.4.0", "@orangecheck/stamp-core@^1.0.0":
+"@orangecheck/stamp-core@1.5.0":
+  version "1.5.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.5.0.tgz#b9a822c15a290aab24d511e936406a6507aa369b"
+  integrity sha512-DyDWbcSFwax7VpdP0GePTA5DlBfx2OsO9s8EgiIakUa+G04zt3Tn36X6DQopP7Mf/JikKfhyEKyMq3llhub1Tg==
+  dependencies:
+    "@noble/hashes" "^1.5.0"
+
+"@orangecheck/stamp-core@^1.0.0":
   version "1.4.0"
   resolved "https://registry.yarnpkg.com/@orangecheck/stamp-core/-/stamp-core-1.4.0.tgz#7991ab7b2af1cd178b13e44cd30ba8534d1e58b3"
   integrity sha512-bewIib2F0hNWHM9iwtXH9B/MyE7HG0wKwLalqNqnylbz3ZxpMD6CyWqpH5s3sbOa+euWT4MXPzh23GDWorM7dw==
@@ -805,9 +812,9 @@ ieee754@^1.2.1:
   integrity sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==
 
 jose@^6.2.2:
-  version "6.2.18"
-  resolved "https://registry.yarnpkg.com/jose/-/jose-6.2.18.tgz#81428d8ed8f7fc9332025836b4ec2d4365a67afb"
-  integrity sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==
+  version "6.2.19"
+  resolved "https://registry.yarnpkg.com/jose/-/jose-6.2.19.tgz#c7a81823ad688f0291bcc34ce72b4719d0d0a2c7"
+  integrity sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==
 
 joycon@^3.1.1:
   version "3.1.1"
