@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-06
+
 ### Added
 
 - The `orangecheck` adapter: the account's own passkey signs an OC Lock device
