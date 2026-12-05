@@ -915,10 +915,10 @@
   resolved "https://registry.yarnpkg.com/@orangecheck/mark/-/mark-0.4.0.tgz#3a3ebf7696f03b07712510a0aba6ae498eaf6a0d"
   integrity sha512-BOzoMpXZ7hRI+MyTMTuMwzQGJ4qqo8N6WyYa+LYhK3uA96YCyh+xqQsPVOGEcb+r4f33mPowX4JqWwiWxXihgg==
 
-"@orangecheck/me-client@^0.66.0":
-  version "0.66.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.66.0.tgz#93237f56e8832874dff3fafaf2a588374ec81c13"
-  integrity sha512-750x9TyE6UQqgbml2f6cIaTu2Y1CATfBEldj0Rb26GJJgDwiwNbo2pK5z8ZyNhlDbJHPfjnsWUTKGCCJM+XrqA==
+"@orangecheck/me-client@^0.68.0":
+  version "0.68.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.68.0.tgz#5bf801124db896a1945552c8742765df810488bc"
+  integrity sha512-qbuI/A76jy/vCQTUReZ+AMpQ3SfDMCo1O9ds1DmhrrN9GMAKAnLdBWp1Xal906kmHV40taysXtAYuEi0nlF0SQ==
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
