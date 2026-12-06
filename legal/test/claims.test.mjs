@@ -74,6 +74,12 @@ const BANNED = [
     [/charter publishes the operator key of each seated guardian, and nothing else/i, 'the operator registry also publishes every accepted key and when it was accepted'],
     [/what an auditor would find|every record orangecheck stores|a full account of what orangecheck stores/i, 'the stored-data list names records; it does not claim to be complete'],
     [/none enables fund movement|none of it lets orangecheck sign on your behalf/i, 'orangecheck holds keys for email, Google and GitHub sign-in, named under custody'],
+    // ochk.io makes and holds an identity key for each account made without a wallet (own keys 1a).
+    [/non-custodial/i, 'ochk.io holds an identity key for each account made without a Bitcoin wallet'],
+    [/never take custody of your Bitcoin or keys/i, 'ochk.io holds an identity key for each account made without a Bitcoin wallet'],
+    [/no access to private keys/i, 'ochk.io holds an identity key, sealed'],
+    [/never a password, a private key/i, 'ochk.io holds an identity key, sealed'],
+    [/We cannot recover lost keys/i, 'ochk.io holds an identity key until it ends'],
     [/Drop manifests, which name no one/i, "a drop's manifest names the site's project and its amounts"],
     [/up to three cookies of its own|two cookies of its own/i, 'ochk.app sets up to nine cookies of its own, besides oc_logo'],
     [/Page analytics use orangecheck’s own counter at insights\.ochk\.io/i, 'ochk.app also loads overlook.technology’s counter'],
@@ -519,10 +525,11 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // Each note names every change to what is kept or who sees it (site-attest, 2026-10-31).
     const notes = {
         www: {
-            first: '8 December',
-            updated: '2026-12-08',
-            lead: /^\*\*What changed, 8 October to 8 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./,
+            first: '9 December',
+            updated: '2026-12-09',
+            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet\./,
             facts: [
+                "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it",
                 'our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
                 'the owner consoles, analytics.ochk.io and vault.ochk.io',
@@ -577,6 +584,8 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // ochk.io, me.ochk.io and vault.ochk.io, so each policy gets a 20 November note and date.
     // 0.7.38 names blockstream.info, which ochk.io's server now asks about a backing coin, so ochk.io's
     // policy gets an 8 December note and date.
+    // 0.7.39 says ochk.io makes and holds an identity key for each account made without a wallet,
+    // which changes what is kept and who sees it, so ochk.io's policy gets a 9 December note and date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
     for (const [site, { first, facts, updated = '2026-11-20', lead: heading = NOVEMBER }] of Object.entries(notes)) {
         const doc = buildDoc(site, 'privacy');
@@ -590,6 +599,33 @@ test('each privacy policy opens with a dated note of what changed, newest first'
         for (const f of facts) assert.ok(text.includes(f), `${site}: ${f}`);
         assert.equal(doc.updated, updated, site);
     }
+});
+
+test('ochk.io terms and privacy say orangecheck holds an identity key that signs one record and holds no money', () => {
+    const terms = DOCS.find(([n]) => n === 'www/terms')[1];
+    for (const rx of [
+        /What changed, 9 December 2026\. ochk\.io now makes and holds an identity key for each account made without a Bitcoin wallet/,
+        /orangecheck holds that key\. That is custody of a key, and we say so here and in a public record/,
+        /It signs one record and nothing else\./,
+        /It is not a wallet\. orangecheck never pays money to its address\. Do not send money to it/,
+        /never on the servers or in the database that run ochk\.io, so nothing there can open it/,
+        /Its records are public and permanent\./,
+        /We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account[^.]*\. Our database backups keep their copy of the sealed secret until they expire\./,
+    ]) {
+        assert.match(terms, rx);
+    }
+    const privacy = DOCS.find(([n]) => n === 'www/privacy')[1];
+    for (const rx of [
+        /identity key if your account was made without a Bitcoin wallet/,
+        /its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly\.io, never on ochk\.io's servers/,
+        /identity key records ochk\.io publishes each binding and each record that retires one to the Nostr relays relay\.ochk\.io, nos\.lol, relay\.primal\.net, nostr\.mom and nostr\.oxtr\.dev/,
+        /never a password, a seed phrase, or a wallet’s private key; an identity key’s secret is kept only sealed/,
+        /your identity key’s binding and the record that retires it, which are public and name your did:oc/,
+    ]) {
+        assert.match(privacy, rx);
+    }
+    const app = DOCS.find(([n]) => n === 'me/terms')[1];
+    assert.match(app, /ochk\.io also holds an identity key for an account made without a Bitcoin wallet\./);
 });
 
 test('vault privacy says an emailed invite keeps your address and carries the team key only sealed', () => {

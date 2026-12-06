@@ -26,7 +26,7 @@ import {
 } from './clauses';
 
 const COMMERCIAL_NOTE =
-    '**OC Vault is a commercial product operated by OrangeCheck**, available at vault.ochk.io. It is distinct from the non-custodial OrangeCheck protocol sites; the Terms at [ochk.io/terms](https://ochk.io/terms) do not govern OC Vault. These Terms do.';
+    '**OC Vault is a commercial product operated by OrangeCheck**, available at vault.ochk.io. It is distinct from the OrangeCheck protocol sites; the Terms at [ochk.io/terms](https://ochk.io/terms) do not govern OC Vault. These Terms do.';
 
 const terms: DocSpec = {
     kind: 'terms',
@@ -38,7 +38,7 @@ const terms: DocSpec = {
     metaDescription:
         'Terms of service for OC Vault (vault.ochk.io): an end-to-end-encrypted secrets vault. Client-side encryption, on-chain Bitcoin payment, no fund custody.',
     effective: '2026-05-15',
-    updated: '2026-10-08',
+    updated: '2026-12-09',
     preamble: [
         {
             kind: 'callout',

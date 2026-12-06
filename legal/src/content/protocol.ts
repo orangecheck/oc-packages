@@ -1,9 +1,10 @@
 /**
  * @orangecheck/legal — `protocol` profile.
  *
- * The non-custodial family: the ochk.io umbrella, the six verb sites
+ * The protocol family: the ochk.io umbrella, the six verb sites
  * (attest, lock, vote, stamp, agent, pledge), the docs at ochk.io/docs, and
- * analytics.ochk.io. Free, no money movement, no custody. This is a refresh
+ * analytics.ochk.io. Free, no money movement, no custody of funds; ochk.io holds
+ * one key per wallet-less account, its identity key, which holds no money. This is a refresh
  * of the long-standing ochk.io documents — narrowed so it no longer purports
  * to govern the commercial products, which now carry their own Terms.
  */
@@ -26,7 +27,7 @@ import {
 } from './clauses';
 
 const COMMERCIAL_SCOPE_NOTE =
-    'These Terms govern the **non-custodial** OrangeCheck family: [ochk.io](https://ochk.io), including its documentation at [ochk.io/docs](https://ochk.io/docs); the verb sites — OC Attest, OC Lock, OC Vote, OC Stamp, OC Agent, OC Pledge; and [chat.ochk.io](https://chat.ochk.io), [cosign.ochk.io](https://cosign.ochk.io), [btc.ochk.io](https://btc.ochk.io) and [globe.ochk.io](https://globe.ochk.io). The commercial products **ochk.app** and **vault.ochk.io** each publish their own Terms; these Terms do not govern your use of those products.';
+    'These Terms govern the OrangeCheck protocol family, which never holds your money: [ochk.io](https://ochk.io), including its documentation at [ochk.io/docs](https://ochk.io/docs); the verb sites — OC Attest, OC Lock, OC Vote, OC Stamp, OC Agent, OC Pledge; and [chat.ochk.io](https://chat.ochk.io), [cosign.ochk.io](https://cosign.ochk.io), [btc.ochk.io](https://btc.ochk.io) and [globe.ochk.io](https://globe.ochk.io). The commercial products **ochk.app** and **vault.ochk.io** each publish their own Terms; these Terms do not govern your use of those products.';
 
 const terms: DocSpec = {
     kind: 'terms',
@@ -36,10 +37,14 @@ const terms: DocSpec = {
         'These Terms govern your access to and use of the OrangeCheck website, protocol reference sites, and documentation. By using OrangeCheck, you agree to be bound by these Terms.',
     metaTitle: 'Terms of Service — OrangeCheck',
     metaDescription:
-        'The terms and conditions for using OrangeCheck. Non-custodial service provided as-is. You are responsible for your wallet and private keys.',
+        'The terms and conditions for using OrangeCheck. Provided as-is, and never holds your money. You are responsible for your wallet and private keys.',
     effective: '2025-09-30',
-    updated: '2026-10-29',
+    updated: '2026-12-09',
     preamble: [
+        {
+            kind: 'callout',
+            text: '**What changed, 9 December 2026.** ochk.io now makes and holds an identity key for each account made without a Bitcoin wallet. The key signs one public record and nothing else, and holds no money: see [identity keys](#identity-keys).',
+        },
         {
             kind: 'callout',
             emphatic: true,
@@ -56,7 +61,7 @@ const terms: DocSpec = {
                 { kind: 'subhead', text: 'what orangecheck does' },
                 {
                     kind: 'para',
-                    text: 'OrangeCheck is a family of **non-custodial** protocols and reference tools that let you create cryptographic proof-of-stake artifacts using Bitcoin message signatures (BIP-322), bind self-asserted handles to them, optionally publish them to decentralized Nostr relays, and discover and verify artifacts created by others.',
+                    text: 'OrangeCheck is a family of protocols and reference tools that let you create cryptographic proof-of-stake artifacts using Bitcoin message signatures (BIP-322), bind self-asserted handles to them, optionally publish them to decentralized Nostr relays, and discover and verify artifacts created by others.',
                 },
                 {
                     kind: 'para',
@@ -66,16 +71,16 @@ const terms: DocSpec = {
                 {
                     kind: 'bullets',
                     items: [
-                        'Take custody of your Bitcoin, private keys, or wallet credentials',
+                        'Take custody of your Bitcoin, or of your wallet’s private keys or credentials (the identity key below is not a wallet)',
                         'Broadcast Bitcoin transactions on your behalf',
                         'Provide financial, investment, or legal advice',
                         'Guarantee the accuracy of blockchain data from third-party sources',
                     ],
                 },
-                { kind: 'subhead', text: 'non-custodial nature' },
+                { kind: 'subhead', text: 'your wallet and keys' },
                 {
                     kind: 'para',
-                    text: '**You are solely responsible for** your wallet, keys, device security, and what you sign. We cannot recover lost keys, reverse signatures, or access your funds.',
+                    text: '**You are solely responsible for** your wallet, keys, device security, and what you sign. We cannot recover your wallet’s keys, reverse signatures, or access your funds. The one key we hold is described under [identity keys](#identity-keys).',
                 },
             ],
         },
@@ -126,6 +131,41 @@ const terms: DocSpec = {
                 {
                     kind: 'para',
                     text: 'If you use sign-in, you are responsible for the security of the device and wallet you sign with. Anyone with your keys can open a session in your name.',
+                },
+                {
+                    kind: 'para',
+                    text: 'An account made without a Bitcoin wallet also gets an identity key, which orangecheck holds: see [identity keys](#identity-keys).',
+                },
+            ],
+        },
+        {
+            id: 'identity-keys',
+            heading: 'identity keys',
+            hint: 'held by orangecheck · signs one record · holds no money',
+            blocks: [
+                {
+                    kind: 'para',
+                    text: "When ochk.io makes an account without a Bitcoin wallet, from an email code, Google or GitHub, or because a site made the account for you, it also makes an **identity key** for that account: a Bitcoin key and a Nostr key, both from one secret. Accounts like that made before 9 December 2026 get one too, with no step from you. **orangecheck holds that key.** That is custody of a key, and we say so here and in a public record.",
+                },
+                {
+                    kind: 'para',
+                    text: "**It signs one record and nothing else.** When the key is made, it signs its **binding**: a record that ties the key's Bitcoin address and Nostr key to your account's `did:oc`, names orangecheck as the key's holder, and says the key signs nothing else, so no signature by it is yours. ochk.io signs the binding too. We sign nothing else with the key: no sign-in, message, transaction or record of any other kind. Nothing about how you sign in changes.",
+                },
+                {
+                    kind: 'para',
+                    text: '**It is not a wallet.** orangecheck never pays money to its address. Do not send money to it: we sign no transaction with the key, so we will not move anything sent there.',
+                },
+                {
+                    kind: 'para',
+                    text: "**How we keep it.** The secret is sealed the moment the key is made, to a key that lives on a separate machine of ours and never on the servers or in the database that run ochk.io, so nothing there can open it. That machine opens a sealed key only to seal it again to a newer key of ours.",
+                },
+                {
+                    kind: 'para',
+                    text: "**Its records are public and permanent.** ochk.io publishes the binding to Nostr relays, ours and others', and timestamps it on Bitcoin through OpenTimestamps calendars (the [Privacy policy](/privacy) names them). Anyone can read it. It shows your `did:oc` beside the key's address and Nostr key, and a Bitcoin block it was made after, which says roughly when. We cannot withdraw it or delete it from those relays.",
+                },
+                {
+                    kind: 'para',
+                    text: "**When it ends.** We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account (the wallet becomes your identity), when the account is merged into another or deleted, or when we withdraw a binding we made in error. Our database backups keep their copy of the sealed secret until they expire. If its binding was published, we also publish a record that retires it, which is public and permanent like the binding and names your `did:oc` too. The address is never used again.",
                 },
             ],
         },
@@ -200,7 +240,7 @@ const terms: DocSpec = {
                 { kind: 'subhead', text: 'regulatory status · not a money services business' },
                 {
                     kind: 'para',
-                    text: 'The protocol sites do not transmit, transfer, exchange, convert, issue, redeem, or custody any virtual currency, fiat currency, security, or other asset. They sign and verify cryptographic messages; they do not move value. Accordingly, with respect to the protocol sites, OrangeCheck does not hold itself out as a Money Services Business or money transmitter under the U.S. Bank Secrecy Act, a Virtual Asset Service Provider under the FATF Recommendations, a Crypto-Asset Service Provider under the EU MiCA Regulation, a broker-dealer, a payment or e-money institution, a bank, or a regulated identity provider.',
+                    text: 'The protocol sites do not transmit, transfer, exchange, convert, issue, redeem, or custody any virtual currency, fiat currency, security, or other asset. They sign and verify cryptographic messages; they do not move value. An identity key that ochk.io holds signs one public record and is never used to hold or move value. Accordingly, with respect to the protocol sites, OrangeCheck does not hold itself out as a Money Services Business or money transmitter under the U.S. Bank Secrecy Act, a Virtual Asset Service Provider under the FATF Recommendations, a Crypto-Asset Service Provider under the EU MiCA Regulation, a broker-dealer, a payment or e-money institution, a bank, or a regulated identity provider.',
                 },
                 { kind: 'subhead', text: 'use at your own risk' },
                 {
@@ -226,7 +266,7 @@ const terms: DocSpec = {
         miscellaneous,
     ],
     summary:
-        'summary: non-custodial service provided as-is. you are responsible for your wallet and private keys. disputes resolved via binding arbitration. commercial products have their own terms.',
+        'summary: provided as-is, and never holds your money. for an account made without a bitcoin wallet, orangecheck holds an identity key that signs one public record and nothing else. you are responsible for your wallet and private keys. disputes resolved via binding arbitration. commercial products have their own terms.',
 };
 
 const privacy: DocSpec = {
@@ -234,20 +274,21 @@ const privacy: DocSpec = {
     eyebrow: 'privacy',
     title: 'Privacy policy',
     description:
-        'How OrangeCheck handles data and privacy across the non-custodial protocol family. Non-custodial by design, minimal collection, no account required.',
+        'How OrangeCheck handles data and privacy across the protocol family. Holds no money, minimal collection, no account required.',
     metaTitle: 'Privacy Policy — OrangeCheck',
     metaDescription:
-        'How OrangeCheck handles data and privacy. Non-custodial by design, minimal data collection, no account required, privacy-preserving analytics only.',
+        'How OrangeCheck handles data and privacy. Holds no money, minimal data collection, no account required, privacy-preserving analytics only.',
     effective: '2025-09-30',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 8 December 2026.** We corrected this policy where it did not say what is kept or who sees it. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
+                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it." },
                 { k: "8 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "the owner consoles, analytics.ochk.io and vault.ochk.io's, show every email address masked, refuse an email as a search or action subject, and show a whole address only after a written reason is recorded." },
@@ -258,21 +299,21 @@ const privacy: DocSpec = {
         },
         {
             kind: 'callout',
-            text: 'This policy covers the **non-custodial** OrangeCheck family — [ochk.io](https://ochk.io), including its documentation at [ochk.io/docs](https://ochk.io/docs), the six verb sites, and [chat.ochk.io](https://chat.ochk.io), [cosign.ochk.io](https://cosign.ochk.io), [btc.ochk.io](https://btc.ochk.io) and [globe.ochk.io](https://globe.ochk.io). The commercial products ochk.app and vault.ochk.io publish their own privacy policies covering the additional data their products handle.',
+            text: 'This policy covers the OrangeCheck protocol family — [ochk.io](https://ochk.io), including its documentation at [ochk.io/docs](https://ochk.io/docs), the six verb sites, and [chat.ochk.io](https://chat.ochk.io), [cosign.ochk.io](https://cosign.ochk.io), [btc.ochk.io](https://btc.ochk.io) and [globe.ochk.io](https://globe.ochk.io). The commercial products ochk.app and vault.ochk.io publish their own privacy policies covering the additional data their products handle.',
         },
     ],
     sections: [
         {
             id: 'principles',
             heading: 'our principles',
-            hint: 'non-custodial, minimal, transparent',
+            hint: 'no money held, minimal, transparent',
             blocks: [
                 {
                     kind: 'bullets',
                     items: [
                         {
-                            k: 'non-custodial',
-                            v: 'we never take custody of your Bitcoin or keys; cryptographic operations happen in your wallet or browser',
+                            k: 'no money held',
+                            v: 'we never take custody of your Bitcoin or your wallet’s keys; your wallet signs in your wallet or browser. The one key we hold is the identity key of an account made without a wallet, which signs one public record and holds no money',
                         },
                         {
                             k: 'minimal collection',
@@ -297,7 +338,7 @@ const privacy: DocSpec = {
                 {
                     kind: 'bullets',
                     items: [
-                        'No custody of funds and no access to private keys',
+                        'No custody of funds, and no access to your wallet’s private keys',
                         'No account required for the core service',
                         'No selling or renting of personal information, ever',
                         'No targeted advertising and no cross-site tracking',
@@ -327,6 +368,10 @@ const privacy: DocSpec = {
                         {
                             k: 'how you sign in',
                             v: 'a Bitcoin address you prove with a signature (stored as is — it is public on-chain anyway); or, for an email code, Google or GitHub, the verified email address — encrypted at rest, plus a one-way hash of it so we can find your account. For Google or GitHub we also store that provider\'s id for your account, unencrypted, so a changed email still reaches the same account',
+                        },
+                        {
+                            k: 'identity key',
+                            v: "if your account was made without a Bitcoin wallet (see the [Terms](/terms#identity-keys)): the key's Bitcoin address and Nostr public key; two hashes of its public key, so its address is refused as a wallet in every form; its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly.io, never on ochk.io's servers; its binding and the three signatures on it; and each record's OpenTimestamps proof, and when it was published and anchored. Once it ends: why, and the record that retires it. While a job to seal it again to a newer key waits, the job holds a copy of the sealed secret",
                         },
                         {
                             k: 'passkeys',
@@ -360,7 +405,7 @@ const privacy: DocSpec = {
                             k: 'when you first sign in',
                             v: 'OrangeCheck’s operators get an email, sent through our email provider (Resend), naming your `did:oc` and the kind of sign-in you used (a Bitcoin wallet, an email code, Google or GitHub). Notices sent up to and including 29 October 2026 (UTC) also named the identity itself: your Bitcoin address or your email address',
                         },
-                        { k: 'never', v: 'a password, a private key, or a seed phrase' },
+                        { k: 'never', v: 'a password, a seed phrase, or a wallet’s private key; an identity key’s secret is kept only sealed' },
                     ],
                 },
                 { kind: 'subhead', text: 'who at OrangeCheck can see it' },
@@ -388,6 +433,16 @@ const privacy: DocSpec = {
                         {
                             k: 'relay.ochk.io',
                             v: "the Nostr relay we run (strfry on Fly.io, in Frankfurt). Your browser connects to it to read and publish signed records; our sites also publish the same records to public relays run by others (see the Terms). It keeps each record it accepts until the same key replaces it with a newer version or the record's own expiry passes: records are public, copied each day to a public archive on GitHub (where earlier versions stay), and otherwise deleted only after a lawful takedown request, which does not remove the copies elsewhere. Each record is stored with a pseudonym of the IP address it came from, made with a key that is kept only in memory and replaced each UTC day, so the relay can limit how much one source writes; your IP address itself is never stored, and the pseudonym is never served or archived. Our hosting provider (Fly.io) carries each connection to it and handles your IP address to do so, for its own short retention window; we keep no separate copy. Our host's connection logs for the relay can hold your IP address and connection times; they are kept for 7 days.",
+                        },
+                    ],
+                },
+                { kind: 'subhead', text: 'sent from our servers to others' },
+                {
+                    kind: 'bullets',
+                    items: [
+                        {
+                            k: 'identity key records',
+                            v: 'ochk.io publishes each binding and each record that retires one to the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev, where anyone can read them, and sends each record’s fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, which see the hash and our server’s address, never yours.',
                         },
                     ],
                 },
@@ -552,8 +607,8 @@ const privacy: DocSpec = {
                             v: 'the code itself is never stored and expires after 10 minutes; the record that lets it be used once is deleted when it is spent, or with the next code anyone asks for after it expires; per-address and per-network send counts, kept as keyed hashes, are dropped after a day',
                         },
                         {
-                            k: 'account, sign-in identities, passkeys, sign-in log, coin backings, OC Chat device records and btc.ochk.io alerts',
-                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
+                            k: 'account, sign-in identities, passkeys, identity key, sign-in log, coin backings, OC Chat device records and btc.ochk.io alerts',
+                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; your identity key’s binding and the record that retires it, which are public and name your `did:oc`, and, until both read back anchored on Bitcoin, usually within a few hours, our copy of them; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
                         },
                         {
                             k: 'support emails',
@@ -574,6 +629,7 @@ const privacy: DocSpec = {
                         'HTTPS encryption for all data in transit',
                         'Secure hosting with regular security updates',
                         'Rate limiting and abuse monitoring',
+                        'Identity keys kept only sealed, to a key held on a separate machine',
                     ],
                 },
                 {
