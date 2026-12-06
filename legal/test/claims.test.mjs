@@ -613,7 +613,7 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
         /never on the servers or in the database that run ochk\.io, so nothing there can open it/,
         /Its records are public and permanent\.[^]*We cannot take it back or delete it from those relays\./,
         /we also publish a record that retires it, which is public and permanent like the binding, names your did:oc too, and says why the key ended: a wallet of your own, a merge, the account's deletion, or a withdrawal\./,
-        /We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account[^.]*\. Our database backups keep their copy of the sealed secret until they expire\./,
+        /We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account[^.]*\. The copy of the sealed secret in our database backups is gone within 10 days\./,
     ]) {
         assert.match(terms, rx);
     }
@@ -662,9 +662,9 @@ test('ochk.io terms, privacy and ochk.app name the takeover in words that hold b
         /That machine opens a sealed key only to hand it to you when you take it over, or to seal it again to a newer key of ours\. When it hands the key to you, it seals it to a key your browser made for that takeover, so ochk\.io cannot open it on the way\./,
         /Taking it over\. When taking over is open for your account, you can take the key over on ochk\.app with a passkey; ochk\.app says whether it is open for yours\. You sign in again first\./,
         /on keys\.ochk\.app, our site for this key, and the passkey is saved for that site\./,
-        /locks it under the passkey together with a new wallet key that we never see, and signs a takeover record with it\. We then delete our sealed copy of the key and publish the takeover record[^.]*shows your did:oc, and names you as the key's holder\. Our database backups keep their copy of the sealed secret until they expire\. We cannot prove that we deleted our copy, and the record says so\./,
+        /locks it under the passkey together with a new wallet key that we never see, and signs a takeover record with it\. We then delete our sealed copy of the key and publish the takeover record[^.]*shows your did:oc, and names you as the key's holder\. The copy of the sealed secret in our database backups is gone within 10 days\. We cannot prove that we deleted our copy, and the record says so\./,
         /After a takeover, only you hold the key\./,
-        /We cannot open any of them\. We cannot recover a key you took over\. Whoever can use one of your passkeys can use the key/,
+        /We keep copies of it locked under each of your passkeys\. Once ochk\.app offers it, you can also choose to have us keep one locked under your recovery phrase, the 24 words of your wallet key\. We cannot open any of these copies\. We cannot recover a key you took over\. Whoever can use one of your passkeys can use the key/,
         /A takeover is not an end\. The key goes on with the same binding, and the takeover record names you as its holder; we never retire a key you took over\./,
         /If you delete an account whose key you took over, the locked copies we keep are deleted with it, and nothing we offer can open the key after that\./,
     ]) {
@@ -672,6 +672,7 @@ test('ochk.io terms, privacy and ochk.app name the takeover in words that hold b
     }
     for (const rx of [
         /If you take it over: when, and the takeover record; the sealed secret is deleted then/,
+        /Once the sealed secret is deleted, at its end or at a takeover, the copy in our database backups is gone within 10 days/,
         /a key you took over if you take your identity key over, or start to/,
         /copies of the key and of the wallet key made with it, locked under each passkey, and a copy of the key locked under your recovery phrase if you store one, none of which we can open/,
         /each time a site asks the key to sign \(to confirm your account on ochk\.app, or to add or remove a device on OC Chat or OC Vault\), what for, which site asked and when/,
@@ -680,6 +681,15 @@ test('ochk.io terms, privacy and ochk.app name the takeover in words that hold b
         assert.match(privacy, rx);
     }
     assert.match(app, /When taking over is open for your account, you can take the key over on ochk\.app with a passkey: ochk\.io then deletes its copy, and from then on only you hold the key, and orangecheck cannot recover it\./);
+    // No product offers the recovery-phrase copy yet, so every Terms sentence that names the phrase waits for ochk.app.
+    for (const sentence of terms.split(/(?<=\.)\s+/).filter((t) => /recovery phrase/i.test(t))) {
+        assert.match(sentence, /once ochk\.app offers it/i, sentence);
+    }
+    // Database backups: 8 daily, no point-in-time recovery (read 2026-12-06), so one figure everywhere.
+    assert.equal([...terms.matchAll(/in our database backups is gone within 10 days\./g)].length, 2);
+    for (const [name, text] of [['www/terms', terms], ['www/privacy', privacy]]) {
+        assert.doesNotMatch(text, /backups[^.]*until they expire|backups[^.]*within (?!10 days)\d+ days/i, name);
+    }
     // Before taking over opens for an account, no sentence may say it can take the key over now.
     for (const [name, text] of [['www/terms', terms], ['www/privacy', privacy], ['me/terms', app]]) {
         for (const m of text.matchAll(/you can take (?:it|the key|your key|your identity key) over/g)) {
