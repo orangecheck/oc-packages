@@ -8,6 +8,34 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
+## [0.7.39] — 2026-12-09
+
+### Changed — ochk.io holds an identity key for each account made without a Bitcoin wallet
+
+The `protocol` profile's Terms and Privacy policy; one line in the `me` and `vault` Terms.
+
+- **Terms.** They called the family non-custodial and said orangecheck does not take custody of
+  private keys and cannot recover lost keys. From 9 December ochk.io makes an identity key for
+  every account made without a Bitcoin wallet (email code, Google, GitHub, or a site that made
+  the account), existing accounts included, and holds it. A new section, identity keys, says so:
+  the key signs its own public binding and nothing else, is not a wallet and is never paid to, is
+  sealed to a key on a separate machine that ochk.io's servers and database never hold, and ends,
+  with its sealed secret deleted (backups keep theirs until they expire) and, once its binding was
+  published, a public retire record, when a wallet of the account's own is
+  linked, the account is merged or deleted, or a binding made in error is withdrawn. The family is
+  now described as never holding your money, not as non-custodial. A dated notice opens the Terms.
+- **Privacy policy.** It said we never take custody of keys and never store a private key. It now
+  lists what ochk.io keeps for an identity key (its address and Nostr key, two hashes of its public
+  key, its secret only sealed, its binding and signatures, proofs and publication times, and its
+  retire), names
+  the relays and OpenTimestamps calendars our server sends its records to, and says the binding and
+  retire stay public after an account is deleted, with our copy kept until both are anchored.
+- **ochk.app and OC Vault Terms.** They called the protocol sites non-custodial; they no longer do.
+  ochk.app's custody section names the identity key and links to ochk.io's Terms.
+
+What is kept and who sees it changed, so ochk.io's privacy policy gets a 9 December note and date,
+and the three Terms are dated 2026-12-09.
+
 ## [0.7.38] — 2026-12-08
 
 ### Changed — ochk.io's privacy policy names blockstream.info for a backing coin
