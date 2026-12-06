@@ -885,9 +885,9 @@
   integrity sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==
 
 "@orangecheck/auth-client@^2.41.0":
-  version "2.53.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/auth-client/-/auth-client-2.53.0.tgz#e3335f45038be82c3922977a1a8304e499d20da9"
-  integrity sha512-W62weWvWQG22IITDiHuj/VUjBoTt4QEyfYQsmDAHsaidFVS62I/9x5huVOrkNZ0qyxkXH1zam2Jkl1exsLMU7Q==
+  version "2.53.1"
+  resolved "https://registry.yarnpkg.com/@orangecheck/auth-client/-/auth-client-2.53.1.tgz#f151f763ded30cb0399a98673136d3d0d476b42e"
+  integrity sha512-1JxgqZw1o7kSn/mGfIerQZucLWrppUeiANSyNGA2ju7PvqR6eRXlJlyF/xZ+OCWbBbol0rdRAsa/DKUe7z57ig==
   dependencies:
     "@orangecheck/bip322" "^1.2.0"
     "@orangecheck/wallet-adapter" "^0.9.0"
@@ -902,9 +902,9 @@
     jose "^6.2.2"
 
 "@orangecheck/bip322@^1.2.0":
-  version "1.2.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/bip322/-/bip322-1.2.0.tgz#6a87f04b2d3d2cf4ac9540b9c8f4b00970105e76"
-  integrity sha512-GvBzBNzBiLOAOwiuAymMNLRQ53Ov6KFDLDCkLSR1dMoBJObAbVo6fNPQPAoIiq16Kd9Id/HcHAzLQ+BCHivTAg==
+  version "1.3.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/bip322/-/bip322-1.3.0.tgz#66067c631c843f6c70b00e5ad7da74dc6a8c3ad2"
+  integrity sha512-gxMKnQDRY9dts/iZ8A25kgl5jqmTnbCrAHpTUYmD2S+ssKmE0DAnQDhtdJz8ejDWDySnJJsUDLugnJSmQ0M1FQ==
   dependencies:
     "@noble/curves" "^1.9.7"
     "@noble/hashes" "^1.8.0"
