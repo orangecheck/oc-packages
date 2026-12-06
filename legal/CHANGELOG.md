@@ -18,20 +18,32 @@ The `protocol` profile's Terms and Privacy policy; one line in the `me` and `vau
   private keys and cannot recover lost keys. From 9 December ochk.io makes an identity key for
   every account made without a Bitcoin wallet (email code, Google, GitHub, or a site that made
   the account), existing accounts included, and holds it. A new section, identity keys, says so:
-  the key signs its own public binding and nothing else, is not a wallet and is never paid to, is
-  sealed to a key on a separate machine that ochk.io's servers and database never hold, and ends,
-  with its sealed secret deleted (backups keep theirs until they expire) and, once its binding was
-  published, a public retire record, when a wallet of the account's own is
-  linked, the account is merged or deleted, or a binding made in error is withdrawn. The family is
+  while orangecheck holds it, the key signs its own public binding and nothing else; it is not a
+  wallet and is never paid to; it is sealed to a key on a separate machine that ochk.io's servers
+  and database never hold; and it ends, with its sealed secret deleted (backups keep theirs until
+  they expire) and, once its binding was published, a public retire record, when a wallet of the
+  account's own is linked, the account is merged or deleted, or a binding made in error is
+  withdrawn. The family is
   now described as never holding your money, not as non-custodial. A dated notice opens the Terms.
 - **Privacy policy.** It said we never take custody of keys and never store a private key. It now
   lists what ochk.io keeps for an identity key (its address and Nostr key, two hashes of its public
   key, its secret only sealed, its binding and signatures, proofs and publication times, and its
-  retire), names
-  the relays and OpenTimestamps calendars our server sends its records to, and says the binding and
-  retire stay public after an account is deleted, with our copy kept until both are anchored.
+  retire), names the relays and OpenTimestamps calendars our server sends its records to, and says
+  the binding and retire stay public after an account is deleted, with our copy kept until both are
+  anchored.
+- **Taking the key over.** Nothing said what a takeover does. The Terms now say it in words that
+  hold before taking over opens for an account: when it is open, you can take the key over on
+  ochk.app with a passkey saved for keys.ochk.app. The separate machine opens a sealed key only to
+  hand it to you, sealed to a key your browser made, or to seal it again. ochk.io then deletes its
+  sealed copy (backups keep theirs until they expire) and publishes a takeover record that names you
+  as the holder and says the deletion cannot be proven. After that only you hold the key: ochk.io
+  keeps only copies locked under your passkeys or recovery phrase, which it cannot open, and cannot
+  recover the key. A takeover does not end the key, a key taken over is never retired, and deleting
+  such an account deletes the locked copies. Only you can move anything sent to its address. The
+  Privacy policy lists what a takeover keeps (the lock passkeys, their copies, each attempt and
+  change, and each request to sign) and names takeover records among what ochk.io publishes.
 - **ochk.app and OC Vault Terms.** They called the protocol sites non-custodial; they no longer do.
-  ochk.app's custody section names the identity key and links to ochk.io's Terms.
+  ochk.app's custody section names the identity key and the takeover, and links to ochk.io's Terms.
 
 What is kept and who sees it changed, so ochk.io's privacy policy gets a 9 December note and date,
 and the three Terms are dated 2026-12-09.

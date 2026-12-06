@@ -43,7 +43,7 @@ const terms: DocSpec = {
     preamble: [
         {
             kind: 'callout',
-            text: '**What changed, 9 December 2026.** ochk.io now makes and holds an identity key for each account made without a Bitcoin wallet. The key signs one public record and nothing else, and holds no money: see [identity keys](#identity-keys).',
+            text: '**What changed, 9 December 2026.** ochk.io now makes and holds an identity key for each account made without a Bitcoin wallet. While we hold it, the key signs one public record and nothing else, and it holds no money. [identity keys](#identity-keys) says how we keep it, how a takeover works, and when it ends.',
         },
         {
             kind: 'callout',
@@ -145,19 +145,19 @@ const terms: DocSpec = {
             blocks: [
                 {
                     kind: 'para',
-                    text: "When ochk.io makes an account without a Bitcoin wallet, from an email code, Google or GitHub, or because a site made the account for you, it also makes an **identity key** for that account: a Bitcoin key and a Nostr key, both from one secret. Accounts like that made before 9 December 2026 get one too, with no step from you. **orangecheck holds that key.** That is custody of a key, and we say so here and in a public record.",
+                    text: "When ochk.io makes an account without a Bitcoin wallet, from an email code, Google or GitHub, or because a site made the account for you, it also makes an **identity key** for that account: a Bitcoin key and a Nostr key, both from one secret. Accounts like that made before 9 December 2026 get one too, with no step from you. **orangecheck holds that key** unless you take it over (below). That is custody of a key, and we say so here and in a public record.",
                 },
                 {
                     kind: 'para',
-                    text: "**It signs one record and nothing else.** When the key is made, it signs its **binding**: a record that ties the key's Bitcoin address and Nostr key to your account's `did:oc`, names orangecheck as the key's holder, and says the key signs nothing else, so no signature by it is yours. ochk.io signs the binding too. We sign nothing else with the key: no sign-in, message, transaction or record of any other kind. Nothing about how you sign in changes.",
+                    text: "**While we hold it, it signs one record and nothing else.** When the key is made, it signs its **binding**: a record that ties the key's Bitcoin address and Nostr key to your account's `did:oc`, names orangecheck as the key's holder, and says the key signs nothing else, so no signature by it before a takeover is yours. ochk.io signs the binding too. We sign nothing else with the key: no sign-in, message, transaction or record of any other kind. Nothing about how you sign in changes.",
                 },
                 {
                     kind: 'para',
-                    text: '**It is not a wallet.** orangecheck never pays money to its address. Do not send money to it: we sign no transaction with the key, so we will not move anything sent there.',
+                    text: '**It is not a wallet.** orangecheck never pays money to its address. Do not send money to it: we sign no transaction with the key, so we will not move anything sent there. After you take the key over, you hold it, so only you can.',
                 },
                 {
                     kind: 'para',
-                    text: "**How we keep it.** The secret is sealed the moment the key is made, to a key that lives on a separate machine of ours and never on the servers or in the database that run ochk.io, so nothing there can open it. That machine opens a sealed key only to seal it again to a newer key of ours.",
+                    text: "**How we keep it.** The secret is sealed the moment the key is made, to a key that lives on a separate machine of ours and never on the servers or in the database that run ochk.io, so nothing there can open it. That machine opens a sealed key only to hand it to you when you take it over, or to seal it again to a newer key of ours. When it hands the key to you, it seals it to a key your browser made for that takeover, so ochk.io cannot open it on the way.",
                 },
                 {
                     kind: 'para',
@@ -165,7 +165,15 @@ const terms: DocSpec = {
                 },
                 {
                     kind: 'para',
-                    text: "**When it ends.** We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account (the wallet becomes your identity), when the account is merged into another or deleted, or when we withdraw a binding we made in error. Our database backups keep their copy of the sealed secret until they expire. If its binding was published, we also publish a record that retires it, which is public and permanent like the binding and names your `did:oc` too. The address is never used again.",
+                    text: "**Taking it over.** When taking over is open for your account, you can take the key over on ochk.app with a passkey; ochk.app says whether it is open for yours. You sign in again first. The steps that touch the key then run in your browser on keys.ochk.app, our site for this key, and the passkey is saved for that site. Your browser receives the key, locks it under the passkey together with a new wallet key that we never see, and signs a **takeover record** with it. We then delete our sealed copy of the key and publish the takeover record, which is public and permanent like the binding and names you as the key's holder. Our database backups keep their copy of the sealed secret until they expire. We cannot prove that we deleted our copy, and the record says so. The address, the binding and your account's history stay the same.",
+                },
+                {
+                    kind: 'para',
+                    text: "**After a takeover, only you hold the key.** It signs only in your browser, after one of your passkeys or your recovery phrase opens it, and we never sign with it. We keep copies of it locked under each of your passkeys and, if you choose, one locked under your recovery phrase, the 24 words of your wallet key. We cannot open any of them. **We cannot recover a key you took over.** Whoever can use one of your passkeys can use the key, so it is as safe as wherever your passkeys are kept, such as your Apple or Google account or your password manager. Add a passkey on another device, or store the copy under your recovery phrase and keep the phrase, so that losing one passkey does not lose the key.",
+                },
+                {
+                    kind: 'para',
+                    text: "**When it ends.** We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account (the wallet becomes your identity), when the account is merged into another or deleted, or when we withdraw a binding we made in error. Our database backups keep their copy of the sealed secret until they expire. If its binding was published, we also publish a record that retires it, which is public and permanent like the binding and names your `did:oc` too. The address is never used again. **A takeover is not an end.** The key goes on with the same binding, and the takeover record names you as its holder; we never retire a key you took over. If you delete an account whose key you took over, the locked copies we keep are deleted with it, and nothing we offer can open the key after that.",
                 },
             ],
         },
@@ -266,7 +274,7 @@ const terms: DocSpec = {
         miscellaneous,
     ],
     summary:
-        'summary: provided as-is, and never holds your money. for an account made without a bitcoin wallet, orangecheck holds an identity key that signs one public record and nothing else. you are responsible for your wallet and private keys. disputes resolved via binding arbitration. commercial products have their own terms.',
+        'summary: provided as-is, and never holds your money. for an account made without a bitcoin wallet, orangecheck holds an identity key that signs one public record and nothing else, unless you take it over. you are responsible for your wallet and private keys. disputes resolved via binding arbitration. commercial products have their own terms.',
 };
 
 const privacy: DocSpec = {
@@ -283,12 +291,12 @@ const privacy: DocSpec = {
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
-                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it." },
+                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it or records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "8 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "the owner consoles, analytics.ochk.io and vault.ochk.io's, show every email address masked, refuse an email as a search or action subject, and show a whole address only after a written reason is recorded." },
@@ -313,7 +321,7 @@ const privacy: DocSpec = {
                     items: [
                         {
                             k: 'no money held',
-                            v: 'we never take custody of your Bitcoin or your wallet’s keys; your wallet signs in your wallet or browser. The one key we hold is the identity key of an account made without a wallet, which signs one public record and holds no money',
+                            v: 'we never take custody of your Bitcoin or your wallet’s keys; your wallet signs in your wallet or browser. The one key we hold is the identity key of an account made without a wallet, unless you take it over; while we hold it, it signs one public record, and it holds no money',
                         },
                         {
                             k: 'minimal collection',
@@ -371,7 +379,11 @@ const privacy: DocSpec = {
                         },
                         {
                             k: 'identity key',
-                            v: "if your account was made without a Bitcoin wallet (see the [Terms](/terms#identity-keys)): the key's Bitcoin address and Nostr public key; two hashes of its public key, so its address is refused as a wallet in every form; its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly.io, never on ochk.io's servers; its binding and the three signatures on it; and each record's OpenTimestamps proof, and when it was published and anchored. Once it ends: why, and the record that retires it. While a job to seal it again to a newer key waits, the job holds a copy of the sealed secret",
+                            v: "if your account was made without a Bitcoin wallet (see the [Terms](/terms#identity-keys)): the key's Bitcoin address and Nostr public key; two hashes of its public key, so its address is refused as a wallet in every form; its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly.io, never on ochk.io's servers; its binding and the three signatures on it; and each record's OpenTimestamps proof, and when it was published and anchored. Once it ends: why, and the record that retires it. While a job to seal it again to a newer key waits, the job holds a copy of the sealed secret. If you take it over: when, and the takeover record; the sealed secret is deleted then",
+                        },
+                        {
+                            k: 'a key you took over',
+                            v: "if you take your identity key over, or start to (see the [Terms](/terms#identity-keys)): the passkeys that open it, each with its public key, the transports it reported, the kind of authenticator it reported (its AAGUID), whether it is or can be backed up, whether it is built into a device, and when it was added, last used and removed; a random id for your account that those passkeys hold in place of your `did:oc`; copies of the key and of the wallet key made with it, locked under each passkey, and a copy of the key locked under your recovery phrase if you store one, none of which we can open; each takeover attempt and each change to those passkeys, the steps it went through and when; and each time a site asks the key to sign (to confirm your account on ochk.app, or to add or remove a device on OC Chat or OC Vault), what for, which site asked and when. While a takeover attempt runs, it also holds the key on its way to you, sealed to a key your browser made, and the copy your browser locked, until the attempt ends. A sign-in with one of those passkeys keeps its one-time challenges, which name no account, until it is used or expires",
                         },
                         {
                             k: 'passkeys',
@@ -405,7 +417,7 @@ const privacy: DocSpec = {
                             k: 'when you first sign in',
                             v: 'OrangeCheck’s operators get an email, sent through our email provider (Resend), naming your `did:oc` and the kind of sign-in you used (a Bitcoin wallet, an email code, Google or GitHub). Notices sent up to and including 29 October 2026 (UTC) also named the identity itself: your Bitcoin address or your email address',
                         },
-                        { k: 'never', v: 'a password, a seed phrase, or a wallet’s private key; an identity key’s secret is kept only sealed' },
+                        { k: 'never', v: 'a password, a seed phrase, or a private key we can open without you; an identity key’s secret is kept only sealed, and once you take it over, only in copies locked under your passkeys or recovery phrase, which we cannot open' },
                     ],
                 },
                 { kind: 'subhead', text: 'who at OrangeCheck can see it' },
@@ -442,7 +454,7 @@ const privacy: DocSpec = {
                     items: [
                         {
                             k: 'identity key records',
-                            v: 'ochk.io publishes each binding and each record that retires one to the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev, where anyone can read them, and sends each record’s fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, which see the hash and our server’s address, never yours.',
+                            v: 'ochk.io publishes each binding, each takeover record and each record that retires a binding to the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev, where anyone can read them, and sends each record’s fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, which see the hash and our server’s address, never yours.',
                         },
                     ],
                 },
@@ -607,8 +619,8 @@ const privacy: DocSpec = {
                             v: 'the code itself is never stored and expires after 10 minutes; the record that lets it be used once is deleted when it is spent, or with the next code anyone asks for after it expires; per-address and per-network send counts, kept as keyed hashes, are dropped after a day',
                         },
                         {
-                            k: 'account, sign-in identities, passkeys, identity key, sign-in log, coin backings, OC Chat device records and btc.ochk.io alerts',
-                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; your identity key’s binding and the record that retires it, which are public and name your `did:oc`, and, until both read back anchored on Bitcoin, usually within a few hours, our copy of them; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
+                            k: 'account, sign-in identities, passkeys, identity key and its locked copies, sign-in log, coin backings, OC Chat device records and btc.ochk.io alerts',
+                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; your identity key’s binding and the record that retires it or records your takeover, which are public and name your `did:oc`, and, until both read back anchored on Bitcoin, usually within a few hours, our copy of them; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
                         },
                         {
                             k: 'support emails',
@@ -629,7 +641,7 @@ const privacy: DocSpec = {
                         'HTTPS encryption for all data in transit',
                         'Secure hosting with regular security updates',
                         'Rate limiting and abuse monitoring',
-                        'Identity keys kept only sealed, to a key held on a separate machine',
+                        'Identity keys kept only sealed, to a key held on a separate machine, and once taken over, only locked under your passkeys',
                     ],
                 },
                 {
