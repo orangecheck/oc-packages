@@ -6,9 +6,10 @@
 // on the server. Runs against the built dist, whitespace
 // collapsed, so a line-wrap in the source cannot hide a phrase.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-import { buildDoc, LEGAL_SITES } from '../dist/index.mjs';
+import { buildDoc, LegalDocument, LEGAL_SITES } from '../dist/index.mjs';
 
 function flatten(doc) {
     const out = [doc.title, doc.description, doc.metaDescription, doc.summary ?? ''];
@@ -83,6 +84,21 @@ const BANNED = [
 
 test('every doc renders', () => {
     assert.ok(DOCS.length >= 6);
+});
+
+test('no rendered doc shows its markup: a link, bold or code inside bold renders as raw text', () => {
+    const require = createRequire(import.meta.url);
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    for (const site of Object.keys(LEGAL_SITES)) {
+        for (const kind of ['terms', 'privacy']) {
+            const html = renderToStaticMarkup(React.createElement(LegalDocument, { doc: buildDoc(site, kind) }));
+            for (const raw of ['](/', '](http', '](mailto:', '**', '`']) {
+                const at = html.indexOf(raw);
+                assert.equal(at, -1, `${site}/${kind} shows "${raw}": ${html.slice(Math.max(0, at - 60), at + 30)}`);
+            }
+        }
+    }
 });
 
 for (const [rx, truth] of BANNED) {
