@@ -431,6 +431,7 @@ test('ochk.io privacy says what sign-in stores beyond the account, and who can r
         "that provider's id for your account, unencrypted",
         'sessions opened in the same browser share a roster id',
         'its address, outpoint and amount, the backing message you signed',
+        'Our server reads the coin from mempool.space and blockstream.info, which see the coin it asks about but not your IP address',
         'the signed revocation, which we also publish to Nostr relays',
         'the market thresholds you save on btc.ochk.io (up to 25)',
         "in owner-only consoles: analytics.ochk.io and, for a vault account, vault.ochk.io's",
@@ -502,8 +503,11 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // Each note names every change to what is kept or who sees it (site-attest, 2026-10-31).
     const notes = {
         www: {
-            first: '20 November',
+            first: '8 December',
+            updated: '2026-12-08',
+            lead: /^\*\*What changed, 8 October to 8 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./,
             facts: [
+                'our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
                 'the owner consoles, analytics.ochk.io and vault.ochk.io',
                 'the roster id that links accounts signed in from one browser, the site you signed up through',
@@ -555,6 +559,8 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // 0.7.37 says what a charter publishes from the operator page, so the note and date move to 20 November.
     // 0.7.37 also says no third-party analytics service counts page views, which changes who sees them on
     // ochk.io, me.ochk.io and vault.ochk.io, so each policy gets a 20 November note and date.
+    // 0.7.38 names blockstream.info, which ochk.io's server now asks about a backing coin, so ochk.io's
+    // policy gets an 8 December note and date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
     for (const [site, { first, facts, updated = '2026-11-20', lead: heading = NOVEMBER }] of Object.entries(notes)) {
         const doc = buildDoc(site, 'privacy');
