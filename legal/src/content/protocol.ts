@@ -4,8 +4,8 @@
  * The protocol family: the ochk.io umbrella, the six verb sites
  * (attest, lock, vote, stamp, agent, pledge), the docs at ochk.io/docs, and
  * analytics.ochk.io. Free, no money movement, no custody of funds; ochk.io holds
- * one key per wallet-less account, its identity key, which holds no money. This is a refresh
- * of the long-standing ochk.io documents — narrowed so it no longer purports
+ * one key per wallet-less account, its identity key, which holds no money, until
+ * its user takes it over. This is a refresh of the long-standing ochk.io documents — narrowed so it no longer purports
  * to govern the commercial products, which now carry their own Terms.
  */
 
@@ -161,11 +161,11 @@ const terms: DocSpec = {
                 },
                 {
                     kind: 'para',
-                    text: "**Its records are public and permanent.** ochk.io publishes the binding to Nostr relays, ours and others', and timestamps it on Bitcoin through OpenTimestamps calendars (the [Privacy policy](/privacy) names them). Anyone can read it. It shows your `did:oc` beside the key's address and Nostr key, and a Bitcoin block it was made after, which says roughly when. We cannot withdraw it or delete it from those relays.",
+                    text: "**Its records are public and permanent.** ochk.io publishes the binding to Nostr relays, ours and others', and timestamps it on Bitcoin through OpenTimestamps calendars (the [Privacy policy](/privacy) names them). Anyone can read it. It shows your `did:oc` beside the key's address and Nostr key, and a Bitcoin block it was made after, which says roughly when. We cannot take it back or delete it from those relays.",
                 },
                 {
                     kind: 'para',
-                    text: "**Taking it over.** When taking over is open for your account, you can take the key over on ochk.app with a passkey; ochk.app says whether it is open for yours. You sign in again first. The steps that touch the key then run in your browser on keys.ochk.app, our site for this key, and the passkey is saved for that site. Your browser receives the key, locks it under the passkey together with a new wallet key that we never see, and signs a **takeover record** with it. We then delete our sealed copy of the key and publish the takeover record, which is public and permanent like the binding and names you as the key's holder. Our database backups keep their copy of the sealed secret until they expire. We cannot prove that we deleted our copy, and the record says so. The address, the binding and your account's history stay the same.",
+                    text: "**Taking it over.** When taking over is open for your account, you can take the key over on ochk.app with a passkey; ochk.app says whether it is open for yours. You sign in again first. The steps that touch the key then run in your browser on keys.ochk.app, our site for this key, and the passkey is saved for that site. Your browser receives the key, locks it under the passkey together with a new wallet key that we never see, and signs a **takeover record** with it. We then delete our sealed copy of the key and publish the takeover record, which is public and permanent like the binding, shows your `did:oc`, and names you as the key's holder. Our database backups keep their copy of the sealed secret until they expire. We cannot prove that we deleted our copy, and the record says so. The address, the binding and your account's history stay the same.",
                 },
                 {
                     kind: 'para',
@@ -173,7 +173,7 @@ const terms: DocSpec = {
                 },
                 {
                     kind: 'para',
-                    text: "**When it ends.** We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account (the wallet becomes your identity), when the account is merged into another or deleted, or when we withdraw a binding we made in error. Our database backups keep their copy of the sealed secret until they expire. If its binding was published, we also publish a record that retires it, which is public and permanent like the binding and names your `did:oc` too. The address is never used again. **A takeover is not an end.** The key goes on with the same binding, and the takeover record names you as its holder; we never retire a key you took over. If you delete an account whose key you took over, the locked copies we keep are deleted with it, and nothing we offer can open the key after that.",
+                    text: "**When it ends.** We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account (the wallet becomes your identity), when the account is merged into another or deleted, or when we withdraw a binding we made in error. Our database backups keep their copy of the sealed secret until they expire. If its binding was published, we also publish a record that retires it, which is public and permanent like the binding, names your `did:oc` too, and says why the key ended: a wallet of your own, a merge, the account's deletion, or a withdrawal. The address is never used again. **A takeover is not an end.** The key goes on with the same binding, and the takeover record names you as its holder; we never retire a key you took over. If you delete an account whose key you took over, the locked copies we keep are deleted with it, and nothing we offer can open the key after that.",
                 },
             ],
         },
@@ -296,7 +296,7 @@ const privacy: DocSpec = {
         {
             kind: 'bullets',
             items: [
-                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it or records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
+                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "8 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "the owner consoles, analytics.ochk.io and vault.ochk.io's, show every email address masked, refuse an email as a search or action subject, and show a whole address only after a written reason is recorded." },
@@ -379,7 +379,7 @@ const privacy: DocSpec = {
                         },
                         {
                             k: 'identity key',
-                            v: "if your account was made without a Bitcoin wallet (see the [Terms](/terms#identity-keys)): the key's Bitcoin address and Nostr public key; two hashes of its public key, so its address is refused as a wallet in every form; its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly.io, never on ochk.io's servers; its binding and the three signatures on it; and each record's OpenTimestamps proof, and when it was published and anchored. Once it ends: why, and the record that retires it. While a job to seal it again to a newer key waits, the job holds a copy of the sealed secret. If you take it over: when, and the takeover record; the sealed secret is deleted then",
+                            v: "if your account was made without a Bitcoin wallet (see the [Terms](/terms#identity-keys)): the key's Bitcoin address and Nostr public key; two hashes of its public key, so its address is refused as a wallet in every form; its secret, sealed to a key held on a separate machine of ours at our hosting provider Fly.io, a key that is never on ochk.io's servers; its binding and the three signatures on it; and each record's OpenTimestamps proof, and when it was published and anchored. Once it ends: why, and the record that retires it, which says why in public. While a job to seal it again to a newer key waits, the job holds a copy of the sealed secret. If you take it over: when, and the takeover record; the sealed secret is deleted then, and the key is kept only as the next row says",
                         },
                         {
                             k: 'a key you took over',
@@ -620,7 +620,7 @@ const privacy: DocSpec = {
                         },
                         {
                             k: 'account, sign-in identities, passkeys, identity key and its locked copies, sign-in log, coin backings, OC Chat device records and btc.ochk.io alerts',
-                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; your identity key’s binding and the record that retires it or records your takeover, which are public and name your `did:oc`, and, until both read back anchored on Bitcoin, usually within a few hours, our copy of them; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
+                            v: 'deleted when your account-deletion request completes. File one in [your account on ochk.app](https://ochk.app/me/account), or ask at [[PRIVACY_CONTACT]]. A person completes the request, and we aim to do that within 48 hours. Nothing is erased while a blocker remains: sats you are owed or payouts still pending on ochk.app, live guardian-operator duties, developer projects or an OC Connect app you own, or a vault team you own that still has other members. What stays: the email our operators received when you first signed in, which names your `did:oc` and the kind of sign-in you used, and, if it was sent up to and including 29 October 2026 (UTC), the identity itself; a revocation already published to Nostr relays, and anything else you published there or anchored to Bitcoin; your identity key’s binding and either the record that retires it, which says why it ended, or the one that records your takeover, all public and naming your `did:oc`, and, until both read back anchored on Bitcoin, usually within a few hours, our copy of them; a marker under a hash of your account id that refuses your old sessions until they would have expired, about 30 days; and, if a site made an account for you, a hashed record of it, so that site is told the account was deleted instead of making a new one',
                         },
                         {
                             k: 'support emails',
