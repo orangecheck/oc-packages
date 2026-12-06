@@ -8,6 +8,21 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
+## [0.7.38] — 2026-12-08
+
+### Changed — ochk.io's privacy policy names blockstream.info for a backing coin
+
+The `protocol` profile's Privacy policy.
+
+- **A coin backing your account.** It said we read the coin from mempool.space.
+  Since 6 December ochk.io's server checks the coin, when you register it and
+  each time it re-checks it, at blockstream.info, and still lists an address's
+  coins at mempool.space. It now names both, and says each sees the coin our
+  server asks about, not your IP address.
+
+Who sees a backing coin changed, so the policy's dated note names it under 8
+December, and the policy is dated 2026-12-08.
+
 ## [0.7.37] — 2026-11-20
 
 ### Changed — ochk.app's privacy policy says what a charter publishes about a guardian
