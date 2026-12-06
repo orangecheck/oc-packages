@@ -23,6 +23,14 @@ The `protocol` profile's Privacy policy.
 Who sees a backing coin changed, so the policy's dated note names it under 8
 December, and the policy is dated 2026-12-08.
 
+### Fixed — ochk.app's Terms show the custody page link
+
+The `me` profile's Terms. The sentence that says where the paying rail's live
+status is published held its link and `/api/federations` inside bold, which
+renders them as raw text. The bold now ends before them, so they render as a
+link and code. The words are unchanged, and a test renders every document and
+fails on raw link, bold or code markup.
+
 ## [0.7.37] — 2026-11-20
 
 ### Changed — ochk.app's privacy policy says what a charter publishes about a guardian
