@@ -6,6 +6,7 @@
 // on the server. Runs against the built dist, whitespace
 // collapsed, so a line-wrap in the source cannot hide a phrase.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
@@ -529,7 +530,7 @@ test('each privacy policy opens with a dated note of what changed, newest first'
             updated: '2026-12-09',
             lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over\./,
             facts: [
-                "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it or records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open",
+                "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open",
                 'our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
                 'the owner consoles, analytics.ochk.io and vault.ochk.io',
@@ -610,7 +611,8 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
         /says the key signs nothing else, so no signature by it before a takeover is yours\./,
         /It is not a wallet\. orangecheck never pays money to its address\. Do not send money to it/,
         /never on the servers or in the database that run ochk\.io, so nothing there can open it/,
-        /Its records are public and permanent\./,
+        /Its records are public and permanent\.[^]*We cannot take it back or delete it from those relays\./,
+        /we also publish a record that retires it, which is public and permanent like the binding, names your did:oc too, and says why the key ended: a wallet of your own, a merge, the account's deletion, or a withdrawal\./,
         /We end the key and delete its sealed secret when you link a Bitcoin wallet of your own to the account[^.]*\. Our database backups keep their copy of the sealed secret until they expire\./,
     ]) {
         assert.match(terms, rx);
@@ -618,15 +620,36 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
     const privacy = DOCS.find(([n]) => n === 'www/privacy')[1];
     for (const rx of [
         /identity key if your account was made without a Bitcoin wallet/,
-        /its secret, only ever sealed to a key held on a separate machine of ours at our hosting provider Fly\.io, never on ochk\.io's servers/,
+        /its secret, sealed to a key held on a separate machine of ours at our hosting provider Fly\.io, a key that is never on ochk\.io's servers;/,
+        /Once it ends: why, and the record that retires it, which says why in public\./,
         /identity key records ochk\.io publishes each binding, each takeover record and each record that retires a binding to the Nostr relays relay\.ochk\.io, nos\.lol, relay\.primal\.net, nostr\.mom and nostr\.oxtr\.dev/,
         /never a password, a seed phrase, or a private key we can open without you; an identity key’s secret is kept only sealed, and once you take it over, only in copies locked under your passkeys or recovery phrase, which we cannot open/,
-        /your identity key’s binding and the record that retires it or records your takeover, which are public and name your did:oc/,
+        /your identity key’s binding and either the record that retires it, which says why it ended, or the one that records your takeover, all public and naming your did:oc/,
     ]) {
         assert.match(privacy, rx);
     }
     const app = DOCS.find(([n]) => n === 'me/terms')[1];
     assert.match(app, /ochk\.io also holds an identity key for an account made without a Bitcoin wallet\./);
+});
+
+test("ochk.io's privacy policy names exactly the relays and calendars its identity key records go to", () => {
+    // ochk.io passes no list of its own in production, so the records go to nostr-core's and stamp-ots' defaults.
+    const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const relaysSrc = read('../../nostr-core/src/index.ts');
+    const relayList = relaysSrc.slice(relaysSrc.indexOf('> = [', relaysSrc.indexOf('const _RELAYS')));
+    const relays = [...relayList.slice(0, relayList.indexOf('];')).matchAll(/"wss:\/\/([^"]+)"/g)].map((m) => m[1]);
+    const calSrc = read('../../stamp-ots/src/calendar.ts');
+    const calList = calSrc.slice(calSrc.indexOf('DEFAULT_CALENDARS'));
+    const calendars = [...calList.slice(0, calList.indexOf('];')).matchAll(/'https:\/\/([^']+)'/g)].map((m) => m[1]);
+    assert.ok(relays.length >= 2 && calendars.length >= 2, 'the default lists were read');
+    const privacy = DOCS.find(([n]) => n === 'www/privacy')[1];
+    const bullet = privacy.match(
+        /identity key records ochk\.io publishes [^.]* to the Nostr relays (.+?), where anyone can read them, and sends each record’s fingerprint \(a SHA-256 hash\) to the OpenTimestamps calendars at (.+?), which see the hash and our server’s address/
+    );
+    assert.ok(bullet, 'the identity key records bullet');
+    const list = (text) => text.split(/, | and /).sort();
+    assert.deepEqual(list(bullet[1]), [...relays].sort());
+    assert.deepEqual(list(bullet[2]), [...calendars].sort());
 });
 
 test('ochk.io terms, privacy and ochk.app name the takeover in words that hold before it opens', () => {
@@ -639,7 +662,7 @@ test('ochk.io terms, privacy and ochk.app name the takeover in words that hold b
         /That machine opens a sealed key only to hand it to you when you take it over, or to seal it again to a newer key of ours\. When it hands the key to you, it seals it to a key your browser made for that takeover, so ochk\.io cannot open it on the way\./,
         /Taking it over\. When taking over is open for your account, you can take the key over on ochk\.app with a passkey; ochk\.app says whether it is open for yours\. You sign in again first\./,
         /on keys\.ochk\.app, our site for this key, and the passkey is saved for that site\./,
-        /locks it under the passkey together with a new wallet key that we never see, and signs a takeover record with it\. We then delete our sealed copy of the key and publish the takeover record[^.]*names you as the key's holder\. Our database backups keep their copy of the sealed secret until they expire\. We cannot prove that we deleted our copy, and the record says so\./,
+        /locks it under the passkey together with a new wallet key that we never see, and signs a takeover record with it\. We then delete our sealed copy of the key and publish the takeover record[^.]*shows your did:oc, and names you as the key's holder\. Our database backups keep their copy of the sealed secret until they expire\. We cannot prove that we deleted our copy, and the record says so\./,
         /After a takeover, only you hold the key\./,
         /We cannot open any of them\. We cannot recover a key you took over\. Whoever can use one of your passkeys can use the key/,
         /A takeover is not an end\. The key goes on with the same binding, and the takeover record names you as its holder; we never retire a key you took over\./,
