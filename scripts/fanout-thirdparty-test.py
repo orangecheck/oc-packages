@@ -940,6 +940,13 @@ def the_release_leaves_a_pr_before_its_t_ticked_passed_or_not_renovates():
     assert w.writes == [] and out == ["would tick oc-packages#6, held until 2026-12-08T02:00Z"], (w.writes, out)
 
 
+# The 22 repos whose gating job runs the release-age step (DEPENDENCY-MERGE-GATE.md, section 1).
+EVERY_GATED = ("oc-packages", "oc-me-demo-web", "oc-agent-web", "oc-analytics-web", "oc-app-web", "oc-attest-web",
+               "oc-bot-web", "oc-btc-web", "oc-chat-web", "oc-cosign-web", "oc-forge-web", "oc-globe-web", "oc-lock-web",
+               "oc-me-web", "oc-onboarding-examples", "oc-pledge-web", "oc-stamp-web", "oc-vault-extension",
+               "oc-vault-web", "oc-vote-web", "oc-www", "oc-docs")
+
+
 @case
 def the_release_records_a_gated_prs_overlong_wait_and_never_names_another_repo():
     states = [dict(state="FAILURE", desc="for a person: x", status_at="2026-12-07T02:59:00Z"),
@@ -951,23 +958,16 @@ def the_release_records_a_gated_prs_overlong_wait_and_never_names_another_repo()
               dict(committed="2026-12-08T00:59:00Z", bare=True),
               dict(state="PENDING", desc="held: 2026-12-08T02:00Z x"),
               dict(state="PENDING", desc="2026-12-08T02:00Z held: x", body="Update x.")]
-    nodes = [node(repo, i, **s) for repo in ("oc-packages", "oc-me-demo-web", "oc-www")
-             for i, s in enumerate(states, 1)]
+    nodes = [node(repo, i, **s) for repo in EVERY_GATED + ("oc-keys-web",) for i, s in enumerate(states, 1)]
     w, out = release([nodes])
     assert w.writes == [], w.writes
-    assert w.record == [
-        "oc-packages#1: oc/release-age has failed since 2026-12-07T02:59:00Z: for a person: x",
-        "oc-packages#3: open since 2026-12-06T02:59:00Z without oc/release-age success",
-        "oc-packages#6: head cccccccccccc has had no oc/release-age for over 2 hours",
-        "oc-packages#8: head cccccccccccc has had no oc/release-age for over 2 hours",
-        "oc-packages#9: oc/release-age is pending with no time to release it",
-        "oc-packages#10: held past its time with no rebase box to tick",
-        "oc-me-demo-web#1: oc/release-age has failed since 2026-12-07T02:59:00Z: for a person: x",
-        "oc-me-demo-web#3: open since 2026-12-06T02:59:00Z without oc/release-age success",
-        "oc-me-demo-web#6: head cccccccccccc has had no oc/release-age for over 2 hours",
-        "oc-me-demo-web#8: head cccccccccccc has had no oc/release-age for over 2 hours",
-        "oc-me-demo-web#9: oc/release-age is pending with no time to release it",
-        "oc-me-demo-web#10: held past its time with no rebase box to tick"], w.record
+    each = ["#1: oc/release-age has failed since 2026-12-07T02:59:00Z: for a person: x",
+            "#3: open since 2026-12-06T02:59:00Z without oc/release-age success",
+            "#6: head cccccccccccc has had no oc/release-age for over 2 hours",
+            "#8: head cccccccccccc has had no oc/release-age for over 2 hours",
+            "#9: oc/release-age is pending with no time to release it",
+            "#10: held past its time with no rebase box to tick"]
+    assert w.record == [repo + r for repo in EVERY_GATED for r in each], w.record
     assert [l for l in out if l.startswith("recorded: ")] == [f"recorded: {r}" for r in w.record], out
 
 
