@@ -914,7 +914,8 @@ def the_release_records_a_gated_prs_overlong_wait_and_never_names_another_repo()
               dict(committed="2026-12-08T00:59:00Z", bare=True),
               dict(state="PENDING", desc="held: 2026-12-08T02:00Z x"),
               dict(state="PENDING", desc="2026-12-08T02:00Z held: x", body="Update x.")]
-    nodes = [node(repo, i, **s) for repo in ("oc-packages", "oc-www") for i, s in enumerate(states, 1)]
+    nodes = [node(repo, i, **s) for repo in ("oc-packages", "oc-me-demo-web", "oc-www")
+             for i, s in enumerate(states, 1)]
     w, out = release([nodes])
     assert w.writes == [], w.writes
     assert w.record == [
@@ -923,7 +924,13 @@ def the_release_records_a_gated_prs_overlong_wait_and_never_names_another_repo()
         "oc-packages#6: head cccccccccccc has had no oc/release-age for over 2 hours",
         "oc-packages#8: head cccccccccccc has had no oc/release-age for over 2 hours",
         "oc-packages#9: oc/release-age is pending with no time to release it",
-        "oc-packages#10: held past its time with no rebase box to tick"], w.record
+        "oc-packages#10: held past its time with no rebase box to tick",
+        "oc-me-demo-web#1: oc/release-age has failed since 2026-12-07T02:59:00Z: for a person: x",
+        "oc-me-demo-web#3: open since 2026-12-06T02:59:00Z without oc/release-age success",
+        "oc-me-demo-web#6: head cccccccccccc has had no oc/release-age for over 2 hours",
+        "oc-me-demo-web#8: head cccccccccccc has had no oc/release-age for over 2 hours",
+        "oc-me-demo-web#9: oc/release-age is pending with no time to release it",
+        "oc-me-demo-web#10: held past its time with no rebase box to tick"], w.record
     assert [l for l in out if l.startswith("recorded: ")] == [f"recorded: {r}" for r in w.record], out
 
 

@@ -68,7 +68,7 @@ SOURCES = {"npm": "the npm registry", "pypi": "PyPI"}
 CONTEXT = "oc/release-age"
 # Repos whose gating job runs the release-age action. Each joins as its step lands, so --release never names a
 # repo that cannot have a status.
-GATED = ("oc-packages",)
+GATED = ("oc-packages", "oc-me-demo-web")
 SHORT_HOLD = timedelta(minutes=30)
 FAILED_TOO_LONG = timedelta(hours=24)
 OPEN_TOO_LONG = timedelta(hours=48)
