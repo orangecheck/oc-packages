@@ -768,15 +768,19 @@ opener's private key and a backup still inside its window.
   (`forgetFrameKey`), which zeroes its bytes; a key ended this way opens
   nothing.
 
-- **The re-seal.** A seal key lives for one epoch. When a new one is pinned,
-  the opener opens each live row's seal with the old key and at once seals I
-  again to the new one (`sealCustody`): the custody seal's suite, `info` and
-  additional data, under the new kid. It seals only to a kid it pins, so a
-  re-seal hands I to nobody. Once every backup that holds the old kid has
-  rolled off, the old private key is destroyed, and a seal kept from before
-  opens with nothing. That limit holds only if a takeover's seal never crosses
-  an epoch, so the opener re-seals no binding whose takeover it has seen on
-  the relays or whose I it has handed over.
+- **The re-seal.** A seal key lives for one epoch, 30 days. The opener makes
+  the next one itself, off ochk.io, and reports its public half in a signed
+  report. ochk.io pins that half, taken from the signed report, and seals new
+  keys to it. The opener then opens each live row's seal with the old key and
+  at once seals I again to the new one (`sealCustody`): the custody seal's
+  suite, `info` and additional data, under the new kid. It seals only to the
+  newest key it made, to the public half it holds and never to one ochk.io
+  names, so a re-seal hands I to nobody. Once no live row is sealed to the old
+  kid and every backup from before has rolled off, the opener destroys the old
+  private key, and a seal kept from before opens with nothing. That limit
+  holds only if a takeover's seal never crosses an epoch, so the opener
+  re-seals no binding whose takeover it has seen on the relays or whose I it
+  has handed over.
 
 `openCustodySeal` takes the seal's private key as its 32 bytes, and
 `openHandover` takes the frame's as its 32 bytes or as `newFrameKey` made it;
