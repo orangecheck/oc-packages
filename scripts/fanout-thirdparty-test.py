@@ -759,6 +759,34 @@ def a_moved_range_and_a_family_version_are_not_judged():
 
 
 @case
+def a_family_name_from_outside_its_registry_fails_the_gate_for_a_person():
+    after = bumped(entry(["@orangecheck/evil@github:x/evil"], "@orangecheck/evil", "1.0.0", registry=False), hashes="1.8.0")
+    w = gated({"oc-a#1": (None, "renovate/x", lock(*BASE), after)})
+    code, s, _ = gate(w, "oc-a#1", "2030-01-01T00:00:00Z")
+    assert code == 2 and s["description"] == "for a person: @orangecheck/evil@1.0.0 not from the npm registry", s
+    git = '{ git = "https://github.com/x/orangecheck?rev=v3#abc" }'
+    uv = {"uv.lock": (uv_lock(("orangecheck", "3.23.0", PYPI_SRC)), uv_lock(("orangecheck", "3.24.0", git)))}
+    w = gated({"oc-e#1": (None, "renovate/x", uv)})
+    code, s, _ = gate(w, "oc-e#1", "2030-01-01T00:00:00Z")
+    assert code == 2 and s["description"] == "for a person: orangecheck@3.24.0 not from PyPI" and w.fetched == [], s
+
+
+@case
+def a_name_that_only_starts_like_the_familys_is_judged():
+    reg = dict(REGISTRY, **{"@orangecheck-x/a": packument("@orangecheck-x/a", ("1.0.0", PUB, {}))})
+    after = bumped(entry(["@orangecheck-x/a@^1"], "@orangecheck-x/a", "1.0.0"), hashes="1.8.0")
+    w = gated({"oc-a#1": (None, "renovate/x", lock(*BASE), after)}, registry=reg)
+    code, s, _ = gate(w, "oc-a#1", "2026-12-07T03:04:19.141Z")
+    assert code == 1 and s["description"] == "2026-12-08T02:05Z held: @orangecheck-x/a@1.0.0 1.0h old", s
+    before = uv_lock(("orangecheck", "3.23.0", PYPI_SRC))
+    after = uv_lock(("orangecheck", "3.23.0", PYPI_SRC), ("orangecheck-x", "1.0", PYPI_SRC))
+    w = gated({"oc-e#1": (None, "renovate/x", {"uv.lock": (before, after)})},
+              pypi={("orangecheck-x", "1.0"): release_json(("bdist_wheel", "2026-12-07T02:00:00Z"))})
+    code, s, _ = gate(w, "oc-e#1", "2026-12-07T03:00:00Z")
+    assert code == 1 and s["description"] == "2026-12-08T02:00Z held: orangecheck-x@1.0 1.0h old", s
+
+
+@case
 def a_version_another_lockfile_holds_is_still_new_to_this_one():
     two = {"a/yarn.lock": (bumped(), bumped()), "b/yarn.lock": (lock(*BASE), bumped())}
     w = gated({"oc-a#1": (None, "renovate/x", two)})
@@ -778,6 +806,15 @@ def a_lockfile_or_file_list_this_cannot_read_fails_for_a_person():
         w = gated({"oc-a#1": (None, "renovate/x", files)}, meta)
         code, s, _ = gate(w, "oc-a#1", "2030-01-01T00:00:00Z")
         assert code == 2 and s["description"].startswith(f"for a person: {why}"), (why, s)
+
+
+@case
+def the_gate_passes_over_no_other_ecosystems_lockfile():
+    for other in ("Cargo.lock", "python/poetry.lock"):
+        files = {"yarn.lock": (lock(*BASE), bumped(hashes="1.8.0")), other: ("a", "b")}
+        w = gated({"oc-a#1": (None, "renovate/x", files)})
+        code, s, _ = gate(w, "oc-a#1", "2030-01-01T00:00:00Z")
+        assert code == 2 and s["description"] == f"for a person: oc-a#1 changed {other}, which this does not read", s
 
 
 @case
