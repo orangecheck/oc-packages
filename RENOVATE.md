@@ -14,8 +14,8 @@ new version lands on every subdomain.
   [`renovate-global.json`](./renovate-global.json)). Every push to a
   family branch runs the consumer's paid CI with a build, and each
   release used to push it again, about three times a day per repo. Now
-  the pushes fall in one window, usually one run. GitHub starts the cron
-  only every 2.5 to 5 hours, hence the 8-hour window. Renovate checks
+  the pushes fall in one window, usually one run. GitHub started about 16
+  of the window's half-hourly runs a day in December 2026. Renovate checks
   the window by the clock when it runs, so a run outside it, even a late
   start, changed nothing, and none is scheduled there. Two things bypass
   `schedule` and so now wait for the next window, up to about 16.5
@@ -52,6 +52,34 @@ new version lands on every subdomain.
 - 1-day **stability window** — Renovate waits 24 h after a publish
   before opening any PR, family, 0.x minor or major. A
   yanked-within-24h publish never reaches a consumer.
+- **Third-party release age.** The window above covers `@orangecheck/*`
+  only, and a family bump can make yarn resolve a third-party range again,
+  to a release of any age. So a Renovate PR's gating job starts with the
+  `release-age` action (`.github/actions/release-age`, named at `@main`;
+  the rule is `scripts/fanout-thirdparty.py --gate`). Before any checkout,
+  it reads each lockfile the PR changed through the API and posts
+  `oc/release-age` on the head:
+  - success, when each third-party version new to a lockfile is a day old;
+  - pending, `T held: ...`, while one is younger, T being when the last of
+    them comes of age (a failed read holds for 30 minutes);
+  - failure, for a person, when one comes from outside its registry, has
+    no publish time, runs code at install, or lacks the npm provenance the
+    release before it on its major line had.
+
+  The step fails on a hold, so nothing installs the PR's lockfile and no
+  merge job runs. `renovate.yml`'s first step ticks the rebase box of each
+  held PR whose T has passed: Renovate then gives it a new head, and the
+  repo's CI judges that head again and merges it the usual way. The
+  workflow's last step fails while a PR in a gated repo (`GATED` in the
+  script) has failed for over a day, been open two days without passing,
+  or gone two hours unjudged. A release that must go in young goes in by
+  hand, on a person's branch with its diff read, never by merging the held
+  PR.
+
+  A job loads each action it names when it starts, whether or not the step
+  runs. So moving or removing `.github/actions/release-age` fails every
+  gated job on every run, not only on Renovate's PRs; a case in
+  `scripts/fanout-thirdparty-test.py` holds its path.
 - Bundles every `@orangecheck/*` update visible at run time into one
   PR per consumer (`groupName: "@orangecheck/* (family)"`).
 

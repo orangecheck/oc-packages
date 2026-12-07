@@ -25,6 +25,34 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    # A Renovate PR waits here until each third-party version it adds to a lockfile
+    # is a day old (scripts/fanout-thirdparty.py --gate, RENOVATE.md). It runs
+    # main's action, never the PR's, and checks nothing out; every job that installs
+    # a lockfile needs it. On any other run its step skips and the job succeeds, so
+    # it carries no job-level if: all-pass fails on a skipped job.
+    release-age:
+        name: Third-party versions at least a day old
+        runs-on: ubuntu-slim
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            pull-requests: read
+            statuses: write
+        steps:
+            - name: Third-party versions at least a day old
+              if: >-
+                  github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/') &&
+                  github.event.pull_request.head.repo.full_name == github.repository
+              uses: orangecheck/oc-packages/.github/actions/release-age@main
+
+    # The gate's rule against stand-ins for GitHub and the registries.
+    release-age-cases:
+        name: The release-age rule holds its cases
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+            - run: python3 -I scripts/fanout-thirdparty-test.py
+
     release-triggers:
         # A publishable package missing its release.yml tag pattern is a SILENT
         # failure: git tag and git push both succeed, no run is created, and
@@ -124,6 +152,7 @@ jobs:
         # message can be altered after signing and every verifier in the family
         # still accepts the artifact.
         name: Invariant 4 — ids cover every canonical field
+        needs: [release-age]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5
@@ -141,6 +170,7 @@ jobs:
 
     build:
         name: Build ${{ matrix.pkg }}
+        needs: [release-age]
         runs-on: ubuntu-latest
         strategy:
             fail-fast: false
@@ -374,6 +404,7 @@ jobs:
 
     python:
         name: Python SDK
+        needs: [release-age]
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5
@@ -409,6 +440,7 @@ jobs:
         # holds exactly as before (ME-OWN-KEYS-PLAN §2). The mutant run proves each
         # test fails when the key shows up where an old reader looks.
         name: Published readers ignore an identity key
+        needs: [release-age]
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -437,6 +469,7 @@ jobs:
 
     conformance:
         name: Cross-impl conformance (live vectors)
+        needs: [release-age]
         runs-on: ubuntu-latest
         # Checks that the vectors vendored in each SDK still match what
         # oc-protocol / oc-pledge-protocol publish on main. A drift here
@@ -515,6 +548,7 @@ jobs:
     # release in range is read too.
     dep-floors:
         name: Dependency floors hold what each package imports
+        needs: [release-age]
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -534,6 +568,8 @@ jobs:
         name: All checks pass
         needs:
             [
+                release-age,
+                release-age-cases,
                 release-triggers,
                 dist-tag,
                 renovate-roster,

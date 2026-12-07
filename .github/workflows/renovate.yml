@@ -44,6 +44,22 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v5
 
+            # A Renovate PR whose new third-party versions were too young carries a
+            # pending oc/release-age that names its time. Past it, tick the PR's
+            # rebase box: Renovate below gives it a new head, and the repo's own CI
+            # judges that head again and merges it as usual. Never fails the run, so
+            # Renovate always runs; what it records fails the last step instead.
+            - name: Release held PRs
+              id: release
+              continue-on-error: true
+              env:
+                  GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+                  DRY_RUN: ${{ inputs.dryRun || 'null' }}
+              run: |
+                  args=()
+                  if [ "$DRY_RUN" = full ]; then args=(--dry-run); fi
+                  python3 -I scripts/fanout-thirdparty.py --release --record "$RUNNER_TEMP/release-age.txt" "${args[@]}"
+
             # Pre-pull the Renovate image with retries. renovatebot/github-action
             # runs `docker run …/renovate:latest` with no retry, so a transient
             # ghcr.io 5xx (e.g. the 502 Bad Gateway that failed run 26809354691)
@@ -124,3 +140,21 @@ jobs:
                       fi
                   done
                   exit $failed
+
+            # A hold must show, not sit: a PR held for a person over a day, one open
+            # two days without passing, a head the gate never judged, or a release
+            # step that could not finish.
+            - name: Fail on held Renovate PRs
+              if: always()
+              env:
+                  OUTCOME: ${{ steps.release.outcome }}
+              run: |
+                  record="$RUNNER_TEMP/release-age.txt"
+                  if [ "$OUTCOME" = failure ] || [ ! -f "$record" ]; then
+                      echo "::error title=release-age::the release step did not finish"
+                      exit 1
+                  fi
+                  if [ -s "$record" ]; then
+                      while IFS= read -r held; do echo "::error title=release-age::$held"; done < "$record"
+                      exit 1
+                  fi
