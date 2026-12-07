@@ -1,0 +1,23 @@
+name: Third-party release age
+description: >-
+    Holds a Renovate PR while a third-party version it adds to a lockfile is under a day old, and
+    fails it for a person when one needs reading. Posts oc/release-age on the PR's head. Runs before
+    any checkout: it reads the PR's lockfiles through the API, installs nothing and runs no PR code.
+    The rule is scripts/fanout-thirdparty.py --gate; callers name this action at @main.
+runs:
+    using: composite
+    steps:
+        - name: Judge the PR's new third-party versions
+          shell: bash
+          env:
+              GH_TOKEN: ${{ github.token }}
+              OWNER: ${{ github.repository_owner }}
+              REPO: ${{ github.event.repository.name }}
+              PR: ${{ github.event.pull_request.number }}
+              HEAD: ${{ github.event.pull_request.head.sha }}
+          run: |
+              if [ "$OWNER" != orangecheck ] || [ -z "$PR" ]; then
+                  echo "::error::release-age judges orangecheck pull requests only"
+                  exit 2
+              fi
+              python3 -I "$GITHUB_ACTION_PATH/../../../scripts/fanout-thirdparty.py" --gate "$REPO:$PR" --head "$HEAD"
