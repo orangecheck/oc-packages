@@ -521,6 +521,8 @@ test('ochk.io privacy says who completes a deletion, what blocks it, and what st
     }
 });
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 test('each privacy policy opens with a dated note of what changed, newest first', () => {
     // The policy promises prominent notice of material changes; the October corrections were material.
     // Each note names every change to what is kept or who sees it (site-attest, 2026-10-31).
@@ -584,7 +586,7 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // 0.7.37 also says no third-party analytics service counts page views, which changes who sees them on
     // ochk.io, me.ochk.io and vault.ochk.io, so each policy gets a 20 November note and date.
     // 0.7.38 names blockstream.info, which ochk.io's server now asks about a backing coin, so ochk.io's
-    // policy gets an 8 December note and date.
+    // policy gets a 7 December note and date.
     // 0.7.39 says ochk.io makes and holds an identity key for each account made without a wallet,
     // which changes what is kept and who sees it, so ochk.io's policy gets a 7 December note and date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
@@ -596,6 +598,16 @@ test('each privacy policy opens with a dated note of what changed, newest first'
         assert.match(lead.text, /the \[changelog\]\(https:\/\/github\.com\/orangecheck\/oc-packages\/blob\/main\/legal\/CHANGELOG\.md\) lists every change\.$/, site);
         assert.equal(list?.kind, 'bullets', site);
         assert.equal(list.items[0].k, first, site);
+        // Every note, not only the first, is newest first, and the first is the policy's own date.
+        const day = (k) => {
+            const m = /^(?:\d{1,2} (?:and|to) )?(\d{1,2}) (January|February|March|April|May|June|July|August|September|October|November|December)$/.exec(k);
+            assert.ok(m, `${site}: a note's date reads ${k}`);
+            return MONTHS.indexOf(m[2]) * 100 + Number(m[1]);
+        };
+        for (let i = 1; i < list.items.length; i++) {
+            assert.ok(day(list.items[i - 1].k) >= day(list.items[i].k), `${site}: ${list.items[i - 1].k} above ${list.items[i].k}`);
+        }
+        assert.equal(day(first), (Number(updated.slice(5, 7)) - 1) * 100 + Number(updated.slice(8, 10)), site);
         const text = list.items.map((it) => `${it.k} ${it.v}`).join(' ');
         for (const f of facts) assert.ok(text.includes(f), `${site}: ${f}`);
         assert.equal(doc.updated, updated, site);

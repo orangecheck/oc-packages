@@ -52,7 +52,7 @@ The `protocol` profile's Terms and Privacy policy; one line in the `me` and `vau
 What is kept and who sees it changed, so ochk.io's privacy policy gets a 7 December note and date,
 and the three Terms are dated 2026-12-07.
 
-## [0.7.38] — 2026-12-08
+## [0.7.38] — 2026-12-07
 
 ### Changed — ochk.io's privacy policy names blockstream.info for a backing coin
 
@@ -64,8 +64,8 @@ The `protocol` profile's Privacy policy.
   coins at mempool.space. It now names both, and says each sees the coin our
   server asks about, not your IP address.
 
-Who sees a backing coin changed, so the policy's dated note names it under 8
-December, and the policy is dated 2026-12-08.
+Who sees a backing coin changed, so the policy's dated note names it under 7
+December, and the policy is dated 2026-12-07.
 
 ### Fixed — ochk.app's Terms show the custody page link
 
