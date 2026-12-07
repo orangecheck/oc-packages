@@ -8,14 +8,14 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
-## [0.7.39] — 2026-12-09
+## [0.7.39] — 2026-12-07
 
 ### Changed — ochk.io holds an identity key for each account made without a Bitcoin wallet
 
 The `protocol` profile's Terms and Privacy policy; one line in the `me` and `vault` Terms.
 
 - **Terms.** They called the family non-custodial and said orangecheck does not take custody of
-  private keys and cannot recover lost keys. From 9 December ochk.io makes an identity key for
+  private keys and cannot recover lost keys. From 7 December ochk.io makes an identity key for
   every account made without a Bitcoin wallet (email code, Google, GitHub, or a site that made
   the account), existing accounts included, and holds it. A new section, identity keys, says so:
   while orangecheck holds it, the key signs its own public binding and nothing else; it is not a
@@ -49,8 +49,8 @@ The `protocol` profile's Terms and Privacy policy; one line in the `me` and `vau
 - **ochk.app and OC Vault Terms.** They called the protocol sites non-custodial; they no longer do.
   ochk.app's custody section names the identity key and the takeover, and links to ochk.io's Terms.
 
-What is kept and who sees it changed, so ochk.io's privacy policy gets a 9 December note and date,
-and the three Terms are dated 2026-12-09.
+What is kept and who sees it changed, so ochk.io's privacy policy gets a 7 December note and date,
+and the three Terms are dated 2026-12-07.
 
 ## [0.7.38] — 2026-12-08
 
