@@ -38,7 +38,7 @@ const terms: DocSpec = {
     metaDescription:
         'Terms of service for ochk.app: a Bitcoin-backed identity that will pay users in sats. orangecheck holds what users earn while ochk.app is in testing, and will pay it to a Lightning wallet they choose. No KYC.',
     effective: '2026-05-15',
-    updated: '2026-12-09',
+    updated: '2026-12-07',
     preamble: [
         {
             kind: 'callout',

@@ -40,11 +40,11 @@ const terms: DocSpec = {
     metaDescription:
         'The terms and conditions for using OrangeCheck. Provided as-is, and never holds your money. You are responsible for your wallet and private keys.',
     effective: '2025-09-30',
-    updated: '2026-12-09',
+    updated: '2026-12-07',
     preamble: [
         {
             kind: 'callout',
-            text: '**What changed, 9 December 2026.** ochk.io now makes and holds an identity key for each account made without a Bitcoin wallet. While we hold it, the key signs one public record and nothing else, and it holds no money. [identity keys](#identity-keys) says how we keep it, how a takeover works, and when it ends.',
+            text: '**What changed, 7 December 2026.** ochk.io now makes and holds an identity key for each account made without a Bitcoin wallet. While we hold it, the key signs one public record and nothing else, and it holds no money. [identity keys](#identity-keys) says how we keep it, how a takeover works, and when it ends.',
         },
         {
             kind: 'callout',
@@ -146,7 +146,7 @@ const terms: DocSpec = {
             blocks: [
                 {
                     kind: 'para',
-                    text: "When ochk.io makes an account without a Bitcoin wallet, from an email code, Google or GitHub, or because a site made the account for you, it also makes an **identity key** for that account: a Bitcoin key and a Nostr key, both from one secret. Accounts like that made before 9 December 2026 get one too, with no step from you. **orangecheck holds that key** unless you take it over (below). That is custody of a key, and we say so here and in a public record.",
+                    text: "When ochk.io makes an account without a Bitcoin wallet, from an email code, Google or GitHub, or because a site made the account for you, it also makes an **identity key** for that account: a Bitcoin key and a Nostr key, both from one secret. Accounts like that made before 7 December 2026 get one too, with no step from you. **orangecheck holds that key** unless you take it over (below). That is custody of a key, and we say so here and in a public record.",
                 },
                 {
                     kind: 'para',
@@ -288,16 +288,16 @@ const privacy: DocSpec = {
     metaDescription:
         'How OrangeCheck handles data and privacy. Holds no money, minimal data collection, no account required, privacy-preserving analytics only.',
     effective: '2025-09-30',
-    updated: '2026-12-09',
+    updated: '2026-12-07',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 7 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
-                { k: "9 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
+                { k: "7 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "8 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "the owner consoles, analytics.ochk.io and vault.ochk.io's, show every email address masked, refuse an email as a search or action subject, and show a whole address only after a written reason is recorded." },

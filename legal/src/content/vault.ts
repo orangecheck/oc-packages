@@ -38,7 +38,7 @@ const terms: DocSpec = {
     metaDescription:
         'Terms of service for OC Vault (vault.ochk.io): an end-to-end-encrypted secrets vault. Client-side encryption, on-chain Bitcoin payment, no fund custody.',
     effective: '2026-05-15',
-    updated: '2026-12-09',
+    updated: '2026-12-07',
     preamble: [
         {
             kind: 'callout',

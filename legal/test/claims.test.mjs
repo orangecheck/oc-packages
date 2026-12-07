@@ -526,9 +526,9 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // Each note names every change to what is kept or who sees it (site-attest, 2026-10-31).
     const notes = {
         www: {
-            first: '9 December',
-            updated: '2026-12-09',
-            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 9 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over\./,
+            first: '7 December',
+            updated: '2026-12-07',
+            lead: /^\*\*What changed, 8 October to 7 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over\./,
             facts: [
                 "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open",
                 'our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address',
@@ -586,7 +586,7 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // 0.7.38 names blockstream.info, which ochk.io's server now asks about a backing coin, so ochk.io's
     // policy gets an 8 December note and date.
     // 0.7.39 says ochk.io makes and holds an identity key for each account made without a wallet,
-    // which changes what is kept and who sees it, so ochk.io's policy gets a 9 December note and date.
+    // which changes what is kept and who sees it, so ochk.io's policy gets a 7 December note and date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
     for (const [site, { first, facts, updated = '2026-11-20', lead: heading = NOVEMBER }] of Object.entries(notes)) {
         const doc = buildDoc(site, 'privacy');
@@ -605,7 +605,7 @@ test('each privacy policy opens with a dated note of what changed, newest first'
 test('ochk.io terms and privacy say orangecheck holds an identity key that signs one record and holds no money', () => {
     const terms = DOCS.find(([n]) => n === 'www/terms')[1];
     for (const rx of [
-        /What changed, 9 December 2026\. ochk\.io now makes and holds an identity key for each account made without a Bitcoin wallet/,
+        /What changed, 7 December 2026\. ochk\.io now makes and holds an identity key for each account made without a Bitcoin wallet/,
         /orangecheck holds that key unless you take it over \(below\)\. That is custody of a key, and we say so here and in a public record/,
         /While we hold it, it signs one record and nothing else\./,
         /says the key signs nothing else, so no signature by it before a takeover is yours\./,
