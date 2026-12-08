@@ -316,9 +316,11 @@ Start a session only from `valid`. It means what a request through `withOcAuth` 
 
 ## Check a balance statement
 
-A person signed in on ochk.app can keep a signed copy of their balance: what
-orangecheck's ledger records for them at a named Bitcoin block. It is not a claim
-on funds and not a proof of reserves. Anyone can check one offline:
+`GET /api/me/balance/statement` on me.ochk.io, signed in, answers a signed
+statement of what orangecheck's ledger records for that account at a named
+Bitcoin block (`?with=ledger` adds the ledger export made in the same call). It
+is not a claim on funds and not a proof of reserves. Anyone can check one
+offline:
 
 ```ts
 import { verifyBalanceStatement, statementMatchesLedger } from '@orangecheck/me-client';
@@ -327,12 +329,12 @@ const keys = await (await fetch('https://me.ochk.io/.well-known/oc-envelope-jwks
 const result = await verifyBalanceStatement(saved.statement, keys);
 if (result.ok) {
     console.log(result.statement.balance_sats, 'at block', result.statement.as_of_height);
-    // With the ledger saved beside it, the figures must agree.
+    // With the ledger saved beside it, the accounts, time, figures and judged block must agree.
     console.log(await statementMatchesLedger(result.statement, saved.ledger));
 }
 ```
 
-The saved file carries the key that signed it (`key`), so
+The answer carries the key that signed it (`key`), so
 `verifyBalanceStatement(saved.statement, [saved.key])` needs no fetch once you
 trust that key.
 
