@@ -338,6 +338,12 @@ The answer carries the key that signed it (`key`), so
 `verifyBalanceStatement(saved.statement, [saved.key])` needs no fetch once you
 trust that key.
 
+A v2 statement also names the account's own identity key: `identity_key` is
+`{ address, key_holder, binding_id, takeover_id }`, or `null` when the account has
+none. `key_holder` is `orangecheck` until the holder takes the key over, then
+`user`. `binding_id` is the id of the public binding record, which names the same
+did:oc and address. The verifier still reads v1.
+
 ## Keep your own login: OC Connect
 
 A site that keeps its own login (Auth0, Clerk, NextAuth, email and password) makes an orangecheck account for its user from its backend. Your Connect API key is on ochk.app, under your project's **Sign-in → Your own login**. Server only: import these only from code that never reaches a client bundle. They refuse to run where there is a `document`, which catches the commonest slip but is not a guard (a browser Web Worker has none).

@@ -1,9 +1,11 @@
 /**
  * `verifyBalanceStatement`: check a signed balance statement from
- * me.ochk.io (`oc-me-balance` v1, `GET /api/me/balance/statement`) offline,
- * against the envelope keys you hold. It says what orangecheck's ledger
- * records for an account at a named Bitcoin block; it is not a claim on
- * funds and not a proof of reserves.
+ * me.ochk.io (`oc-me-balance` v1 or v2, `GET /api/me/balance/statement`)
+ * offline, against the envelope keys you hold. It says what orangecheck's
+ * ledger records for an account at a named Bitcoin block; it is not a claim
+ * on funds and not a proof of reserves. v2 also names the account's own
+ * identity key and who holds it, so the statement points at the public
+ * binding record.
  *
  *   const keys = await (await fetch('https://me.ochk.io/.well-known/oc-envelope-jwks.json')).json();
  *   const result = await verifyBalanceStatement(saved.statement, keys);
@@ -28,8 +30,8 @@ import {
 /** The statement's own words. */
 export const BALANCE_STATEMENT_TEXT = "The balance orangecheck's ledger records for this account.";
 
-/** The signed fields, in the order me.ochk.io encodes them. */
-const FIELDS = [
+/** The signed fields of v1, in the order me.ochk.io encodes them. */
+const FIELDS_V1 = [
     'v',
     'kind',
     'did_oc',
@@ -47,6 +49,12 @@ const FIELDS = [
     'statement',
 ] as const;
 
+/** v2: v1's fields, with the account's identity key after `did_ocs`. */
+const FIELDS_V2 = [...FIELDS_V1.slice(0, 4), 'identity_key', ...FIELDS_V1.slice(4)] as const;
+
+/** The identity key's fields, in the order me.ochk.io encodes them. */
+const KEY_FIELDS = ['address', 'key_holder', 'binding_id', 'takeover_id'] as const;
+
 const SATS = [
     'balance_sats',
     'vested_sats',
@@ -55,10 +63,20 @@ const SATS = [
     'distributable_sats',
 ] as const;
 
-export interface BalanceStatement {
+/** The account's own identity key as a v2 statement names it. */
+export interface StatementIdentityKey {
+    /** Null only while orangecheck holds the key and its binding has not read back. */
+    address: string | null;
+    key_holder: 'orangecheck' | 'user';
+    /** The binding record's id: find it on the relays; it names the same did:oc and address. */
+    binding_id: string;
+    /** Null while orangecheck holds the key; the takeover record's id once the holder has it. */
+    takeover_id: string | null;
+}
+
+interface BalanceStatementFields {
     /** sha256 of the canonical bytes. */
     id: string;
-    v: 1;
     kind: 'oc-me-balance';
     did_oc: string;
     did_ocs: string[];
@@ -74,6 +92,18 @@ export interface BalanceStatement {
     held_by: 'orangecheck';
     statement: string;
 }
+
+export interface BalanceStatementV1 extends BalanceStatementFields {
+    v: 1;
+}
+
+export interface BalanceStatementV2 extends BalanceStatementFields {
+    v: 2;
+    /** Null when the account has no identity key of its own: a wallet's, a retired one, or none made. */
+    identity_key: StatementIdentityKey | null;
+}
+
+export type BalanceStatement = BalanceStatementV1 | BalanceStatementV2;
 
 /** What `GET /api/me/balance/statement` answers as `statement`. */
 export interface WrappedBalanceStatement {
@@ -97,6 +127,7 @@ export type BalanceStatementResult =
     | { ok: false; reason: BalanceStatementRefusal; detail: string };
 
 const HEX64 = /^[0-9a-f]{64}$/;
+const ADDRESS = /^(bc1|tb1|bcrt1)[02-9ac-hj-np-z]{8,87}$/;
 const AS_OF = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 const refuse = (reason: BalanceStatementRefusal, detail: string): BalanceStatementResult => ({
@@ -111,13 +142,42 @@ function isObject(x: unknown): x is Record<string, unknown> {
 
 const isSats = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 
+const fieldsFor = (o: Record<string, unknown>): readonly string[] => (o.v === 2 ? FIELDS_V2 : FIELDS_V1);
+
+const exactly = (o: Record<string, unknown>, fields: readonly string[]): boolean => {
+    const keys = Object.keys(o);
+    return keys.length === fields.length && fields.every((k, i) => keys[i] === k);
+};
+
+/** Why a v2 statement's identity key is not one, or null when it is one or null. */
+function keyProblem(k: unknown): string | null {
+    if (k === null) return null;
+    if (!isObject(k) || !exactly(k, KEY_FIELDS)) {
+        return `identity_key must be null or exactly ${KEY_FIELDS.join(', ')}, in that order`;
+    }
+    if (k.key_holder !== 'orangecheck' && k.key_holder !== 'user') {
+        return 'identity_key.key_holder must be orangecheck or user';
+    }
+    if (typeof k.binding_id !== 'string' || !HEX64.test(k.binding_id)) return 'identity_key.binding_id must be 64 hex';
+    const held = k.key_holder === 'orangecheck';
+    if (held ? k.takeover_id !== null : typeof k.takeover_id !== 'string' || !HEX64.test(k.takeover_id)) {
+        return 'identity_key.takeover_id must be null while orangecheck holds the key, else 64 hex';
+    }
+    if (k.address === null ? !held : typeof k.address !== 'string' || !ADDRESS.test(k.address)) {
+        return 'identity_key.address must be a Bitcoin address, or null only while orangecheck holds the key';
+    }
+    return null;
+}
+
 /** Why the signed fields are not a statement, or null when they are one. */
 function shapeProblem(o: Record<string, unknown>): string | null {
-    const keys = Object.keys(o);
-    if (keys.length !== FIELDS.length || FIELDS.some((k, i) => keys[i] !== k)) {
-        return `fields must be exactly ${FIELDS.join(', ')}, in that order`;
+    const fields = fieldsFor(o);
+    if (!exactly(o, fields)) return `fields must be exactly ${fields.join(', ')}, in that order`;
+    if ((o.v !== 1 && o.v !== 2) || o.kind !== 'oc-me-balance') return 'not an oc-me-balance v1 or v2 statement';
+    if (o.v === 2) {
+        const problem = keyProblem(o.identity_key);
+        if (problem) return problem;
     }
-    if (o.v !== 1 || o.kind !== 'oc-me-balance') return 'not an oc-me-balance v1 statement';
     if (o.held_by !== 'orangecheck') return 'held_by must be orangecheck';
     if (o.statement !== BALANCE_STATEMENT_TEXT) return 'statement text is not the one me.ochk.io signs';
     if (typeof o.did_oc !== 'string' || !o.did_oc) return 'did_oc missing';
@@ -197,7 +257,7 @@ export async function verifyBalanceStatement(
     const problem = shapeProblem(parsed);
     if (problem) return refuse('malformed', problem);
 
-    const ordered = Object.fromEntries(FIELDS.map((k) => [k, parsed[k]]));
+    const ordered = Object.fromEntries(fieldsFor(parsed).map((k) => [k, parsed[k]]));
     if (JSON.stringify(ordered) !== text) {
         return refuse('not_canonical', 'the signed bytes are not the canonical encoding');
     }
@@ -213,7 +273,7 @@ export async function verifyBalanceStatement(
     if (!sig || sig.length !== 64 || !(await verifyEd25519(key, sig, bytes))) {
         return refuse('bad_signature', 'the signature does not verify under that key');
     }
-    return { ok: true, statement: { id: digest, ...(ordered as Omit<BalanceStatement, 'id'>) } };
+    return { ok: true, statement: { id: digest, ...ordered } as BalanceStatement };
 }
 
 /** The ledger export a statement names: the `GET /api/me/ledger/export` file, or `?with=ledger`. */

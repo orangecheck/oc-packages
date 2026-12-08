@@ -10,6 +10,20 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.70.0] — 2026-12-08
+
+### Added
+
+- `verifyBalanceStatement` reads `oc-me-balance` v2 as well as v1. v2 adds
+  `identity_key` after `did_ocs`: the account's own identity key as
+  `{ address, key_holder, binding_id, takeover_id }`, or `null` when the account
+  has none. `binding_id` names the public binding record. `takeover_id` is null
+  exactly while orangecheck holds the key, and `address` may be null only then.
+  Any other shape is `malformed`. `BalanceStatement` is now
+  `BalanceStatementV1 | BalanceStatementV2`, and `StatementIdentityKey` is exported.
+- `test-vectors/balance-statement-v2.json`: four good statements made by
+  me.ochk.io, one per key state, and a bad one per v2 shape rule.
+
 ### Changed
 
 - `test-vectors/balance-statement.json`: the merged account's statement now

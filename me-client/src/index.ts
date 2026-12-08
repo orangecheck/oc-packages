@@ -96,7 +96,10 @@ export type {
     BalanceStatement,
     BalanceStatementRefusal,
     BalanceStatementResult,
+    BalanceStatementV1,
+    BalanceStatementV2,
     LedgerExportLike,
+    StatementIdentityKey,
     WrappedBalanceStatement,
 } from './balance';
 export type {

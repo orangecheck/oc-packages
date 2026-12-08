@@ -16,13 +16,15 @@ import {
  * (src/lib/me/balance-statement.ts), so this verifier is held to the bytes
  * the server signs, not to bytes this file wrote.
  */
-const VECTORS = JSON.parse(
-    readFileSync(join(__dirname, '..', '..', 'test-vectors', 'balance-statement.json'), 'utf8')
-) as {
+type VectorFile = {
     keys: { kty: 'OKP'; crv: 'Ed25519'; x: string; kid: string }[];
     good: { name: string; statement: unknown; ledger?: LedgerExportLike }[];
     bad: { name: string; reason: string; statement: unknown }[];
 };
+const vectors = (file: string) =>
+    JSON.parse(readFileSync(join(__dirname, '..', '..', 'test-vectors', file), 'utf8')) as VectorFile;
+const VECTORS = vectors('balance-statement.json');
+const V2 = vectors('balance-statement-v2.json');
 
 const decoded = (w: unknown) =>
     JSON.parse(
@@ -37,7 +39,7 @@ describe('verifyBalanceStatement', () => {
         );
     });
 
-    it('refuses a version other than 1, and block height 0, though signed', async () => {
+    it("refuses v1's fields under version 2, and block height 0, though signed", async () => {
         const v2 = VECTORS.bad.find((b) => decoded(b.statement).v === 2)!;
         const h0 = VECTORS.bad.find((b) => decoded(b.statement).as_of_height === 0)!;
         for (const b of [v2, h0]) {
@@ -244,6 +246,100 @@ describe('statementMatchesLedger', () => {
         expect(await statementMatchesLedger(st, { body: null } as never)).toEqual({
             ok: false,
             mismatches: ['body'],
+        });
+    });
+});
+
+describe('v2: the statement names the account\'s identity key', () => {
+    const states = V2.good.map((g) => {
+        const k = decoded(g.statement).identity_key as Record<string, unknown> | null;
+        return k === null ? 'none' : `${k.key_holder}${k.address === null ? ' unread' : ''}`;
+    });
+
+    it('has one good vector per key state, and a bad one per refusal', () => {
+        expect(states).toEqual(['orangecheck', 'orangecheck unread', 'user', 'none']);
+        expect([...new Set(V2.bad.map((b) => b.reason))].sort()).toEqual(
+            ['bad_signature', 'id_mismatch', 'malformed', 'not_canonical', 'unknown_kid'].sort()
+        );
+    });
+
+    it.each(V2.good.map((g) => [g.name, g] as const))('accepts %s', async (_n, g) => {
+        const result = await verifyBalanceStatement(g.statement, V2.keys);
+        expect(result).toMatchObject({ ok: true });
+        if (!result.ok) return;
+        expect(result.statement).toEqual({ id: (g.statement as { id: string }).id, ...decoded(g.statement) });
+        expect(result.statement.v).toBe(2);
+        if (result.statement.v === 2) expect(result.statement.identity_key).toEqual(decoded(g.statement).identity_key);
+    });
+
+    it.each(V2.bad.map((b) => [b.name, b] as const))('refuses %s', async (_n, b) => {
+        const result = await verifyBalanceStatement(b.statement, V2.keys);
+        expect(result).toMatchObject({ ok: false, reason: b.reason });
+    });
+
+    it.each(V2.good.filter((g) => g.ledger).map((g) => [g.name, g] as const))(
+        'agrees with the ledger made with %s',
+        async (_n, g) => {
+            const r = await verifyBalanceStatement(g.statement, V2.keys);
+            if (!r.ok) throw new Error(r.reason);
+            expect(await statementMatchesLedger(r.statement, g.ledger!)).toEqual({ ok: true });
+        }
+    );
+
+    it('still reads every v1 vector as v1', async () => {
+        for (const g of VECTORS.good) {
+            const r = await verifyBalanceStatement(g.statement, VECTORS.keys);
+            expect(r.ok && r.statement.v).toBe(1);
+            expect(r.ok && 'identity_key' in r.statement).toBe(false);
+        }
+    });
+});
+
+describe('the signed fields of v2', () => {
+    const held = decoded(V2.good[0]!.statement);
+    const taken = decoded(V2.good[2]!.statement);
+    const hk = held.identity_key as Record<string, unknown>;
+    const tk = taken.identity_key as Record<string, unknown>;
+    const withKey = (base: Record<string, unknown>, key: unknown) => ({ ...base, identity_key: key });
+    const { identity_key: _dropped, ...noKey } = held;
+
+    it.each([
+        ['a held key', held],
+        ['a held key not read back yet', withKey(held, { ...hk, address: null })],
+        ['a taken-over key', taken],
+        ['no key', withKey(held, null)],
+        ['a testnet address', withKey(held, { ...hk, address: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx' })],
+    ])('accepts %s re-signed by another key', async (_n, fields) => {
+        const { keys, statement } = await signed(fields as Record<string, unknown>);
+        expect((await verifyBalanceStatement(statement, keys)).ok).toBe(true);
+    });
+
+    it.each([
+        ['no identity_key', { ...noKey, v: 2 }],
+        ['identity_key last', { ...noKey, v: 2, identity_key: hk }],
+        ['identity_key under version 1', { ...held, v: 1 }],
+        ['version 3', { ...held, v: 3 }],
+        ['identity_key a string', withKey(held, 'bc1q')],
+        ['identity_key a list', withKey(held, [])],
+        ['key fields out of order', withKey(held, { key_holder: hk.key_holder, ...hk })],
+        ['a key field more', withKey(held, { ...hk, since: '2026-12-01T00:00:00.000Z' })],
+        ['a key field fewer', withKey(held, { address: hk.address, key_holder: hk.key_holder, binding_id: hk.binding_id })],
+        // On the taken-over key, so the takeover rule cannot be what refuses it.
+        ['another holder', withKey(taken, { ...tk, key_holder: 'federation' })],
+        ['a binding id in capitals', withKey(held, { ...hk, binding_id: String(hk.binding_id).toUpperCase() })],
+        ['a short binding id', withKey(held, { ...hk, binding_id: 'ab' })],
+        ['a held key with a takeover id', withKey(held, { ...hk, takeover_id: tk.takeover_id })],
+        ['a taken-over key with no takeover id', withKey(taken, { ...tk, takeover_id: null })],
+        ['a taken-over key with a short takeover id', withKey(taken, { ...tk, takeover_id: 'ab' })],
+        ['a taken-over key with no address', withKey(taken, { ...tk, address: null })],
+        ['an address in capitals', withKey(held, { ...hk, address: String(hk.address).toUpperCase() })],
+        ['an address that is a number', withKey(held, { ...hk, address: 1 })],
+        ['a legacy address', withKey(held, { ...hk, address: '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2' })],
+    ])('refuses %s as malformed', async (_n, fields) => {
+        const { keys, statement } = await signed(fields as Record<string, unknown>);
+        expect(await verifyBalanceStatement(statement, keys)).toMatchObject({
+            ok: false,
+            reason: 'malformed',
         });
     });
 });
