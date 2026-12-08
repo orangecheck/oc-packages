@@ -85,6 +85,9 @@ describe('rotateLock, in the frame', () => {
         expect(() => rotateLock({ ...base, depth: 'new_lock', bundleKey: K, newBundleKey: { key: K.key, kid: makeBundleKey().kid } })).toThrow(
             /new bundle key/
         );
+        expect(() => rotateLock({ ...base, depth: 'new_lock', bundleKey: K, newBundleKey: { key: makeBundleKey().key, kid: K.kid } })).toThrow(
+            /new bundle key/
+        );
         for (const depth of ['new_words', 'new_lock'] as const) {
             expect(() => rotateLock({ ...base, depth, bundleKey: K, newWalletSecret: W.slice() })).toThrow(/must not be the old one/);
             expect(() => rotateLock({ ...base, depth, bundleKey: K, newWalletSecret: I.slice() })).toThrow(/must not be the identity secret/);
@@ -140,6 +143,21 @@ describe('rotationCommit, at ochk.io', () => {
         expect(commit('new_words', v1State, r.bundle, [])).toEqual({ ok: false, reason: 'last_way_in' });
     });
 
+    it('new words keeps only the v2 copies of the same K, whatever else sits beside the bundle', () => {
+        const oldK = makeBundleKey();
+        const oldBundle = lockBundle({ identitySecret: I, walletSecret: W, didOc: DID, bundleKey: oldK });
+        const mixed: LockState = { bundle, copies: [entry(v2(bundle, K, 0)), entry(v1(1)), entry(v2(oldBundle, oldK, 2))], phrase: true };
+        const r = rotateLock({ depth: 'new_words', didOc: DID, identitySecret: I, walletSecret: W, bundleKey: K });
+        expect(commit('new_words', mixed, r.bundle, [])).toEqual({
+            ok: true,
+            bundle: r.bundle,
+            store: [],
+            remove: [ID[1], ID[2]],
+            phrase: 'delete',
+            phraseRemoved: 'clear',
+        });
+    });
+
     it('new lock: only the copies of K’ stay', () => {
         const r = rotateLock({ depth: 'new_lock', didOc: DID, identitySecret: I, walletSecret: W, bundleKey: K });
         const mine = entry(v2(r.bundle, r.bundleKey, 0));
@@ -193,6 +211,21 @@ describe('rotationCommit, at ochk.io', () => {
         });
     });
 
+    it('refuses in the README’s order: depth, then phrase, then credential', () => {
+        const words = rotateLock({ depth: 'new_words', didOc: DID, identitySecret: I, walletSecret: W, bundleKey: K });
+        const noPhrase = { ...v2State, phrase: false };
+        expect(commit('restore', noPhrase, words.bundle, [entry(v2(words.bundle, K, 2))], ID[2])).toEqual({
+            ok: false,
+            reason: 'depth_mismatch',
+        });
+        const restore = rotateLock({ depth: 'restore', didOc: DID, identitySecret: I, walletSecret: W, bundleKey: null });
+        const stranger = toB64url(new Uint8Array([9]));
+        expect(commit('restore', noPhrase, restore.bundle, [entry(v2(restore.bundle, restore.bundleKey, 2))], stranger)).toEqual({
+            ok: false,
+            reason: 'no_phrase',
+        });
+    });
+
     it('refuses a copy of a passkey the account does not have, or a restore’s new one at another depth', () => {
         const r = rotateLock({ depth: 'new_lock', didOc: DID, identitySecret: I, walletSecret: W, bundleKey: K });
         expect(commit('new_lock', v2State, r.bundle, [entry(v2(r.bundle, r.bundleKey, 2))])).toEqual({ ok: false, reason: 'unknown_credential' });
@@ -220,6 +253,8 @@ describe('rotationCommit, at ochk.io', () => {
             [r.bundle, [entry(v1(0))]],
             [r.bundle, [entry(v2(bundle, K, 0))]],
             [r.bundle, [{ credential_id: ID[0], copy: { ...good.copy, did_oc: other } }]],
+            [r.bundle, [{ credential_id: ID[0], copy: { ...good.copy, v: 1 } }]],
+            [r.bundle, [{ credential_id: ID[0], copy: { ...good.copy, v: 3 } }]],
         ];
         for (const [b, copies] of cases) expect(commit('new_lock', v2State, b, copies)).toEqual({ ok: false, reason: 'malformed' });
         // A restore needs its new passkey named, and only a restore names one.
