@@ -1001,8 +1001,11 @@ Two cross-checks outside the TypeScript:
   v0.13.0, and by `fedimint-sdk` 0.1.0, the code `@fedimint/web-sdk` 0.1.0
   runs in a browser. They give the same root and client secrets, come back
   whole from every stored form, and reopen the SDK's store; other words over
-  that store are refused. `cargo test --release`; RocksDB's build needs
-  cmake and libclang.
+  that store are refused. `cargo test --release` needs rustc 1.91 or later
+  (the lock's iroh crates ask for it), cmake (aws-lc-sys) and libclang
+  (bindgen, for aws-lc-sys and RocksDB). Where libclang ships without its
+  own headers, point bindgen at the compiler's, for example
+  `BINDGEN_EXTRA_CLANG_ARGS=-I/usr/lib/gcc/x86_64-linux-gnu/13/include`.
 
 ## §9 The frame's calls
 
