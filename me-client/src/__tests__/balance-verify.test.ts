@@ -163,12 +163,22 @@ async function verifiedOf(g: (typeof VECTORS.good)[number]): Promise<BalanceStat
 
 describe('statementMatchesLedger', () => {
     it('has a vector whose ledger holds sats not yet vested, judged at a block', async () => {
-        expect(WITH_LEDGER).toHaveLength(2);
-        const held = WITH_LEDGER[1]!;
+        expect(WITH_LEDGER).toHaveLength(3);
+        const held = WITH_LEDGER[2]!;
         const st = await verifiedOf(held);
         expect(st.maturing_sats).toBeGreaterThan(0);
         expect(st.vested_sats).toBeLessThan(st.balance_sats);
         expect(held.ledger!.body.vesting?.chain_tip?.height).toBe(st.as_of_height);
+    });
+
+    it("has a merged vector whose export lists the account's own did first, not sorted", async () => {
+        const merged = WITH_LEDGER[1]!;
+        const st = await verifiedOf(merged);
+        const listed = merged.ledger!.body.identity.did_ocs!;
+        expect(st.did_ocs.length).toBeGreaterThan(1);
+        expect(listed[0]).toBe(st.did_oc);
+        expect(listed).not.toEqual([...listed].sort());
+        expect([...listed].sort()).toEqual(st.did_ocs);
     });
 
     describe.each(WITH_LEDGER.map((g) => [g.name, g] as const))('%s', (_n, g) => {
@@ -208,7 +218,8 @@ describe('statementMatchesLedger', () => {
     });
 
     it('holds the statement to the block the ledger judged at, and only then', async () => {
-        const [plain, held] = WITH_LEDGER as [(typeof WITH_LEDGER)[number], (typeof WITH_LEDGER)[number]];
+        const plain = WITH_LEDGER[0]!;
+        const held = WITH_LEDGER[2]!;
         expect(plain.ledger!.body.vesting?.chain_tip ?? null).toBeNull();
         const p = await verifiedOf(plain);
         const elsewhere = { as_of_height: p.as_of_height + 1, as_of_block: 'ff'.repeat(32) };

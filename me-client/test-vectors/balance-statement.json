@@ -1,5 +1,5 @@
 {
-    "description": "Signed balance statements (oc-me-balance v1) as GET /api/me/balance/statement answers them, made by me.ochk.io with a vector-only key. Check each with verifyBalanceStatement(statement, keys). The first and the fourth good vectors carry the ledger export made in the same call, for statementMatchesLedger; the fourth holds a drop window not yet vested, so its ledger names the block it was judged at.",
+    "description": "Signed balance statements (oc-me-balance v1) as GET /api/me/balance/statement answers them, made by me.ochk.io with a vector-only key. Check each with verifyBalanceStatement(statement, keys). The first, second and fourth good vectors carry the ledger export made in the same call, for statementMatchesLedger. The second is a merged account: its export lists the account's own did first, as me.ochk.io does, and the statement lists them sorted. The fourth holds a drop window not yet vested, so its ledger names the block it was judged at.",
     "keys": [
         {
             "kty": "OKP",
@@ -132,17 +132,123 @@
         {
             "name": "two accounts merged",
             "statement": {
-                "id": "5c7e778ecb3a61b355824dd31be10fea9d2a899a0b6ef541955abfdd4e1ca93d",
+                "id": "805cf8de001f0de13ff8de26c9bf0a0d2172aeb0c811be3ec58edbfccf37c75b",
                 "id_scheme": "sha256",
-                "digest_sha256": "5c7e778ecb3a61b355824dd31be10fea9d2a899a0b6ef541955abfdd4e1ca93d",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItdHdvLWIiLCJkaWRfb2NzIjpbImRpZDpvYzp2ZWN0b3ItdHdvLWEiLCJkaWQ6b2M6dmVjdG9yLXR3by1iIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMTowNDo0OFoiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjo3NTAsInZlc3RlZF9zYXRzIjo3NTAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjowLCJkaXN0cmlidXRhYmxlX3NhdHMiOjc1MCwibGVkZ2VyX3NoYTI1NiI6IjA5ZDYxODhmZTg2ZTViMWM0YTkxMmFjNWI3NDUwNzJiOTc1MDllOGRmZmYwOTM1MzlmYjJjODA5MmNiMjM3MzciLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d74776f2d62222c226469645f6f6373223a5b226469643a6f633a766563746f722d74776f2d61222c226469643a6f633a766563746f722d74776f2d62225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a3735302c227665737465645f73617473223a3735302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a3735302c226c65646765725f736861323536223a2230396436313838666538366535623163346139313261633562373435303732623937353039653864666666303933353339666232633830393263623233373337222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "805cf8de001f0de13ff8de26c9bf0a0d2172aeb0c811be3ec58edbfccf37c75b",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItdHdvLWIiLCJkaWRfb2NzIjpbImRpZDpvYzp2ZWN0b3ItdHdvLWEiLCJkaWQ6b2M6dmVjdG9yLXR3by1iIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMTo0Njo1MloiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjo3NTAsInZlc3RlZF9zYXRzIjo3NTAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjowLCJkaXN0cmlidXRhYmxlX3NhdHMiOjc1MCwibGVkZ2VyX3NoYTI1NiI6IjY4MzAyZWI3YjQ4NTFmOTMxNjQ4ODNmNDYwNzkyNTEwOWEwNzI1NDhjYTU5NTkxMTYwY2E1OTgzYWZjNDdhMzEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d74776f2d62222c226469645f6f6373223a5b226469643a6f633a766563746f722d74776f2d61222c226469643a6f633a766563746f722d74776f2d62225d2c2261735f6f66223a22323032362d31322d30385431313a34363a35325a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a3735302c227665737465645f73617473223a3735302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a3735302c226c65646765725f736861323536223a2236383330326562376234383531663933313634383833663436303739323531303961303732353438636135393539313136306361353938336166633437613331222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "0f8ebe65c44f2354ac23a05eb822d9b446d715a2aad6228170044f35c1d5403f79e4318eee43369b6a3975dedfb7b52b1674c2c0855194ea03d560119baed10a",
-                    "sig_b64": "D46+ZcRPI1SsI6BeuCLZtEbXFaKq1iKBcARPNcHVQD955DGO7kM2m2o5dd7ft7UrFnTCwIVRlOoD1WARm67RCg=="
+                    "sig_hex": "83c3fa45f62ee4f0c9c15ac5a27a775d78fc462923f93c3d142396933f33df2ce10713c844ef66b855eeac7c843e25171c8cc487ab31cdbdf552d3c6a00ebc06",
+                    "sig_b64": "g8P6RfYu5PDJwVrFonp3XXj8Rikj+Tw9FCOWkz8z3yzhBxPIRO9muFXurHyEPiUXHIzEh6sxzb31UtPGoA68Bg=="
                 }
+            },
+            "ledger": {
+                "body": {
+                    "v": 1,
+                    "kind": "me-ochk-ledger-export",
+                    "generated_at": "2026-12-08T11:46:52.758Z",
+                    "identity": {
+                        "did_oc": "did:oc:vector-two-b",
+                        "did_ocs": [
+                            "did:oc:vector-two-b",
+                            "did:oc:vector-two-a"
+                        ]
+                    },
+                    "scan_limit": 100000,
+                    "vesting": {
+                        "safety_valve_ms": 86400000,
+                        "chain_tip": null
+                    },
+                    "events": [
+                        {
+                            "billed": true,
+                            "id": "oc-me-vec-2",
+                            "project_key": "pk_vectors",
+                            "user_address": "did:oc:vector-two-b",
+                            "subtype": "session_creation",
+                            "class": "C",
+                            "occurred_at": "2026-12-08T11:46:52.353Z",
+                            "received_at": "2026-12-08T11:46:52.353Z",
+                            "site": {
+                                "domain": "vectors.example",
+                                "display_name": "Vectors"
+                            },
+                            "gross_fee_sats": 600,
+                            "platform_fee_sats": 300,
+                            "user_earned_sats": 300,
+                            "site_rebate_sats": 0,
+                            "context": {
+                                "kind": "C",
+                                "subtype": "session_creation",
+                                "session_duration_seconds": 60,
+                                "session_policy_label": "default"
+                            },
+                            "verify_url": "https://me.ochk.io/verify/oc-me-vec-2"
+                        },
+                        {
+                            "billed": true,
+                            "id": "oc-me-vec-3",
+                            "project_key": "pk_vectors",
+                            "user_address": "did:oc:vector-two-a",
+                            "subtype": "session_creation",
+                            "class": "C",
+                            "occurred_at": "2026-12-08T11:46:52.353Z",
+                            "received_at": "2026-12-08T11:46:52.353Z",
+                            "site": {
+                                "domain": "vectors.example",
+                                "display_name": "Vectors"
+                            },
+                            "gross_fee_sats": 900,
+                            "platform_fee_sats": 450,
+                            "user_earned_sats": 450,
+                            "site_rebate_sats": 0,
+                            "context": {
+                                "kind": "C",
+                                "subtype": "session_creation",
+                                "session_duration_seconds": 60,
+                                "session_policy_label": "default"
+                            },
+                            "verify_url": "https://me.ochk.io/verify/oc-me-vec-3"
+                        }
+                    ],
+                    "sends": [],
+                    "distributions": [],
+                    "distribution_voids": [],
+                    "drop_windows": [],
+                    "ledger": {
+                        "earned_sats": 750,
+                        "maturing_sats": 0,
+                        "vested_earned_sats": 750,
+                        "committed_sends_sats": 0,
+                        "settled_distributions_sats": 0,
+                        "pending_distributions_sats": 0,
+                        "balance_sats": 750,
+                        "vested_balance_sats": 750,
+                        "distributable_sats": 750,
+                        "maturing_windows": [],
+                        "scan_truncated": false,
+                        "vest_tip": null
+                    }
+                },
+                "signature": {
+                    "sig": "bdbe2662e788eb716aa90e8fdc6aafdb80fe3d66d40711b7bb1fffde9c3f21644d352a4b31d744652132815e0b74a3c731e30bec9e1d68e5b7c346da81f44907",
+                    "kid": "oc-me-envelope-vector",
+                    "alg": "EdDSA",
+                    "body_hash_sha256": "68302eb7b4851f93164883f4607925109a072548ca59591160ca5983afc47a31",
+                    "jwks_url": "https://me.ochk.io/.well-known/oc-envelope-jwks.json"
+                },
+                "notes": [
+                    "run `node scripts/recompute.mjs <this file>` from the oc-me-web repo to re-derive body.ledger.distributable_sats from the rows above. the script imports nothing from the app.",
+                    "the signature covers the UTF-8 bytes of JSON.stringify(body) — one field, serialized as-is. sha256 of those bytes is body_hash_sha256.",
+                    "events are unfiltered on purpose: every row the ledger read. a row counts toward earnings only when billed === true, is_test !== true, and escrow_mode is absent or \"live\". applying that filter is the reader's job, not ours.",
+                    "sends carry no envelope signature: the send path is still a stub and every stub row is excluded from committed_sends_sats. they are listed so the exclusion is visible rather than assumed.",
+                    "a distribution with no receipt is left out of what is reserved only when a void in distribution_voids names it and the void's id is the sha256 of its fields. a void is its own signed record, anchored like the instruction it cancels.",
+                    "drop windows are exported as the fields the vesting check reads. recipients_salt is withheld — it belongs to every recipient in the window, not only to you.",
+                    "generated_at is the instant the ledger was computed; the recompute uses it as its clock so a window that matures between the export and the check does not read as a mismatch.",
+                    "a valid signature proves orangecheck recorded these rows and this total. it is not a claim on funds and there is no solvency proof yet — see https://ochk.app/custody."
+                ]
             }
         },
         {

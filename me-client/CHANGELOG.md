@@ -10,6 +10,13 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- `test-vectors/balance-statement.json`: the merged account's statement now
+  carries the ledger export made with it. The export lists the account's own did
+  first, as me.ochk.io does, so the sorted comparison of merged accounts in
+  `statementMatchesLedger` has a vector.
+
 ## [0.69.0] — 2026-12-08
 
 ### Added
