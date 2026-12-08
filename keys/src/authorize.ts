@@ -1,6 +1,6 @@
 // The authorization for a change to an account's lock (KEY-HOLDER §3.2, README §3): after a
-// takeover, adding or removing a passkey or storing the phrase copy needs a live BIP-322
-// signature by the identity address over this text, made in the key frame, beside the session.
+// takeover, adding or removing a passkey, storing the phrase copy or replacing W needs a live
+// BIP-322 signature by the identity address over this text, made in the key frame, beside the session.
 import { signMessage, verifySignature } from '@orangecheck/bip322';
 
 import { fromB64url } from './bytes';
@@ -9,14 +9,14 @@ import { isDidOc, isMainnetP2wpkh, type AddressKey, type KeyHolderState } from '
 export const AUTHORIZE_HEADER = 'oc-keys:authorize:v1';
 /** Every authorization names ochk.io, the one party that checks it, on every stack. */
 export const AUTHORIZE_AUDIENCE = 'ochk.io';
-export const AUTHORIZE_OPERATIONS = ['add_passkey', 'remove_passkey', 'phrase_copy'] as const;
+export const AUTHORIZE_OPERATIONS = ['add_passkey', 'remove_passkey', 'phrase_copy', 'wallet_rotate'] as const;
 export type AuthorizeOperation = (typeof AUTHORIZE_OPERATIONS)[number];
 
 export interface AuthorizeFields {
     didOc: string;
     address: string;
     operation: AuthorizeOperation;
-    /** The raw credential id of the passkey added or removed, unpadded base64url. None for phrase_copy. */
+    /** The raw credential id of the passkey added or removed, unpadded base64url. None for phrase_copy or wallet_rotate. */
     credentialId?: string;
     /** ochk.io's one-time challenge, 32 bytes as 64 lowercase hex. */
     nonce: string;
@@ -29,12 +29,13 @@ export function authorizeText(a: AuthorizeFields): string {
     if (!isDidOc(a.didOc)) throw new TypeError('did_oc must be did:oc: and 32 lowercase hex digits');
     if (!isMainnetP2wpkh(a.address)) throw new TypeError('address must be a mainnet P2WPKH address');
     if (!(AUTHORIZE_OPERATIONS as readonly string[]).includes(a.operation)) {
-        throw new TypeError('operation must be add_passkey, remove_passkey or phrase_copy');
+        throw new TypeError('operation must be add_passkey, remove_passkey, phrase_copy or wallet_rotate');
     }
     if (typeof a.nonce !== 'string' || !NONCE.test(a.nonce)) throw new TypeError('nonce must be 64 lowercase hex');
     let credential: string;
-    if (a.operation === 'phrase_copy') {
-        if (a.credentialId !== undefined) throw new TypeError('phrase_copy names no credential');
+    // A rotation writes several copies, each checked against the change, so it names none, as the phrase copy.
+    if (a.operation === 'phrase_copy' || a.operation === 'wallet_rotate') {
+        if (a.credentialId !== undefined) throw new TypeError(`${a.operation} names no credential`);
         credential = '-';
     } else {
         const id = typeof a.credentialId === 'string' ? fromB64url(a.credentialId) : null;

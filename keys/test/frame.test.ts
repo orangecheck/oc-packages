@@ -29,11 +29,12 @@ import {
     readSignStart,
     readStoredCopy,
     reasonWord,
+    rotateFinishRequest,
     sameCopy,
     signInOptionsRequest,
     signInVerifyRequest,
 } from '../src/frame';
-import type { LockedCopy } from '../src/lock';
+import type { LockBundle, LockedCopy, LockedKeyCopy } from '../src/lock';
 import { bindingRecord, identitySign, issuerSign } from '../src/records';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +72,23 @@ const COPY: LockedCopy = {
     ciphertext: 'c2VhbGVk',
 };
 
+const KID = toB64url(Uint8Array.from({ length: 16 }, (_, i) => i));
+
+/** The account's bundle of {I, W} under K (lockBundle), in its exact shape. */
+const BUNDLE: LockBundle = { v: 2, did_oc: DID, address: ADDRESS, kid: KID, nonce: 'AAAAAAAAAAAAAAAA', ciphertext: 'YnVuZGxl' };
+
+/** A v2 passkey copy of K (lockKeyWithPasskey), in its exact shape. */
+const KCOPY: LockedKeyCopy = {
+    v: 2,
+    method: 'passkey',
+    did_oc: DID,
+    credential_id: 'Y3JlZC0x',
+    address: ADDRESS,
+    kid: KID,
+    nonce: 'AAAAAAAAAAAAAAAA',
+    ciphertext: 'a2V5',
+};
+
 /** The account's phrase copy of I (lockWithPhrase), as lock start sends it. */
 const PHRASE: LockedCopy = {
     v: 1,
@@ -86,6 +104,7 @@ describe('the requests', () => {
         const request = { record: 'r', address_sig: 'a', nostr_sig: 'n' };
         expect(handoverRequest(ID, 'fk', { id: 'reg' })).toEqual({ takeover_id: ID, frame_key: 'fk', registration: { id: 'reg' } });
         expect(copyRequest(ID, COPY)).toEqual({ takeover_id: ID, copy: COPY });
+        expect(copyRequest(ID, KCOPY, BUNDLE)).toEqual({ takeover_id: ID, copy: KCOPY, bundle: BUNDLE });
         expect(finishRequest(ID, { id: 'as' }, request)).toEqual({ takeover_id: ID, assertion: { id: 'as' }, request });
         expect(lockFinishRequest(ID, { registration: { id: 'reg' }, copy: COPY, addressSig: 'sig' })).toEqual({
             change_id: ID,
@@ -94,6 +113,20 @@ describe('the requests', () => {
             address_sig: 'sig',
         });
         expect(phraseFinishRequest(ID, { copy: PHRASE, addressSig: 'sig' })).toEqual({ change_id: ID, copy: PHRASE, address_sig: 'sig' });
+        const copies = [{ credential_id: KCOPY.credential_id, copy: KCOPY }];
+        expect(rotateFinishRequest(ID, { bundle: BUNDLE, copies, addressSig: 'sig' })).toEqual({
+            change_id: ID,
+            bundle: BUNDLE,
+            copies,
+            address_sig: 'sig',
+        });
+        expect(rotateFinishRequest(ID, { bundle: BUNDLE, copies, registration: { id: 'reg' }, addressSig: 'sig' })).toEqual({
+            change_id: ID,
+            bundle: BUNDLE,
+            copies,
+            registration: { id: 'reg' },
+            address_sig: 'sig',
+        });
         expect(signInOptionsRequest('c'.repeat(43))).toEqual({ code_challenge: 'c'.repeat(43) });
         expect(signInVerifyRequest({ id: 'as' })).toEqual({ assertion: { id: 'as' } });
         expect(JSON.parse(leaveBody({ takeover_id: ID }, 't'))).toEqual({ takeover_id: ID, ticket: 't' });
@@ -271,6 +304,21 @@ describe('readStoredCopy', () => {
         expect(readStoredCopy({ ...get(sixteen), copy: [COPY] }, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
         expect(readStoredCopy(null, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
     });
+
+    it('reads a v2 copy with the bundle sent beside it, and refuses either changed', () => {
+        const v2 = { ok: true, copy: { ...KCOPY }, bundle: { ...BUNDLE }, get: { challenge: sixteen } };
+        expect(readStoredCopy(v2, KCOPY, BUNDLE)).toEqual({ ok: true, copy: KCOPY, challenge: new Uint8Array(16).fill(7) });
+        for (const k of Object.keys(BUNDLE)) {
+            const bundle = { ...BUNDLE, [k]: k === 'v' ? 1 : 'x' };
+            expect(readStoredCopy({ ...v2, bundle }, KCOPY, BUNDLE)).toEqual({ ok: false, reason: 'copy_invalid' });
+        }
+        expect(readStoredCopy({ ...v2, bundle: { ...BUNDLE, extra: 1 } }, KCOPY, BUNDLE)).toEqual({ ok: false, reason: 'copy_invalid' });
+        expect(readStoredCopy({ ...v2, bundle: null }, KCOPY, BUNDLE)).toEqual({ ok: false, reason: 'copy_invalid' });
+        expect(readStoredCopy({ ...v2, copy: { ...KCOPY, kid: 'x' } }, KCOPY, BUNDLE)).toEqual({ ok: false, reason: 'copy_invalid' });
+        // A v1 copy is sent with no bundle, and one coming back is not what was sent.
+        expect(readStoredCopy({ ...get(sixteen), bundle: BUNDLE }, COPY)).toEqual({ ok: false, reason: 'copy_invalid' });
+        expect(readStoredCopy({ ...get(sixteen), bundle: null }, COPY)).toEqual({ ok: true, copy: COPY, challenge: new Uint8Array(16).fill(7) });
+    });
 });
 
 describe('readFinished', () => {
@@ -309,6 +357,7 @@ describe('the lock', () => {
                 address: ADDRESS,
                 nonce: c.nonce,
                 copies: [{ id: new TextEncoder().encode('cred-1'), credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: COPY }],
+                bundle: null,
                 phrase: null,
                 create: c.create,
             },
@@ -352,6 +401,7 @@ describe('the lock', () => {
                 address: ADDRESS,
                 nonce: c.nonce,
                 copies: [{ id: new TextEncoder().encode('cred-1'), credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: COPY }],
+                bundle: null,
                 phrase: null,
             },
         });
@@ -411,6 +461,82 @@ describe('the lock', () => {
         });
     }
 
+    /** lock start's answer on an account with a bundle: every copy is v2 of the bundle's K. */
+    const v2Change = (): Any => ({
+        ...change(),
+        copies: [{ credential_id: KCOPY.credential_id, transports: ['internal'], copy: { ...KCOPY } }],
+        bundle: { ...BUNDLE },
+    });
+
+    it('reads a v2 account’s start: the bundle, and each copy of its K', () => {
+        const read = readLockChange(v2Change(), EXPECT);
+        expect(read.ok && read.change.bundle).toEqual(BUNDLE);
+        expect(read.ok && read.change.copies.map((c) => c.copy)).toEqual([KCOPY]);
+        // An ochk.io from before v2 sends no bundle: the account has none.
+        const old = change();
+        delete old.bundle;
+        const v1 = readLockChange(old, EXPECT);
+        expect(v1.ok && v1.change.bundle).toBeNull();
+    });
+
+    const mixed: [string, (c: Any) => void][] = [
+        ['a v1 copy beside a bundle', (c) => (c.copies[0].copy = { ...COPY })],
+        ['a v2 copy with no bundle', (c) => (c.bundle = null)],
+        ['a v2 copy of another K', (c) => (c.copies[0].copy.kid = toB64url(new Uint8Array(16).fill(9)))],
+        ['a bundle of another account', (c) => (c.bundle.did_oc = 'did:oc:ffffffffffffffffffffffffffffffff')],
+        ['a bundle of another address', (c) => (c.bundle.address = OTHER)],
+        ['a bundle with a kid of 15 bytes', (c) => (c.bundle.kid = c.copies[0].copy.kid = toB64url(new Uint8Array(15)))],
+        ['a bundle with an extra field', (c) => (c.bundle.extra = 1)],
+        ['a bundle of version 1', (c) => (c.bundle.v = 1)],
+        ['a bundle that is a list', (c) => (c.bundle = [BUNDLE])],
+    ];
+    for (const [name, bend] of mixed) {
+        it(`is attempt_invalid for ${name}`, () => {
+            const c = v2Change();
+            bend(c);
+            expect(readLockChange(c, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        });
+    }
+
+    /** lock start's answer for wallet_rotate, at a depth fixed at its ticket. */
+    const rotateChange = (depth: string): Any => {
+        const c = v2Change();
+        delete c.create;
+        return { ...c, operation: 'wallet_rotate', depth };
+    };
+
+    it('reads wallet_rotate’s start with its depth, only when wallet_rotate is asked', () => {
+        for (const depth of ['new_words', 'new_lock', 'restore']) {
+            const read = readLockChange(rotateChange(depth), EXPECT, 'wallet_rotate');
+            expect(read.ok && read.change).toMatchObject({ operation: 'wallet_rotate', depth, bundle: BUNDLE });
+            expect(readLockChange(rotateChange(depth), EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
+        // A v1 account rotates too, and the rotation makes its K.
+        const v1 = { ...change(), operation: 'wallet_rotate', depth: 'new_words' };
+        delete v1.create;
+        const read = readLockChange(v1, EXPECT, 'wallet_rotate');
+        expect(read.ok && read.change).toMatchObject({ depth: 'new_words', bundle: null });
+        // Only a rotation names a depth.
+        expect(readLockChange({ ...change(), depth: 'new_words' }, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+        const added = readLockChange(change(), EXPECT);
+        expect(added.ok && added.change).not.toHaveProperty('depth');
+    });
+
+    it('is attempt_invalid for a rotation with no depth or another one', () => {
+        for (const depth of [undefined, null, '', 'new_key', 'NEW_WORDS', 1]) {
+            expect(readLockChange(rotateChange(depth as string), EXPECT, 'wallet_rotate')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
+    });
+
+    it('takes create options for a rotation only at a restore, which makes the new passkey', () => {
+        const create = { rp: { id: 'keys.ochk.app' } };
+        const read = readLockChange({ ...rotateChange('restore'), create }, EXPECT, 'wallet_rotate');
+        expect(read.ok && read.change.create).toEqual(create);
+        for (const depth of ['new_words', 'new_lock']) {
+            expect(readLockChange({ ...rotateChange(depth), create }, EXPECT, 'wallet_rotate')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
+    });
+
     it('finish is read as committed only for the passkey sent', () => {
         const done = { ok: true, state: 'committed', credential_id: 'cred', another_device: true };
         expect(readLockFinished(done, 'cred')).toEqual({ another_device: true });
@@ -453,9 +579,20 @@ describe('sign', () => {
                 did_oc: DID,
                 address: ADDRESS,
                 copies: [{ id: fromB64url(COPY.credential_id!), credential_id: COPY.credential_id, transports: ['internal'], copy: COPY }],
+                bundle: null,
                 challenge: CHALLENGE,
             },
         });
+    });
+
+    it('reads a v2 account’s start: the bundle, and each copy of its K', () => {
+        const c = { ...start(), copies: [{ credential_id: KCOPY.credential_id, copy: { ...KCOPY } }], bundle: { ...BUNDLE } };
+        const read = readSignStart(c, SIGN_EXPECT, 'device_bind');
+        expect(read.ok && read.start.bundle).toEqual(BUNDLE);
+        expect(read.ok && read.start.copies.map((x) => x.copy)).toEqual([KCOPY]);
+        for (const bend of [{ bundle: null }, { bundle: { ...BUNDLE, address: OTHER } }, { copies: [{ credential_id: COPY.credential_id, copy: COPY }] }]) {
+            expect(readSignStart({ ...c, ...bend }, SIGN_EXPECT, 'device_bind')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        }
     });
 
     it('is wrong_account for another account, and wrong_opener for a ticket issued to another origin', () => {

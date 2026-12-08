@@ -62,6 +62,7 @@ export {
     readSignStart,
     readStoredCopy,
     reasonWord,
+    rotateFinishRequest,
     sameCopy,
     signInOptionsRequest,
     signInVerifyRequest,
@@ -84,15 +85,34 @@ export { countersignTakeover, issueCustodialBinding, issueRetire, readBack, sign
 export type { Issued, NostrTemplate, ReadBackFailure, TakeoverRefusal, TakeoverRequest } from './issue';
 export {
     PRF_SALT,
+    bundleAad,
+    isLockBundle,
+    isLockedKeyCopy,
     lockAad,
+    lockBundle,
+    lockKeyWithPasskey,
     lockWithPasskey,
     lockWithPhrase,
+    makeBundleKey,
+    openBundle,
     openWithPasskey,
     openWithPhrase,
     passkeyKek,
     phraseKek,
 } from './lock';
-export type { LockMethod, LockedCopy, OpenFailure } from './lock';
+export type {
+    BundleKey,
+    LockBundle,
+    LockMethod,
+    LockedCopy,
+    LockedKeyCopy,
+    OpenFailure,
+    Opened,
+    OpenedPair,
+    PasskeyCopy,
+} from './lock';
+export { ROTATE_DEPTHS, isRotateDepth, rotateLock, rotationCommit } from './rotate';
+export type { LockState, RotateDepth, Rotated, RotationCommit, RotationRefusal } from './rotate';
 export { signFor, signable } from './sign';
 export type { SignCheck, SignContext, SignResult } from './sign';
 export {

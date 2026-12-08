@@ -24,7 +24,21 @@ import {
 } from '../src/derive';
 import { authorizeSign, authorizeText, type AuthorizeFields } from '../src/authorize';
 import { CUSTODY_SEAL_INFO, custodySealAad, HANDOVER_INFO, handoverAad, sealHandoverWith } from '../src/handover';
-import { lockAad, lockWithPasskey, lockWithPhrase, passkeyKek, PRF_SALT, phraseKek } from '../src/lock';
+import {
+    bundleAad,
+    lockAad,
+    lockBundle,
+    lockKeyWithPasskey,
+    lockWithPasskey,
+    lockWithPhrase,
+    passkeyKek,
+    PRF_SALT,
+    phraseKek,
+    type BundleKey,
+    type LockBundle,
+    type PasskeyCopy,
+} from '../src/lock';
+import { rotateLock, type RotateDepth } from '../src/rotate';
 import { jobText, requestText, resealJobText, type OpenerJobFields, type ResealJobFields } from '../src/opener';
 import {
     anchorDigest,
@@ -154,7 +168,11 @@ const PRF_1 = label('prf passkey 1');
 const PRF_2 = label('prf passkey 2');
 const CRED_1 = label('credential 1').slice(0, 16);
 const CRED_2 = label('credential 2').slice(0, 16);
+const PRF_3 = label('prf passkey 3');
+const CRED_3 = label('credential 3').slice(0, 16);
 const nonce = (s: string) => label(`nonce ${s}`).slice(0, 12);
+/** An account key K and its id, from a label: a disclosed burn key like every secret here. */
+const bundleKey = (s: string): BundleKey => ({ key: label(`bundle key ${s}`), kid: toB64url(label(`bundle kid ${s}`).slice(0, 16)) });
 
 /** The issuer's signature, and the identity's two where given: possessionSign at mint, identitySign in the browser. */
 function signed(record: string, issuerKey = ISSUER_KEY, identity?: typeof KEYS_A): SignedRecord {
@@ -615,6 +633,7 @@ export async function buildVectors(): Promise<unknown> {
         nonce: authNonce('remove_passkey'),
     };
     const AUTH_PHRASE: AuthorizeFields = { didOc: DID_A, address: idA.address, operation: 'phrase_copy', nonce: authNonce('phrase_copy') };
+    const AUTH_ROTATE: AuthorizeFields = { didOc: DID_A, address: idA.address, operation: 'wallet_rotate', nonce: authNonce('wallet_rotate') };
     /** A case for checkAuthorize: what ochk.io rebuilds, and a signature by signer over signedText (by default, the same text). */
     const authCheck = (
         name: string,
@@ -748,6 +767,104 @@ export async function buildVectors(): Promise<unknown> {
         nonce: toB64url(phraseMismatchNonce),
         ciphertext: toB64url(gcm(phraseKek(W_A), phraseMismatchNonce, lockAad(phraseHead)).encrypt(I_B)),
     };
+
+    // ── lock v2: A's bundle under K, and each passkey's copy of K ──
+    const K_A = bundleKey('A');
+    const bundleA = lockBundle({ identitySecret: I_A, walletSecret: W_A, didOc: DID_A, bundleKey: K_A, nonce: nonce('A bundle') });
+    const keyCopy = (bundle: LockBundle, k: BundleKey, prf: Uint8Array, cred: Uint8Array, n: string) =>
+        lockKeyWithPasskey({ bundle, bundleKey: k, prfOutput: prf, credentialId: cred, nonce: nonce(n) });
+    const keyA1 = keyCopy(bundleA, K_A, PRF_1, CRED_1, 'A passkey 1 v2');
+    const keyA2 = keyCopy(bundleA, K_A, PRF_2, CRED_2, 'A passkey 2 v2');
+    // Sealed correctly under K and bundleA's own fields, but holding B's identity secret beside A's address.
+    const bundleMismatchNonce = nonce('bundle mismatch');
+    const bundleMismatch = {
+        ...bundleA,
+        nonce: toB64url(bundleMismatchNonce),
+        ciphertext: toB64url(gcm(K_A.key, bundleMismatchNonce, bundleAad(bundleA)).encrypt(concat(I_B, W_A))),
+    };
+
+    // ── rotations of A (wallet_rotate), each with the draws it was given ──
+    const W_A_WORDS = label('wallet A new words');
+    const W_A_LOCK = label('wallet A new lock');
+    const K_A_LOCK = bundleKey('A new lock');
+    const K_A_RESTORE = bundleKey('A restore');
+    const K_A_V1 = bundleKey('A v1 new words');
+    const rotateA = (
+        depth: RotateDepth,
+        from: BundleKey | null,
+        draws: { w?: Uint8Array; k?: BundleKey },
+        n: string,
+        passkeys: [Uint8Array, Uint8Array, string][]
+    ) => {
+        const r = rotateLock({
+            depth,
+            didOc: DID_A,
+            identitySecret: I_A,
+            walletSecret: W_A,
+            bundleKey: from,
+            ...(draws.w ? { newWalletSecret: draws.w } : {}),
+            ...(draws.k ? { newBundleKey: draws.k } : {}),
+            nonce: nonce(n),
+        });
+        const copies = passkeys.map(([prf, cred, cn]) => ({ credential_id: toB64url(cred), copy: keyCopy(r.bundle, r.bundleKey, prf, cred, cn), prf, cn }));
+        const vector = {
+            input: {
+                depth,
+                did_oc: DID_A,
+                identity_secret: toHex(I_A),
+                wallet_secret: toHex(W_A),
+                bundle_key: from ? toHex(from.key) : null,
+                kid: from ? from.kid : null,
+                ...(draws.w ? { new_wallet_secret: toHex(draws.w) } : {}),
+                ...(draws.k ? { new_bundle_key: toHex(draws.k.key), new_kid: draws.k.kid } : {}),
+                nonce: toB64url(nonce(n)),
+                copies: copies.map((c) => ({ credential_id: c.credential_id, prf_output: toHex(c.prf), nonce: toB64url(nonce(c.cn)) })),
+            },
+            expected: {
+                bundle: r.bundle,
+                aad: new TextDecoder().decode(bundleAad(r.bundle)),
+                bundle_key: toHex(r.bundleKey.key),
+                kid: r.bundleKey.kid,
+                wallet_secret: toHex(r.walletSecret),
+                phrase: secretToMnemonic(r.walletSecret),
+                copies: copies.map((c) => ({ credential_id: c.credential_id, copy: c.copy })),
+                opens: { ok: true, identity_secret: toHex(I_A), wallet_secret: toHex(r.walletSecret) },
+            },
+        };
+        return { ...r, copies: copies.map((c) => ({ credential_id: c.credential_id, copy: c.copy })), vector };
+    };
+    const words = rotateA('new_words', K_A, { w: W_A_WORDS }, 'A new words', []);
+    const wordsV1 = rotateA('new_words', null, { w: W_A_WORDS, k: K_A_V1 }, 'A v1 new words', [[PRF_1, CRED_1, 'A v1 new words passkey 1']]);
+    const newLock = rotateA('new_lock', K_A, { w: W_A_LOCK, k: K_A_LOCK }, 'A new lock', [[PRF_1, CRED_1, 'A new lock passkey 1']]);
+    const restore = rotateA('restore', null, { k: K_A_RESTORE }, 'A restore', [[PRF_3, CRED_3, 'A restore passkey 3']]);
+    const ID_1 = toB64url(CRED_1);
+    const ID_2 = toB64url(CRED_2);
+    const ID_3 = toB64url(CRED_3);
+    const held = (copy: PasskeyCopy) => ({ credential_id: copy.credential_id!, copy });
+    /** A's lock at ochk.io: v2 (bundleA, passkeys 1 and 2) or v1 (passkeys 1 and 2), with the phrase copy unless said. */
+    const V2_STATE = { bundle: bundleA, copies: [held(keyA1), held(keyA2)], phrase: true };
+    const V1_STATE = { bundle: null, copies: [held(lockA1), held(lockA2)], phrase: true };
+    const commitCase = (
+        name: string,
+        depth: RotateDepth,
+        state: object,
+        bundle: unknown,
+        copies: unknown,
+        expected: object,
+        newCredential?: string
+    ) => ({
+        name,
+        input: { depth, did_oc: DID_A, address: idA.address, state, ...(newCredential ? { new_credential: newCredential } : {}), bundle, copies },
+        expected,
+    });
+    const committed = (store: string[], remove: string[], restoring = false) => ({
+        ok: true,
+        store,
+        remove,
+        phrase: restoring ? 'keep' : 'delete',
+        phrase_removed: restoring ? 'keep' : 'clear',
+    });
+    const refused = (reason: string) => ({ ok: false, reason });
 
     // ── the handover ──
     // ochk.io's custody seal of A's I, the handover of I to a frame for one takeover of A's
@@ -1101,6 +1218,184 @@ export async function buildVectors(): Promise<unknown> {
                         input: { copy: phraseMismatch, phrase: secretToMnemonic(W_A) },
                         expected: { ok: false, reason: 'bundle_address_mismatch' },
                     },
+                ],
+            },
+
+            {
+                id: 'kl10',
+                category: 'lock_bundle',
+                description: "v2: A's bundle, {I, W} under the account key K, one per account. The bundle names K by its kid",
+                input: {
+                    identity_secret: toHex(I_A),
+                    wallet_secret: toHex(W_A),
+                    did_oc: DID_A,
+                    bundle_key: toHex(K_A.key),
+                    kid: K_A.kid,
+                    nonce: toB64url(nonce('A bundle')),
+                },
+                expected: {
+                    aad: new TextDecoder().decode(bundleAad(bundleA)),
+                    bundle: bundleA,
+                    opens: { ok: true, identity_secret: toHex(I_A), wallet_secret: toHex(W_A) },
+                },
+            },
+            ...(
+                [
+                    ['kl11', 'v2: passkey 1 locks K, not the pair; its PRF output opens K, and K the bundle', keyA1, PRF_1, CRED_1, 'A passkey 1 v2'],
+                    ['kl12', 'v2: a second passkey locks the same K, and opens to the same secrets', keyA2, PRF_2, CRED_2, 'A passkey 2 v2'],
+                ] as const
+            ).map(([id, description, copy, prf, cred, n]) => ({
+                id,
+                category: 'lock_v2',
+                description,
+                input: {
+                    bundle: bundleA,
+                    bundle_key: toHex(K_A.key),
+                    kid: K_A.kid,
+                    credential_id: toB64url(cred),
+                    prf_output: toHex(prf),
+                    nonce: toB64url(nonce(n)),
+                },
+                expected: {
+                    kek: toHex(passkeyKek(prf)),
+                    aad: new TextDecoder().decode(lockAad(copy)),
+                    copy,
+                    opens: { ok: true, identity_secret: toHex(I_A), wallet_secret: toHex(W_A), kid: K_A.kid },
+                },
+            })),
+            {
+                id: 'kl13',
+                category: 'open_v2',
+                description: 'a v2 copy opens only with its passkey, beside the bundle of the K it holds, each unchanged',
+                cases: (
+                    [
+                        ["passkey 2's PRF output on passkey 1's copy", keyA1, PRF_2, bundleA, 'lock_open_failed'],
+                        ["the copy's ciphertext with one bit flipped", { ...keyA1, ciphertext: flipBit(keyA1.ciphertext) }, PRF_1, bundleA, 'lock_open_failed'],
+                        ["the bundle's ciphertext with one bit flipped", keyA1, PRF_1, { ...bundleA, ciphertext: flipBit(bundleA.ciphertext) }, 'lock_open_failed'],
+                        ["passkey 2's credential id on passkey 1's copy", { ...keyA1, credential_id: toB64url(CRED_2) }, PRF_1, bundleA, 'lock_open_failed'],
+                        [
+                            'the copy and the bundle both naming another kid',
+                            { ...keyA1, kid: K_A_LOCK.kid },
+                            PRF_1,
+                            { ...bundleA, kid: K_A_LOCK.kid },
+                            'lock_open_failed',
+                        ],
+                        ["passkey 1's v1 copy, called v2 under K's kid", { ...lockA1, v: 2, kid: K_A.kid }, PRF_1, bundleA, 'lock_open_failed'],
+                        ["passkey 1's copy beside the bundle of another K", keyA1, PRF_1, newLock.bundle, 'bundle_mismatch'],
+                        ["passkey 1's copy beside B's address", keyA1, PRF_1, { ...bundleA, address: idB.address }, 'bundle_mismatch'],
+                        ["passkey 1's copy and no bundle", keyA1, PRF_1, null, 'malformed'],
+                        ["sealed correctly under K, with B's identity secret beside A's address", keyA1, PRF_1, bundleMismatch, 'bundle_address_mismatch'],
+                    ] as [string, unknown, Uint8Array, unknown, string][]
+                ).map(([name, copy, prf, bundle, reason]) => ({
+                    name,
+                    input: { copy, prf_output: toHex(prf), bundle },
+                    expected: { ok: false, reason },
+                })),
+            },
+
+            {
+                id: 'kz01',
+                category: 'rotate',
+                description: "new words on A's v2 lock: a new W under the same K, so every v2 copy still opens it and no copy is made",
+                ...words.vector,
+            },
+            {
+                id: 'kz02',
+                category: 'rotate',
+                description: "new words on A's v1 lock: the rotation first makes K, and the passkey that unlocked gets a v2 copy of it",
+                ...wordsV1.vector,
+            },
+            {
+                id: 'kz03',
+                category: 'rotate',
+                description: "new lock on A's v2 lock: a new W under a new K, wrapped under the passkey that unlocked",
+                ...newLock.vector,
+            },
+            {
+                id: 'kz04',
+                category: 'rotate',
+                description: 'restore with the recovery words: the same I and W under a new K, wrapped under the new passkey 3; the words stay the same',
+                ...restore.vector,
+            },
+            {
+                id: 'kz05',
+                category: 'rotate_commit',
+                description:
+                    "what ochk.io's commit stores, keeps and deletes for each depth, from its own state and the finish's bundle and copies alone, or the first refusal",
+                cases: [
+                    commitCase('new words on the v2 lock: both v2 copies kept, the phrase copy deleted', 'new_words', V2_STATE, words.bundle, [], committed([], [])),
+                    commitCase(
+                        "new words on the v1 lock: passkey 1's copy of the new K stored, passkey 2's v1 copy deleted",
+                        'new_words',
+                        V1_STATE,
+                        wordsV1.bundle,
+                        wordsV1.copies,
+                        committed([ID_1], [ID_2])
+                    ),
+                    commitCase('new words on the v1 lock with no copy of the new K', 'new_words', V1_STATE, wordsV1.bundle, [], refused('last_way_in')),
+                    commitCase("new lock: passkey 1's copy of K' stored, passkey 2's copy of K deleted", 'new_lock', V2_STATE, newLock.bundle, newLock.copies, committed([ID_1], [ID_2])),
+                    commitCase('new lock with no copy of the new K', 'new_lock', V2_STATE, newLock.bundle, [], refused('last_way_in')),
+                    commitCase(
+                        "restore: the new passkey's copy stored, every other copy deleted, the phrase copy kept",
+                        'restore',
+                        V2_STATE,
+                        restore.bundle,
+                        restore.copies,
+                        committed([ID_3], [ID_1, ID_2], true),
+                        ID_3
+                    ),
+                    commitCase(
+                        "restore of the v1 lock: the same",
+                        'restore',
+                        V1_STATE,
+                        restore.bundle,
+                        restore.copies,
+                        committed([ID_3], [ID_1, ID_2], true),
+                        ID_3
+                    ),
+                    commitCase(
+                        "restore naming the new passkey, with no copy for it",
+                        'restore',
+                        V2_STATE,
+                        restore.bundle,
+                        [],
+                        refused('last_way_in'),
+                        ID_3
+                    ),
+                    commitCase('restore with no phrase copy to restore from', 'restore', { ...V2_STATE, phrase: false }, restore.bundle, restore.copies, refused('no_phrase'), ID_3),
+                    commitCase('new words finishing with the bundle of a new K', 'new_words', V2_STATE, newLock.bundle, newLock.copies, refused('depth_mismatch')),
+                    commitCase('new lock finishing with the bundle of the same K', 'new_lock', V2_STATE, words.bundle, [], refused('depth_mismatch')),
+                    commitCase(
+                        'restore finishing with the bundle of the same K',
+                        'restore',
+                        V2_STATE,
+                        words.bundle,
+                        [held(keyCopy(words.bundle, K_A, PRF_3, CRED_3, 'A same K passkey 3'))],
+                        refused('depth_mismatch'),
+                        ID_3
+                    ),
+                    commitCase(
+                        'new lock with a copy for passkey 3, which A does not have',
+                        'new_lock',
+                        V2_STATE,
+                        newLock.bundle,
+                        [held(keyCopy(newLock.bundle, K_A_LOCK, PRF_3, CRED_3, 'A new lock passkey 3'))],
+                        refused('unknown_credential')
+                    ),
+                    commitCase("new lock with passkey 1's copy of the old K", 'new_lock', V2_STATE, newLock.bundle, [held(keyA1)], refused('malformed')),
+                    commitCase("new lock with passkey 1's v1 copy", 'new_lock', V2_STATE, newLock.bundle, [held(lockA1)], refused('malformed')),
+                    commitCase('new lock with the same passkey twice', 'new_lock', V2_STATE, newLock.bundle, [...newLock.copies, ...newLock.copies], refused('malformed')),
+                    commitCase(
+                        "new lock with a copy filed under passkey 2's credential id",
+                        'new_lock',
+                        V2_STATE,
+                        newLock.bundle,
+                        [{ credential_id: ID_2, copy: newLock.copies[0]!.copy }],
+                        refused('malformed')
+                    ),
+                    commitCase("new lock with a bundle of B's address", 'new_lock', V2_STATE, { ...newLock.bundle, address: idB.address }, newLock.copies, refused('malformed')),
+                    commitCase('restore naming no new passkey', 'restore', V2_STATE, restore.bundle, restore.copies, refused('malformed')),
+                    commitCase('new lock naming a new passkey, which only a restore makes', 'new_lock', V2_STATE, newLock.bundle, newLock.copies, refused('malformed'), ID_3),
                 ],
             },
 
@@ -3074,7 +3369,7 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'ka01',
                 category: 'authorize',
                 description: "the text A's identity address signs, after the takeover, to change what opens A's lock, and that signature",
-                cases: [AUTH_ADD, AUTH_REMOVE, AUTH_PHRASE].map((f) => ({
+                cases: [AUTH_ADD, AUTH_REMOVE, AUTH_PHRASE, AUTH_ROTATE].map((f) => ({
                     name: f.operation,
                     input: authInput(f),
                     expected: authorizeSign(f, KEYS_A),
@@ -3089,6 +3384,15 @@ export async function buildVectors(): Promise<unknown> {
                     authCheck('A adds a passkey after the takeover', AUTH_ADD, A_SET, { ok: true }),
                     authCheck('A removes a passkey', AUTH_REMOVE, A_SET, { ok: true }),
                     authCheck('A stores the phrase copy', AUTH_PHRASE, A_SET, { ok: true }),
+                    authCheck('A replaces W', AUTH_ROTATE, A_SET, { ok: true }),
+                    authCheck(
+                        "the phrase copy's signature, checked as replacing W",
+                        AUTH_ROTATE,
+                        A_SET,
+                        { ok: false, reason: 'sig_invalid' },
+                        KEYS_A,
+                        authorizeText({ ...AUTH_PHRASE, nonce: AUTH_ROTATE.nonce })
+                    ),
                     authCheck(
                         'B, the user from the start, adds a passkey',
                         { ...AUTH_ADD, didOc: DID_B, address: idB.address },
@@ -3203,6 +3507,8 @@ export async function buildVectors(): Promise<unknown> {
                         ['remove_passkey naming no credential', { ...authInput(AUTH_PHRASE), operation: 'remove_passkey' }],
                         ['phrase_copy naming a credential', { ...authInput(AUTH_ADD), operation: 'phrase_copy' }],
                         ['phrase_copy naming "-" itself', { ...authInput(AUTH_PHRASE), credential_id: '-' }],
+                        ['wallet_rotate naming a credential', { ...authInput(AUTH_ADD), operation: 'wallet_rotate' }],
+                        ['wallet_rotate naming "-" itself', { ...authInput(AUTH_ROTATE), credential_id: '-' }],
                         ['a padded credential id', { ...authInput(AUTH_ADD), credential_id: `${toB64url(CRED_2)}==` }],
                         ['a credential id in standard base64', { ...authInput(AUTH_ADD), credential_id: 'ab+/' }],
                         ['a credential id of a length base64 cannot have', { ...authInput(AUTH_ADD), credential_id: 'A' }],

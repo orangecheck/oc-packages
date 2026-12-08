@@ -469,6 +469,2049 @@
       ]
     },
     {
+      "id": "kl10",
+      "category": "lock_bundle",
+      "description": "v2: A's bundle, {I, W} under the account key K, one per account. The bundle names K by its kid",
+      "input": {
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "nonce": "nRE6ENh8vTI7PjNE"
+      },
+      "expected": {
+        "aad": "oc-keys:bundle:v2\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: er5_ZBQKdvBAiv9Dbuw_aA\n",
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "nRE6ENh8vTI7PjNE",
+          "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+        },
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1"
+        }
+      }
+    },
+    {
+      "id": "kl11",
+      "category": "lock_v2",
+      "description": "v2: passkey 1 locks K, not the pair; its PRF output opens K, and K the bundle",
+      "input": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "nRE6ENh8vTI7PjNE",
+          "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+        },
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+        "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+        "nonce": "OZGc9Qo9MI1WCGJr"
+      },
+      "expected": {
+        "kek": "fcbac61c2e7b793c2fe9dc80b058bfa57953bced2cdaf28a235cdcb29ce812fb",
+        "aad": "oc-keys:lock:v2\nmethod: passkey\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\ncredential_id: hUQZxs9EaalhNhYmMDg49A\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: er5_ZBQKdvBAiv9Dbuw_aA\n",
+        "copy": {
+          "v": 2,
+          "method": "passkey",
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "OZGc9Qo9MI1WCGJr",
+          "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+        },
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA"
+        }
+      }
+    },
+    {
+      "id": "kl12",
+      "category": "lock_v2",
+      "description": "v2: a second passkey locks the same K, and opens to the same secrets",
+      "input": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "nRE6ENh8vTI7PjNE",
+          "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+        },
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+        "prf_output": "5aea2a4d819165caedfb25ed66daeffa17c263ced537c3ca51b3e7151be57814",
+        "nonce": "sA9ziduKc21IYy99"
+      },
+      "expected": {
+        "kek": "81be84c52cb09bc0e04a9601c248944bbf6694372c51910699c9cc7bc5dd58b1",
+        "aad": "oc-keys:lock:v2\nmethod: passkey\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\ncredential_id: wwqc33JT8jl3Si4y_RUjjg\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: er5_ZBQKdvBAiv9Dbuw_aA\n",
+        "copy": {
+          "v": 2,
+          "method": "passkey",
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "sA9ziduKc21IYy99",
+          "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+        },
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA"
+        }
+      }
+    },
+    {
+      "id": "kl13",
+      "category": "open_v2",
+      "description": "a v2 copy opens only with its passkey, beside the bundle of the K it holds, each unchanged",
+      "cases": [
+        {
+          "name": "passkey 2's PRF output on passkey 1's copy",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "5aea2a4d819165caedfb25ed66daeffa17c263ced537c3ca51b3e7151be57814",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "the copy's ciphertext with one bit flipped",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tw3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "the bundle's ciphertext with one bit flipped",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OEavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "passkey 2's credential id on passkey 1's copy",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "the copy and the bundle both naming another kid",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "passkey 1's v1 copy, called v2 under K's kid",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "nonce": "BWO01-Kr7DGDkBl1",
+              "ciphertext": "H9CK6jD9tJ0bs39wFmRS167BKxC1ANlH71qpiJOY7gjiB5m4NttaqkIvB5eUjASmm1tDr5-cr54GnEikKRpwEqXpxb72j3PCetE-kSEM_kE",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "lock_open_failed"
+          }
+        },
+        {
+          "name": "passkey 1's copy beside the bundle of another K",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bundle_mismatch"
+          }
+        },
+        {
+          "name": "passkey 1's copy beside B's address",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "nRE6ENh8vTI7PjNE",
+              "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bundle_mismatch"
+          }
+        },
+        {
+          "name": "passkey 1's copy and no bundle",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": null
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "sealed correctly under K, with B's identity secret beside A's address",
+          "input": {
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "OZGc9Qo9MI1WCGJr",
+              "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+            },
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "sqeLIIO3RoFPivFj",
+              "ciphertext": "pY6hVtAEbV6Q3GGQ-HVTTLedvUeg9MBH2iTK3XMXwjYG_JxVj-aIS30OQ2ZvhY-bJzx5sm7haV0iRA5WtcVtIMiOBxC3raKjPPhCmfMHJSs"
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "bundle_address_mismatch"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kz01",
+      "category": "rotate",
+      "description": "new words on A's v2 lock: a new W under the same K, so every v2 copy still opens it and no copy is made",
+      "input": {
+        "depth": "new_words",
+        "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "new_wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee",
+        "nonce": "dPnulWus6-AWsNT_",
+        "copies": []
+      },
+      "expected": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+          "nonce": "dPnulWus6-AWsNT_",
+          "ciphertext": "hpzfk1YNoqMDhNJX8skLcJlD7O5Zb_7Zt7I6piG4HxjYnhJxdUsZ-cJQ1YnI8ZtSBFFaVFZfJTXWumMCl5QKRvDX9y2ohwuc2DwmbtNES6Q"
+        },
+        "aad": "oc-keys:bundle:v2\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: er5_ZBQKdvBAiv9Dbuw_aA\n",
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee",
+        "phrase": "level tent version innocent aware bicycle prison custom mobile verify equal tell goat rebuild embark process anxiety merit grass purse drum foot use scrub",
+        "copies": [],
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee"
+        }
+      }
+    },
+    {
+      "id": "kz02",
+      "category": "rotate",
+      "description": "new words on A's v1 lock: the rotation first makes K, and the passkey that unlocked gets a v2 copy of it",
+      "input": {
+        "depth": "new_words",
+        "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "bundle_key": null,
+        "kid": null,
+        "new_wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee",
+        "new_bundle_key": "70358193c8fa856df52de189d5f1351cac5333bcf691cec56e9e767e696aef22",
+        "new_kid": "2Y_ora52OJEt47V3K-xGUw",
+        "nonce": "NWRtluR8HKFI8HXW",
+        "copies": [
+          {
+            "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "nonce": "zS8VqVc8r0M8Hodt"
+          }
+        ]
+      },
+      "expected": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "2Y_ora52OJEt47V3K-xGUw",
+          "nonce": "NWRtluR8HKFI8HXW",
+          "ciphertext": "eEKLT6saiFD15PpiLuSW8nKNIWCz0Fz1Ox-FHlc18x4XXxAHMU9I4OojPW5I9X-nRnSrWUUKEMwKFcMmxuk8KPc938uP2UK0Q7roUkdprUQ"
+        },
+        "aad": "oc-keys:bundle:v2\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: 2Y_ora52OJEt47V3K-xGUw\n",
+        "bundle_key": "70358193c8fa856df52de189d5f1351cac5333bcf691cec56e9e767e696aef22",
+        "kid": "2Y_ora52OJEt47V3K-xGUw",
+        "wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee",
+        "phrase": "level tent version innocent aware bicycle prison custom mobile verify equal tell goat rebuild embark process anxiety merit grass purse drum foot use scrub",
+        "copies": [
+          {
+            "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "2Y_ora52OJEt47V3K-xGUw",
+              "nonce": "zS8VqVc8r0M8Hodt",
+              "ciphertext": "vR1kAnaxz8LzTQrMyHc-pJYzceDwiFM9DYuIFhwZSK6rXHF3fRgDReGhUiXZVMbq"
+            }
+          }
+        ],
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "80bbebcb3a41042beac1b48e7e55306f66416692155c0a117197d74438b5fbee"
+        }
+      }
+    },
+    {
+      "id": "kz03",
+      "category": "rotate",
+      "description": "new lock on A's v2 lock: a new W under a new K, wrapped under the passkey that unlocked",
+      "input": {
+        "depth": "new_lock",
+        "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "bundle_key": "769484f3ca6b52872f05a12250aa2385b7c6c3f3cc0b12f97f724fea25c6057d",
+        "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+        "new_wallet_secret": "b1d031beb605337cb07d89a02fc0cfb460175b39800ddcd93c2cc5983ac5f83c",
+        "new_bundle_key": "b53fde7293a6e6f0620a786b750d13e3560938c7609bec2669319aaeb295a7b5",
+        "new_kid": "TTPW17u10hohcmBRoKjANA",
+        "nonce": "q9m_AWsLvMe_-UQD",
+        "copies": [
+          {
+            "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+            "prf_output": "edb47489c7d22733cf1407c5e94bafdf2a636875d212a2198c8708e5be554894",
+            "nonce": "hlNamVImP7UEHEMX"
+          }
+        ]
+      },
+      "expected": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "TTPW17u10hohcmBRoKjANA",
+          "nonce": "q9m_AWsLvMe_-UQD",
+          "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+        },
+        "aad": "oc-keys:bundle:v2\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: TTPW17u10hohcmBRoKjANA\n",
+        "bundle_key": "b53fde7293a6e6f0620a786b750d13e3560938c7609bec2669319aaeb295a7b5",
+        "kid": "TTPW17u10hohcmBRoKjANA",
+        "wallet_secret": "b1d031beb605337cb07d89a02fc0cfb460175b39800ddcd93c2cc5983ac5f83c",
+        "phrase": "range light hurry hire farm salad sea raise parent lawn crop hand accident pulse toward accuse system size arctic menu lonely glass thought level",
+        "copies": [
+          {
+            "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "hlNamVImP7UEHEMX",
+              "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+            }
+          }
+        ],
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "b1d031beb605337cb07d89a02fc0cfb460175b39800ddcd93c2cc5983ac5f83c"
+        }
+      }
+    },
+    {
+      "id": "kz04",
+      "category": "rotate",
+      "description": "restore with the recovery words: the same I and W under a new K, wrapped under the new passkey 3; the words stay the same",
+      "input": {
+        "depth": "restore",
+        "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+        "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "bundle_key": null,
+        "kid": null,
+        "new_bundle_key": "b8ba2371589dd811e2edef5bcddf417ae1c373639452c3b76b222456e61f1926",
+        "new_kid": "QawaNvUvx18PuTQ1UQFakg",
+        "nonce": "3SrzxVgrVMe--TPM",
+        "copies": [
+          {
+            "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+            "prf_output": "4fb1923b42748b873f2f13c78a0f735cd5b67e53b6e9a69795579aa66284d9a3",
+            "nonce": "W9RtX8OOdDChZUuV"
+          }
+        ]
+      },
+      "expected": {
+        "bundle": {
+          "v": 2,
+          "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+          "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+          "kid": "QawaNvUvx18PuTQ1UQFakg",
+          "nonce": "3SrzxVgrVMe--TPM",
+          "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+        },
+        "aad": "oc-keys:bundle:v2\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nkid: QawaNvUvx18PuTQ1UQFakg\n",
+        "bundle_key": "b8ba2371589dd811e2edef5bcddf417ae1c373639452c3b76b222456e61f1926",
+        "kid": "QawaNvUvx18PuTQ1UQFakg",
+        "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1",
+        "phrase": "room axis present energy super lion coach crunch piano space title news knee wood crumble polar grain enhance dizzy web double moment need color",
+        "copies": [
+          {
+            "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+            "copy": {
+              "v": 2,
+              "method": "passkey",
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "W9RtX8OOdDChZUuV",
+              "ciphertext": "JLWpApBRZY64x9cnsVSVKjeusL6izIYzR20W0hr-j6jSzGEk9nQi5KMddo97w1gK"
+            }
+          }
+        ],
+        "opens": {
+          "ok": true,
+          "identity_secret": "f194924f540a31590c8f63ccd554ef6121c28e9887939849c6d29e805d0db8b2",
+          "wallet_secret": "bbe21ea8250d9b044b29a7a41a0b8bca97b9fa4d353b65895100fc641b1de4f1"
+        }
+      }
+    },
+    {
+      "id": "kz05",
+      "category": "rotate_commit",
+      "description": "what ochk.io's commit stores, keeps and deletes for each depth, from its own state and the finish's bundle and copies alone, or the first refusal",
+      "cases": [
+        {
+          "name": "new words on the v2 lock: both v2 copies kept, the phrase copy deleted",
+          "input": {
+            "depth": "new_words",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "dPnulWus6-AWsNT_",
+              "ciphertext": "hpzfk1YNoqMDhNJX8skLcJlD7O5Zb_7Zt7I6piG4HxjYnhJxdUsZ-cJQ1YnI8ZtSBFFaVFZfJTXWumMCl5QKRvDX9y2ohwuc2DwmbtNES6Q"
+            },
+            "copies": []
+          },
+          "expected": {
+            "ok": true,
+            "store": [],
+            "remove": [],
+            "phrase": "delete",
+            "phrase_removed": "clear"
+          }
+        },
+        {
+          "name": "new words on the v1 lock: passkey 1's copy of the new K stored, passkey 2's v1 copy deleted",
+          "input": {
+            "depth": "new_words",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": null,
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "BWO01-Kr7DGDkBl1",
+                    "ciphertext": "H9CK6jD9tJ0bs39wFmRS167BKxC1ANlH71qpiJOY7gjiB5m4NttaqkIvB5eUjASmm1tDr5-cr54GnEikKRpwEqXpxb72j3PCetE-kSEM_kE"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "NMNgsE8taabzqAiY",
+                    "ciphertext": "S90rhxZmBEzd88ElpXKPv9VP0PrkOTtl7GhAfmYmeKiA9L4JQ0xjbhcKM-PW-ENUTTruH3472GE7vjxt654Xw4JjE53ni0buQ2G9PGFKLkY"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "2Y_ora52OJEt47V3K-xGUw",
+              "nonce": "NWRtluR8HKFI8HXW",
+              "ciphertext": "eEKLT6saiFD15PpiLuSW8nKNIWCz0Fz1Ox-FHlc18x4XXxAHMU9I4OojPW5I9X-nRnSrWUUKEMwKFcMmxuk8KPc938uP2UK0Q7roUkdprUQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "2Y_ora52OJEt47V3K-xGUw",
+                  "nonce": "zS8VqVc8r0M8Hodt",
+                  "ciphertext": "vR1kAnaxz8LzTQrMyHc-pJYzceDwiFM9DYuIFhwZSK6rXHF3fRgDReGhUiXZVMbq"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": true,
+            "store": [
+              "hUQZxs9EaalhNhYmMDg49A"
+            ],
+            "remove": [
+              "wwqc33JT8jl3Si4y_RUjjg"
+            ],
+            "phrase": "delete",
+            "phrase_removed": "clear"
+          }
+        },
+        {
+          "name": "new words on the v1 lock with no copy of the new K",
+          "input": {
+            "depth": "new_words",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": null,
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "BWO01-Kr7DGDkBl1",
+                    "ciphertext": "H9CK6jD9tJ0bs39wFmRS167BKxC1ANlH71qpiJOY7gjiB5m4NttaqkIvB5eUjASmm1tDr5-cr54GnEikKRpwEqXpxb72j3PCetE-kSEM_kE"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "NMNgsE8taabzqAiY",
+                    "ciphertext": "S90rhxZmBEzd88ElpXKPv9VP0PrkOTtl7GhAfmYmeKiA9L4JQ0xjbhcKM-PW-ENUTTruH3472GE7vjxt654Xw4JjE53ni0buQ2G9PGFKLkY"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "2Y_ora52OJEt47V3K-xGUw",
+              "nonce": "NWRtluR8HKFI8HXW",
+              "ciphertext": "eEKLT6saiFD15PpiLuSW8nKNIWCz0Fz1Ox-FHlc18x4XXxAHMU9I4OojPW5I9X-nRnSrWUUKEMwKFcMmxuk8KPc938uP2UK0Q7roUkdprUQ"
+            },
+            "copies": []
+          },
+          "expected": {
+            "ok": false,
+            "reason": "last_way_in"
+          }
+        },
+        {
+          "name": "new lock: passkey 1's copy of K' stored, passkey 2's copy of K deleted",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": true,
+            "store": [
+              "hUQZxs9EaalhNhYmMDg49A"
+            ],
+            "remove": [
+              "wwqc33JT8jl3Si4y_RUjjg"
+            ],
+            "phrase": "delete",
+            "phrase_removed": "clear"
+          }
+        },
+        {
+          "name": "new lock with no copy of the new K",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": []
+          },
+          "expected": {
+            "ok": false,
+            "reason": "last_way_in"
+          }
+        },
+        {
+          "name": "restore: the new passkey's copy stored, every other copy deleted, the phrase copy kept",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "3SrzxVgrVMe--TPM",
+              "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "QawaNvUvx18PuTQ1UQFakg",
+                  "nonce": "W9RtX8OOdDChZUuV",
+                  "ciphertext": "JLWpApBRZY64x9cnsVSVKjeusL6izIYzR20W0hr-j6jSzGEk9nQi5KMddo97w1gK"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": true,
+            "store": [
+              "uyuOiFzEuhIDefhbjdeoXg"
+            ],
+            "remove": [
+              "hUQZxs9EaalhNhYmMDg49A",
+              "wwqc33JT8jl3Si4y_RUjjg"
+            ],
+            "phrase": "keep",
+            "phrase_removed": "keep"
+          }
+        },
+        {
+          "name": "restore of the v1 lock: the same",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": null,
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "BWO01-Kr7DGDkBl1",
+                    "ciphertext": "H9CK6jD9tJ0bs39wFmRS167BKxC1ANlH71qpiJOY7gjiB5m4NttaqkIvB5eUjASmm1tDr5-cr54GnEikKRpwEqXpxb72j3PCetE-kSEM_kE"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 1,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "nonce": "NMNgsE8taabzqAiY",
+                    "ciphertext": "S90rhxZmBEzd88ElpXKPv9VP0PrkOTtl7GhAfmYmeKiA9L4JQ0xjbhcKM-PW-ENUTTruH3472GE7vjxt654Xw4JjE53ni0buQ2G9PGFKLkY"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "3SrzxVgrVMe--TPM",
+              "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "QawaNvUvx18PuTQ1UQFakg",
+                  "nonce": "W9RtX8OOdDChZUuV",
+                  "ciphertext": "JLWpApBRZY64x9cnsVSVKjeusL6izIYzR20W0hr-j6jSzGEk9nQi5KMddo97w1gK"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": true,
+            "store": [
+              "uyuOiFzEuhIDefhbjdeoXg"
+            ],
+            "remove": [
+              "hUQZxs9EaalhNhYmMDg49A",
+              "wwqc33JT8jl3Si4y_RUjjg"
+            ],
+            "phrase": "keep",
+            "phrase_removed": "keep"
+          }
+        },
+        {
+          "name": "restore naming the new passkey, with no copy for it",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "3SrzxVgrVMe--TPM",
+              "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+            },
+            "copies": []
+          },
+          "expected": {
+            "ok": false,
+            "reason": "last_way_in"
+          }
+        },
+        {
+          "name": "restore with no phrase copy to restore from",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": false
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "3SrzxVgrVMe--TPM",
+              "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "QawaNvUvx18PuTQ1UQFakg",
+                  "nonce": "W9RtX8OOdDChZUuV",
+                  "ciphertext": "JLWpApBRZY64x9cnsVSVKjeusL6izIYzR20W0hr-j6jSzGEk9nQi5KMddo97w1gK"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "no_phrase"
+          }
+        },
+        {
+          "name": "new words finishing with the bundle of a new K",
+          "input": {
+            "depth": "new_words",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "depth_mismatch"
+          }
+        },
+        {
+          "name": "new lock finishing with the bundle of the same K",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "dPnulWus6-AWsNT_",
+              "ciphertext": "hpzfk1YNoqMDhNJX8skLcJlD7O5Zb_7Zt7I6piG4HxjYnhJxdUsZ-cJQ1YnI8ZtSBFFaVFZfJTXWumMCl5QKRvDX9y2ohwuc2DwmbtNES6Q"
+            },
+            "copies": []
+          },
+          "expected": {
+            "ok": false,
+            "reason": "depth_mismatch"
+          }
+        },
+        {
+          "name": "restore finishing with the bundle of the same K",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+              "nonce": "dPnulWus6-AWsNT_",
+              "ciphertext": "hpzfk1YNoqMDhNJX8skLcJlD7O5Zb_7Zt7I6piG4HxjYnhJxdUsZ-cJQ1YnI8ZtSBFFaVFZfJTXWumMCl5QKRvDX9y2ohwuc2DwmbtNES6Q"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                  "nonce": "mQBuaJhrLUfUPsxU",
+                  "ciphertext": "8__Y88GKaxB9gjlkuqYjiFMuDSorndrrY7-nRk26D29MASke0vJotuECkYMgKhzi"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "depth_mismatch"
+          }
+        },
+        {
+          "name": "new lock with a copy for passkey 3, which A does not have",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "7EGzfERj4Of-Ta_L",
+                  "ciphertext": "vZXzVusCYA5Ixgo9okfnZ399M_Vr5y8TXxOAWKbpMppm4GjhY8SCBRDIiXBF3hOT"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "unknown_credential"
+          }
+        },
+        {
+          "name": "new lock with passkey 1's copy of the old K",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                  "nonce": "OZGc9Qo9MI1WCGJr",
+                  "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "new lock with passkey 1's v1 copy",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 1,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "nonce": "BWO01-Kr7DGDkBl1",
+                  "ciphertext": "H9CK6jD9tJ0bs39wFmRS167BKxC1ANlH71qpiJOY7gjiB5m4NttaqkIvB5eUjASmm1tDr5-cr54GnEikKRpwEqXpxb72j3PCetE-kSEM_kE"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "new lock with the same passkey twice",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              },
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "new lock with a copy filed under passkey 2's credential id",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "new lock with a bundle of B's address",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1qt3c4g3lu0v3nvgly59fkt2tnkjxm2mzwkqad9g",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "restore naming no new passkey",
+          "input": {
+            "depth": "restore",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "QawaNvUvx18PuTQ1UQFakg",
+              "nonce": "3SrzxVgrVMe--TPM",
+              "ciphertext": "xeUXEAH5281KjoXBT6iGDlQ0pO10OoX3EFqjSG-9AKlr-ZyDxzyV2dRArPzdtPy47UVYyyj_Hiq4vVj050PJM7J0I8OrABATu4SlqglnmDQ"
+            },
+            "copies": [
+              {
+                "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "uyuOiFzEuhIDefhbjdeoXg",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "QawaNvUvx18PuTQ1UQFakg",
+                  "nonce": "W9RtX8OOdDChZUuV",
+                  "ciphertext": "JLWpApBRZY64x9cnsVSVKjeusL6izIYzR20W0hr-j6jSzGEk9nQi5KMddo97w1gK"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "new lock naming a new passkey, which only a restore makes",
+          "input": {
+            "depth": "new_lock",
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "state": {
+              "bundle": {
+                "v": 2,
+                "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                "nonce": "nRE6ENh8vTI7PjNE",
+                "ciphertext": "OUavjCRDo-jhr56OLWcP-WEhxZKLfoXwcuJo5vG0VSFzxh9ni1_5TPKmfvB5_IsO1tdZUlb-4iGKUE6Og7eQqVaNcIoysOANWf_DkNssZXw"
+              },
+              "copies": [
+                {
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "OZGc9Qo9MI1WCGJr",
+                    "ciphertext": "Tg3h5f8ZXW_RjaaZrFyY42UkjfIU7gNZ1ORg8efLaiv2TjDpALTBwg5qBT7DTcEn"
+                  }
+                },
+                {
+                  "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                  "copy": {
+                    "v": 2,
+                    "method": "passkey",
+                    "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                    "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+                    "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                    "kid": "er5_ZBQKdvBAiv9Dbuw_aA",
+                    "nonce": "sA9ziduKc21IYy99",
+                    "ciphertext": "u_dRVcCisNryI8ivsinqbeChhktsMDC2ry8hJTwoS7Gp5ZrWaQQyrxK0RtNWnGUQ"
+                  }
+                }
+              ],
+              "phrase": true
+            },
+            "new_credential": "uyuOiFzEuhIDefhbjdeoXg",
+            "bundle": {
+              "v": 2,
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "kid": "TTPW17u10hohcmBRoKjANA",
+              "nonce": "q9m_AWsLvMe_-UQD",
+              "ciphertext": "cCwPXw_pZ5s7f8EstfMq2oRtMw2j7Y1nrSmuXl297riWM3LUf4Pe0lesp8Mf6BeHku2YDcJaa3hHzq_VtUPCp_ssxoqxXwg7hVTodJfzlYQ"
+            },
+            "copies": [
+              {
+                "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                "copy": {
+                  "v": 2,
+                  "method": "passkey",
+                  "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+                  "credential_id": "hUQZxs9EaalhNhYmMDg49A",
+                  "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+                  "kid": "TTPW17u10hohcmBRoKjANA",
+                  "nonce": "hlNamVImP7UEHEMX",
+                  "ciphertext": "J8nYfBVV59TVY6B6IhQobgaT4GAXx4pUgy4CKosUFPtJZuSPUNpQXG9aiyTKhU_K"
+                }
+              }
+            ]
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        }
+      ]
+    },
+    {
       "id": "kr01",
       "category": "record",
       "description": "custodial binding: the issuer, and the key orangecheck made, which signs only this binding, once, at mint",
@@ -9598,6 +11641,19 @@
             "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: phrase_copy\ncredential_id: -\nnonce: d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb\naudience: ochk.io\n",
             "address_sig": "AkgwRQIhAKSK3+mAACjUKDJ2zSnPFbDkuaE2xJ5KrkXngMlOYMFiAiAIqWn7WIGefLE5dI/ga01VZi/Bc3GXXZTnwPzhS/9LswEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
           }
+        },
+        {
+          "name": "wallet_rotate",
+          "input": {
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "operation": "wallet_rotate",
+            "nonce": "7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9"
+          },
+          "expected": {
+            "text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: wallet_rotate\ncredential_id: -\nnonce: 7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9\naudience: ochk.io\n",
+            "address_sig": "AkgwRQIhAJR3ZqX2i+OG5SkAmnM4N3zRVPRq8nrqVbVrIJ36FrlXAiAP1JSpwrh7Wpo1aw/9YqNW/knyTpCtORACm7vFdij23QEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y"
+          }
         }
       ]
     },
@@ -9744,6 +11800,99 @@
           },
           "expected": {
             "ok": true
+          }
+        },
+        {
+          "name": "A replaces W",
+          "input": {
+            "authorize": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "operation": "wallet_rotate",
+              "nonce": "7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9"
+            },
+            "address_sig": "AkgwRQIhAJR3ZqX2i+OG5SkAmnM4N3zRVPRq8nrqVbVrIJ36FrlXAiAP1JSpwrh7Wpo1aw/9YqNW/knyTpCtORACm7vFdij23QEhA91kMRgfkMm/xBFV025+YEvhvJtbzJpiAWHPi6veNc5y",
+            "signed_by": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "signed_text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: wallet_rotate\ncredential_id: -\nnonce: 7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9\naudience: ochk.io\n",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchor": {
+                    "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+                    "height": 977003
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+                  },
+                  "anchor": {
+                    "digest": "95e93cdee660393f69eb1281e7ed9dfb8956386b120c077f4b2c8a3a2d482c53",
+                    "height": 977105
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": true
+          }
+        },
+        {
+          "name": "the phrase copy's signature, checked as replacing W",
+          "input": {
+            "authorize": {
+              "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+              "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+              "operation": "wallet_rotate",
+              "nonce": "7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9"
+            },
+            "address_sig": "AkcwRAIgf4SUnIGB1nzsv1K964ppx7RDvqgQRfwWC0bxJUBMDScCIFAFalqkvEJjlsQ2zMlcMaOPIqNCEOJ6qdm+op589cj6ASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+            "signed_by": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "signed_text": "oc-keys:authorize:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\noperation: phrase_copy\ncredential_id: -\nnonce: 7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9\naudience: ochk.io\n",
+            "lookup": {
+              "complete": true,
+              "records": [
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:binding:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nkey_holder: orangecheck\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977000\nsince_block: 00000000000000000001d9ed66ca43dc7765b3d6e9767304247fca17a4b085da\ntrust: orangecheck made this key and holds it. The key signed this binding and signs nothing else, so no signature by it before a takeover is the user's.\n",
+                    "issuer_sig": "AkgwRQIhAKVn0flQ25cQlc5QCIm2hPEZgBLADJ8uUTH9ZEmFeXG3AiAKUXS7RQTGK3j4/+E8D9xVPMmrOHBHKqG7vnxrY4sh3gEhAhQLZ0elmb68TMSv/6AeBO6dpCeTOBLrh4HWa+M6SZWk",
+                    "address_sig": "AkcwRAIgHjBvGwoBJ2Y6yC1nBrg9ytPaZKpuawbmZX5PHoy74/0CIB5aC8eXv1r6tFZpHXOGNtZKbytrO8ZG1wx2FruSqbDaASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "5c75f2699282898961416141fb9e25dfd59db7c6b802ec336d51010a97b6190708e055ad3375e82b9d816b19a258fc3b5b2b1a306807b6d1e5a8fe7065597c26"
+                  },
+                  "anchor": {
+                    "digest": "e72f9444cce7be6f4acdc0fefb5ecf69f34765199261de960e2c4d297af0bfb7",
+                    "height": 977003
+                  }
+                },
+                {
+                  "envelope": {
+                    "record": "oc-attest-key:takeover:v1\ndid_oc: did:oc:0123456789abcdef0123456789abcdef\naddress: bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx\nnostr: c3f01bce700cc500773357a9f19917d1d9bd786a99f44f2033c0a0d3441c9574\nbinding: 4ecbcbe7d226f6be89b630287e85b294bd99328fa2060739c53f60e9a3018075\nkey_holder: user\nissuer: bc1q0e6y6hlhjhcnqz6mdfrtlwvqqddgm2hzq7lk4a\nsince_height: 977100\nsince_block: 00000000000000000000886598c890976f4cd4a493bb1c56d2021e8925525783\ntrust: orangecheck held this key until this record was anchored and says it deleted its copy. That cannot be proven.\n",
+                    "issuer_sig": "AkcwRAIgbfZ7KeK71IgB9iPenMOi8vg2uNJOWwdODkANlNHI4T8CIB9OwXKqI3lb+PtjH2/1qnnErBIBBdSjGQz2zmLQxZamASECFAtnR6WZvrxMxK//oB4E7p2kJ5M4EuuHgdZr4zpJlaQ=",
+                    "address_sig": "AkcwRAIgAxufPERqLI1B2hOlfHU4Z3jjwTJM6sEcb6kLuT46gHICIA3jnsIVMa7YI6WtGpX6N2xoYzUjNyscs8A2aYt9ip3mASED3WQxGB+Qyb/EEVXTbn5gS+G8m1vMmmIBYc+Lq941znI=",
+                    "nostr_sig": "f86e3dc58b6a0cd36ad6142b953346cb0ba2b586988c514254ff70d5280a3e427e3711cffe69c44e942639e040896709d7180e2702ec29e74ae628d2bb419521"
+                  },
+                  "anchor": {
+                    "digest": "95e93cdee660393f69eb1281e7ed9dfb8956386b120c077f4b2c8a3a2d482c53",
+                    "height": 977105
+                  }
+                }
+              ]
+            }
+          },
+          "expected": {
+            "ok": false,
+            "reason": "sig_invalid"
           }
         },
         {
@@ -10596,6 +12745,34 @@
             "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
             "operation": "phrase_copy",
             "nonce": "d3d064706b9b6b4bd73a3faaebe4a1f85238344d7984547f8252be5960a88cbb",
+            "credential_id": "-"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "wallet_rotate naming a credential",
+          "input": {
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "operation": "wallet_rotate",
+            "credential_id": "wwqc33JT8jl3Si4y_RUjjg",
+            "nonce": "af3c62fb379610badcf5c370b4e84d23737eac72816d4719f765fdb549e4b171"
+          },
+          "expected": {
+            "ok": false,
+            "reason": "malformed"
+          }
+        },
+        {
+          "name": "wallet_rotate naming \"-\" itself",
+          "input": {
+            "did_oc": "did:oc:0123456789abcdef0123456789abcdef",
+            "address": "bc1q2t7hhwrqwv8s2yqqlfstrljy3eg7j9sy6lkwdx",
+            "operation": "wallet_rotate",
+            "nonce": "7e6679822f5cd9904e11bab0f2aa9c0c9f554b255062195bf4d4d461bb1a59c9",
             "credential_id": "-"
           },
           "expected": {
