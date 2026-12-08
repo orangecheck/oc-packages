@@ -33,6 +33,10 @@ description = "keys' vectors: identity, wallet and issuer secrets derived from p
 paths = ['''^keys/test-vectors/keys-v1\.json$''']
 
 [[allowlists]]
+description = "keys' Rust test crates' lockfiles: crate names and checksums from crates.io, no secrets"
+paths = ['''^keys/test/[^/]+/Cargo\.lock$''']
+
+[[allowlists]]
 description = "keys' copy of the CFRG HPKE test vector (RFC 9180 test-vectors.json, X25519 / HKDF-SHA256 / AES-256-GCM): published values that open only the vector's own ciphertexts"
 paths = ['''^keys/test/hpke-cfrg-vector\.json$''']
 
