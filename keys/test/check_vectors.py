@@ -1,6 +1,7 @@
 """A second implementation of the parts of keys-v1.json that need no curve
 math: the PRF salt, both recovery phrases, both key-encryption keys, every
-lock's additional data and ciphertext, every open, the record texts and ids,
+lock's additional data and ciphertext, v1 and v2, every open, each rotation's
+bundle and copies and what ochk.io's commit keeps, the record texts and ids,
 the publication tags, and the key-holder rule over records whose signatures
 it takes as given, and the handover: HPKE (RFC 9180) base mode for
 DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, checked first against
@@ -39,11 +40,18 @@ def hkdf(ikm, info):
 
 
 def aad(copy):
-    lines = ["oc-keys:lock:v1", f"method: {copy['method']}", f"did_oc: {copy['did_oc']}"]
+    v2 = copy.get("v") == 2
+    lines = ["oc-keys:lock:v2" if v2 else "oc-keys:lock:v1", f"method: {copy['method']}", f"did_oc: {copy['did_oc']}"]
     if copy["method"] == "passkey":
         lines.append(f"credential_id: {copy['credential_id']}")
     lines.append(f"address: {copy['address']}")
+    if v2:
+        lines.append(f"kid: {copy['kid']}")
     return ("\n".join(lines) + "\n").encode()
+
+
+def bundle_aad(b):
+    return f"oc-keys:bundle:v2\ndid_oc: {b['did_oc']}\naddress: {b['address']}\nkid: {b['kid']}\n".encode()
 
 
 # HPKE, RFC 9180, base mode only: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM.
@@ -708,6 +716,91 @@ def b64url_canonical(s):
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode() == s
 
 
+BUNDLE_KEYS = ["address", "ciphertext", "did_oc", "kid", "nonce", "v"]
+KEY_COPY_KEYS = sorted(BUNDLE_KEYS + ["credential_id", "method"])
+
+
+def did_oc_ok(did):
+    return isinstance(did, str) and did.startswith("did:oc:") and len(did) == 39 and all(c in "0123456789abcdef" for c in did[7:])
+
+
+def v2_shaped(o, keys):
+    """A v2 bundle or passkey copy in its exact shape (README section 3): it says nothing of what opens it."""
+    if not isinstance(o, dict) or sorted(o) != keys or o.get("v") != 2:
+        return False
+    if not did_oc_ok(o.get("did_oc")) or not mainnet_p2wpkh(o.get("address")):
+        return False
+    if not b64url_canonical(o.get("kid")) or len(b64u(o["kid"])) != 16:
+        return False
+    if not b64url_canonical(o.get("nonce")) or len(b64u(o["nonce"])) != 12 or not b64url_canonical(o.get("ciphertext")):
+        return False
+    return "method" not in keys or (o.get("method") == "passkey" and b64url_canonical(o.get("credential_id")))
+
+
+def open_v2(copy, prf, bundle):
+    """A v2 copy's K, and with it the bundle's I || W; or the first refusal. The address check is the curve's."""
+    if not v2_shaped(copy, KEY_COPY_KEYS) or not v2_shaped(bundle, BUNDLE_KEYS):
+        return "malformed"
+    if any(copy[k] != bundle[k] for k in ("did_oc", "address", "kid")):
+        return "bundle_mismatch"
+    k = open_copy(copy, hkdf(prf, b"oc-keys/v1 passkey kek"))
+    if k is None or len(k) != 32:
+        return "lock_open_failed"
+    try:
+        pair = AESGCM(k).decrypt(b64u(bundle["nonce"]), b64u(bundle["ciphertext"]), bundle_aad(bundle))
+    except InvalidTag:
+        return "lock_open_failed"
+    return pair if len(pair) == 64 else "lock_open_failed"
+
+
+def rotation_commit(i):
+    """What ochk.io's commit of a wallet_rotate keeps, stores and deletes (README section 3), or the first refusal."""
+    depth, new = i.get("depth"), i.get("new_credential")
+    restore = depth == "restore"
+
+    def bad(reason):
+        return {"ok": False, "reason": reason}
+
+    if depth not in ("new_words", "new_lock", "restore") or restore != isinstance(new, str):
+        return bad("malformed")
+    b = i["bundle"]
+    if not v2_shaped(b, BUNDLE_KEYS) or b["did_oc"] != i["did_oc"] or b["address"] != i["address"]:
+        return bad("malformed")
+    if not isinstance(i["copies"], list):
+        return bad("malformed")
+    stored = []
+    for x in i["copies"]:
+        if not isinstance(x, dict) or sorted(x) != ["copy", "credential_id"]:
+            return bad("malformed")
+        c = x["copy"]
+        if not v2_shaped(c, KEY_COPY_KEYS) or c["credential_id"] != x["credential_id"] or c["credential_id"] in stored:
+            return bad("malformed")
+        if c["did_oc"] != i["did_oc"] or c["address"] != i["address"] or c["kid"] != b["kid"]:
+            return bad("malformed")
+        stored.append(c["credential_id"])
+    old = i["state"]["bundle"]
+    same = old is not None and old["kid"] == b["kid"]
+    if (depth == "new_words" and old is not None and not same) or (depth != "new_words" and same):
+        return bad("depth_mismatch")
+    if restore and not i["state"]["phrase"]:
+        return bad("no_phrase")
+    held = [c["credential_id"] for c in i["state"]["copies"]]
+    if any(s not in held and s != new for s in stored):
+        return bad("unknown_credential")
+    # New words keeps every v2 copy of the same K; a new lock and a restore keep only what they store.
+    kept = [c["credential_id"] for c in i["state"]["copies"] if same and c["copy"]["v"] == 2 and c["copy"]["kid"] == b["kid"]]
+    after = set(kept) | set(stored)
+    if not after or (restore and new not in stored):
+        return bad("last_way_in")
+    return {
+        "ok": True,
+        "store": stored,
+        "remove": [h for h in held if h not in after],
+        "phrase": "keep" if restore else "delete",
+        "phrase_removed": "keep" if restore else "clear",
+    }
+
+
 def authorize_text(i):
     """The lock authorization (README section 3), or None where a field cannot be carried."""
     hexd = "0123456789abcdef"
@@ -716,7 +809,7 @@ def authorize_text(i):
         return None
     if not mainnet_p2wpkh(i.get("address")) or not (isinstance(nonce, str) and len(nonce) == 64 and all(c in hexd for c in nonce)):
         return None
-    if op == "phrase_copy":
+    if op in ("phrase_copy", "wallet_rotate"):
         if cred is not None:
             return None
         cred = "-"
@@ -858,6 +951,7 @@ def main(path):
         assert signers[name].public_key().public_bytes(Encoding.Raw, PublicFormat.Raw) == b64u(k["public_key"]), name
         checked += 1
     handover_pub, opener_pub = d["burn_keys"]["handover_signer"]["public_key"], d["burn_keys"]["opener"]["public_key"]
+    seen = {}
     for v in d["vectors"]:
         cat = v["category"]
         if cat == "derivation":
@@ -912,6 +1006,81 @@ def main(path):
                     assert c["input"]["phrase"] == by_id["kd01"]["expected"]["wallet"]["mnemonic"]
                     plain = open_copy(c["input"]["copy"], hkdf(wa, b"oc-keys/v1 phrase kek"))
                     assert plain is not None and len(plain) == 32, v["id"]
+                checked += 1
+        elif cat == "lock_bundle":
+            i, e = v["input"], v["expected"]
+            b = e["bundle"]
+            assert v2_shaped(b, BUNDLE_KEYS) and (b["kid"], b["did_oc"]) == (i["kid"], i["did_oc"]), v["id"]
+            assert bundle_aad(b).decode() == e["aad"], v["id"]
+            want = bytes.fromhex(i["identity_secret"] + i["wallet_secret"])
+            assert AESGCM(bytes.fromhex(i["bundle_key"])).encrypt(b64u(i["nonce"]), want, bundle_aad(b)) == b64u(b["ciphertext"]), v["id"]
+            assert e["opens"] == {"ok": True, "identity_secret": i["identity_secret"], "wallet_secret": i["wallet_secret"]}, v["id"]
+            seen[cat] = seen.get(cat, 0) + 1
+            checked += 1
+        elif cat == "lock_v2":
+            i, e = v["input"], v["expected"]
+            copy, b, prf = e["copy"], i["bundle"], bytes.fromhex(i["prf_output"])
+            assert v2_shaped(copy, KEY_COPY_KEYS) and copy["credential_id"] == i["credential_id"] and b["kid"] == i["kid"], v["id"]
+            assert all(copy[k] == b[k] for k in ("did_oc", "address", "kid")), v["id"]
+            assert aad(copy).decode() == e["aad"], v["id"]
+            kek = hkdf(prf, b"oc-keys/v1 passkey kek")
+            assert kek.hex() == e["kek"], v["id"]
+            assert AESGCM(kek).encrypt(b64u(i["nonce"]), bytes.fromhex(i["bundle_key"]), aad(copy)) == b64u(copy["ciphertext"]), v["id"]
+            o = e["opens"]
+            assert open_v2(copy, prf, b) == bytes.fromhex(o["identity_secret"] + o["wallet_secret"]) and o["kid"] == i["kid"], v["id"]
+            seen[cat] = seen.get(cat, 0) + 1
+            checked += 1
+        elif cat == "open_v2":
+            for c in v["cases"]:
+                i, want = c["input"], c["expected"]["reason"]
+                r = open_v2(i["copy"], bytes.fromhex(i["prf_output"]), i["bundle"])
+                if want == "bundle_address_mismatch":
+                    # It opens; the I inside is B's, beside A's address.
+                    a_addr, b_addr = by_id["kd01"]["expected"]["identity"]["address"], by_id["kd02"]["expected"]["identity"]["address"]
+                    assert i["bundle"]["address"] == a_addr != b_addr, (v["id"], c["name"])
+                    assert isinstance(r, bytes) and r[:32].hex() == by_id["kd02"]["input"]["identity_secret"], (v["id"], c["name"])
+                else:
+                    assert r == want, (v["id"], c["name"], r)
+                seen[cat] = seen.get(cat, 0) + 1
+                checked += 1
+        elif cat == "rotate":
+            i, e = v["input"], v["expected"]
+            depth = i["depth"]
+            ident, w = bytes.fromhex(i["identity_secret"]), bytes.fromhex(i["wallet_secret"])
+            key, kid, after = bytes.fromhex(e["bundle_key"]), e["kid"], bytes.fromhex(e["wallet_secret"])
+            new_k = (bytes.fromhex(i["new_bundle_key"]), i["new_kid"]) if "new_bundle_key" in i else None
+            # What each depth draws: W for new words and new lock, K for new lock, restore and a first K; never I.
+            if depth == "restore":
+                assert i["bundle_key"] is None and "new_wallet_secret" not in i and after == w, v["id"]
+            else:
+                assert after == bytes.fromhex(i["new_wallet_secret"]) and after != w, v["id"]
+            if depth == "new_words" and i["bundle_key"] is not None:
+                assert new_k is None and (key, kid) == (bytes.fromhex(i["bundle_key"]), i["kid"]), v["id"]
+            else:
+                assert (key, kid) == new_k and kid != i["kid"], v["id"]
+                assert i["bundle_key"] is None or key != bytes.fromhex(i["bundle_key"]), v["id"]
+            assert after != ident and len(key) == 32 and ident.hex() == by_id["kd01"]["input"]["identity_secret"], v["id"]
+            b = e["bundle"]
+            assert v2_shaped(b, BUNDLE_KEYS) and (b["kid"], b["did_oc"]) == (kid, i["did_oc"]), v["id"]
+            assert b["address"] == by_id["kd01"]["expected"]["identity"]["address"], v["id"]
+            assert bundle_aad(b).decode() == e["aad"], v["id"]
+            assert AESGCM(key).encrypt(b64u(i["nonce"]), ident + after, bundle_aad(b)) == b64u(b["ciphertext"]), v["id"]
+            assert bip39_phrase(after, words) == e["phrase"], v["id"]
+            assert e["opens"] == {"ok": True, "identity_secret": ident.hex(), "wallet_secret": after.hex()}, v["id"]
+            assert len(i["copies"]) == len(e["copies"]), v["id"]
+            for ci, ce in zip(i["copies"], e["copies"]):
+                copy, prf = ce["copy"], bytes.fromhex(ci["prf_output"])
+                assert v2_shaped(copy, KEY_COPY_KEYS) and ce["credential_id"] == ci["credential_id"] == copy["credential_id"], v["id"]
+                assert all(copy[k] == b[k] for k in ("did_oc", "address", "kid")), v["id"]
+                kek = hkdf(prf, b"oc-keys/v1 passkey kek")
+                assert AESGCM(kek).encrypt(b64u(ci["nonce"]), key, aad(copy)) == b64u(copy["ciphertext"]), v["id"]
+                assert open_v2(copy, prf, b) == ident + after, v["id"]
+            seen[cat] = seen.get(cat, 0) + 1
+            checked += 1
+        elif cat == "rotate_commit":
+            for c in v["cases"]:
+                assert rotation_commit(c["input"]) == c["expected"], (v["id"], c["name"])
+                seen[cat] = seen.get(cat, 0) + 1
                 checked += 1
         elif cat == "anchor_digest":
             for c in v["cases"]:
@@ -1139,6 +1308,8 @@ def main(path):
                 i = c["input"]
                 assert ed25519_verifies(opener_pub, i["sig"], request_text(i)) == c["expected"]["verifies"], (v["id"], c["name"])
                 checked += 1
+    # The v2 lock and rotation categories are each read, so none silently stops being checked.
+    assert seen == {"lock_bundle": 1, "lock_v2": 2, "open_v2": 10, "rotate": 4, "rotate_commit": 20}, seen
     print(f"keys-v1: {checked} checks passed in Python")
 
 

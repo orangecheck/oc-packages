@@ -25,7 +25,21 @@ import {
 } from '../src/handover';
 import { signTakeover } from '../src/issue';
 import { jobText, requestText, resealJobText } from '../src/opener';
-import { lockAad, lockWithPasskey, lockWithPhrase, openWithPasskey, openWithPhrase, passkeyKek, phraseKek, PRF_SALT } from '../src/lock';
+import {
+    bundleAad,
+    lockAad,
+    lockBundle,
+    lockKeyWithPasskey,
+    lockWithPasskey,
+    lockWithPhrase,
+    openBundle,
+    openWithPasskey,
+    openWithPhrase,
+    passkeyKek,
+    phraseKek,
+    PRF_SALT,
+} from '../src/lock';
+import { rotateLock, rotationCommit } from '../src/rotate';
 import {
     anchorDigest,
     judgeSignature,
@@ -103,6 +117,17 @@ describe.each<Case>(file.vectors.filter((v: Any) => v.category === 'derivation')
     });
 });
 
+const flat = (category: string) =>
+    file.vectors
+        .filter((v: Any) => v.category === category)
+        .flatMap((v: Any) =>
+            (v.cases ?? [v]).map((c: Any) => ({
+                ...c,
+                input: c.input ?? v.input,
+                label: `${v.id} ${c.name ?? (c.evidence ? JSON.stringify(c.evidence) : v.description)}`,
+            }))
+        );
+
 describe('lock vectors', () => {
     it.each(['kl01', 'kl02'])('%s: passkey copy', (vid) => {
         const v = byId(vid);
@@ -147,18 +172,129 @@ describe('lock vectors', () => {
                 : openWithPhrase(c.input.copy, c.input.phrase);
         expect(opened(r)).toEqual(c.expected);
     });
+
+    it('kl10: the bundle', () => {
+        const v = byId('kl10');
+        const k = { key: hex(v.input.bundle_key), kid: v.input.kid };
+        const bundle = lockBundle({
+            identitySecret: hex(v.input.identity_secret),
+            walletSecret: hex(v.input.wallet_secret),
+            didOc: v.input.did_oc,
+            bundleKey: k,
+            nonce: fromB64url(v.input.nonce)!,
+        });
+        expect(bundle).toEqual(v.expected.bundle);
+        expect(new TextDecoder().decode(bundleAad(bundle))).toBe(v.expected.aad);
+        expect(opened({ ...openBundle(v.expected.bundle, k), bundleKey: null } as Any)).toEqual(v.expected.opens);
+    });
+
+    it.each(['kl11', 'kl12'])('%s: v2 passkey copy of K', (vid) => {
+        const v = byId(vid);
+        const k = { key: hex(v.input.bundle_key), kid: v.input.kid };
+        const copy = lockKeyWithPasskey({
+            bundle: v.input.bundle,
+            bundleKey: k,
+            prfOutput: hex(v.input.prf_output),
+            credentialId: fromB64url(v.input.credential_id)!,
+            nonce: fromB64url(v.input.nonce)!,
+        });
+        expect(copy).toEqual(v.expected.copy);
+        expect(toHex(passkeyKek(hex(v.input.prf_output)))).toBe(v.expected.kek);
+        expect(new TextDecoder().decode(lockAad(copy))).toBe(v.expected.aad);
+        const r = openWithPasskey(v.expected.copy, hex(v.input.prf_output), v.input.bundle);
+        expect(r.ok && { ...opened(r), kid: r.bundleKey!.kid }).toEqual(v.expected.opens);
+        expect(r.ok && toHex(r.bundleKey!.key)).toBe(v.input.bundle_key);
+    });
+
+    it.each<Case>(flat('open_v2'))('$label', (c: Any) => {
+        expect(opened(openWithPasskey(c.input.copy, hex(c.input.prf_output), c.input.bundle))).toEqual(c.expected);
+    });
 });
 
-const flat = (category: string) =>
-    file.vectors
-        .filter((v: Any) => v.category === category)
-        .flatMap((v: Any) =>
-            (v.cases ?? [v]).map((c: Any) => ({
-                ...c,
-                input: c.input ?? v.input,
-                label: `${v.id} ${c.name ?? (c.evidence ? JSON.stringify(c.evidence) : v.description)}`,
-            }))
-        );
+describe('rotation vectors', () => {
+    it.each<Case>(flat('rotate'))('$label', (c: Any) => {
+        const i = c.input;
+        const r = rotateLock({
+            depth: i.depth,
+            didOc: i.did_oc,
+            identitySecret: hex(i.identity_secret),
+            walletSecret: hex(i.wallet_secret),
+            bundleKey: i.bundle_key === null ? null : { key: hex(i.bundle_key), kid: i.kid },
+            ...(i.new_wallet_secret ? { newWalletSecret: hex(i.new_wallet_secret) } : {}),
+            ...(i.new_bundle_key ? { newBundleKey: { key: hex(i.new_bundle_key), kid: i.new_kid } } : {}),
+            nonce: fromB64url(i.nonce)!,
+        });
+        expect(r.bundle).toEqual(c.expected.bundle);
+        expect([toHex(r.bundleKey.key), r.bundleKey.kid, toHex(r.walletSecret)]).toEqual([
+            c.expected.bundle_key,
+            c.expected.kid,
+            c.expected.wallet_secret,
+        ]);
+        expect(new TextDecoder().decode(bundleAad(r.bundle))).toBe(c.expected.aad);
+        expect(secretToMnemonic(r.walletSecret)).toBe(c.expected.phrase);
+        const copies = i.copies.map((x: Any) => ({
+            credential_id: x.credential_id,
+            copy: lockKeyWithPasskey({
+                bundle: r.bundle,
+                bundleKey: r.bundleKey,
+                prfOutput: hex(x.prf_output),
+                credentialId: fromB64url(x.credential_id)!,
+                nonce: fromB64url(x.nonce)!,
+            }),
+        }));
+        expect(copies).toEqual(c.expected.copies);
+        for (const [x, made] of i.copies.map((x: Any, n: number) => [x, c.expected.copies[n]])) {
+            expect(opened(openWithPasskey(made.copy, hex(x.prf_output), c.expected.bundle))).toEqual(c.expected.opens);
+        }
+        // What each depth changes: W for new words and new lock, K for new lock and restore, never I.
+        const keepsW = i.depth === 'restore';
+        const keepsK = i.depth === 'new_words' && i.bundle_key !== null;
+        expect(c.expected.wallet_secret === i.wallet_secret).toBe(keepsW);
+        expect(c.expected.kid === i.kid).toBe(keepsK);
+        expect(c.expected.opens.identity_secret).toBe(i.identity_secret);
+    });
+
+    it("kz01: new words leaves every v2 copy of K opening the new bundle, and kz03's new lock leaves none", () => {
+        const words = byId('kz01').expected;
+        const lock = byId('kz03').expected;
+        for (const id of ['kl11', 'kl12']) {
+            const v = byId(id);
+            const r = openWithPasskey(v.expected.copy, hex(v.input.prf_output), words.bundle);
+            expect(opened(r)).toEqual(words.opens);
+            expect(opened(openWithPasskey(v.expected.copy, hex(v.input.prf_output), lock.bundle))).toEqual({ ok: false, reason: 'bundle_mismatch' });
+        }
+    });
+
+    it('kz04: a restore keeps the recovery words, so the phrase copy kl03 still opens to the new bundle’s pair', () => {
+        const restore = byId('kz04').expected;
+        expect(restore.phrase).toBe(byId('kl03').expected.phrase);
+        expect(opened(openWithPhrase(byId('kl03').expected.copy, restore.phrase))).toEqual(restore.opens);
+    });
+
+    it.each<Case>(flat('rotate_commit'))('$label', (c: Any) => {
+        const i = c.input;
+        const r = rotationCommit({
+            depth: i.depth,
+            didOc: i.did_oc,
+            address: i.address,
+            state: i.state,
+            ...(i.new_credential ? { newCredential: i.new_credential } : {}),
+            bundle: i.bundle,
+            copies: i.copies,
+        });
+        expect(
+            r.ok
+                ? { ok: true, store: r.store.map((x) => x.credential_id), remove: r.remove, phrase: r.phrase, phrase_removed: r.phraseRemoved }
+                : r
+        ).toEqual(c.expected);
+        if (r.ok) expect([r.bundle, r.store]).toEqual([i.bundle, i.copies]);
+    });
+
+    it('holds every lock and rotation category, so none silently stops being read', () => {
+        expect(['lock_bundle', 'lock_v2', 'open_v2', 'rotate', 'rotate_commit'].map((cat) => flat(cat).length)).toEqual([1, 2, 10, 4, 20]);
+        expect(flat('rotate').map((c: Any) => c.input.depth)).toEqual(['new_words', 'new_words', 'new_lock', 'restore']);
+    });
+});
 
 const at = (key: string, step?: { anchoredAt?: number }) => (step?.anchoredAt !== undefined ? { [key]: step.anchoredAt } : {});
 

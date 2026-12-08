@@ -4,9 +4,10 @@
 // gave and never throws.
 import { fromB64url } from './bytes';
 import type { TakeoverRequest } from './issue';
-import type { LockedCopy } from './lock';
+import { isLockBundle, type LockBundle, type LockedCopy, type LockedKeyCopy, type PasskeyCopy } from './lock';
 import type { SignPurpose } from './page';
 import { isDidOc, isMainnetP2wpkh, parseRecord, verifyRecord, type SignedRecord, type Since } from './records';
+import { isRotateDepth, type RotateDepth } from './rotate';
 
 /** Carries the attempt's one-time ticket on every call but the two abandons, which carry it in the body. */
 export const TICKET_HEADER = 'x-oc-takeover-ticket';
@@ -65,9 +66,9 @@ export function handoverRequest(takeoverId: string, frameKey: string, registrati
     return { takeover_id: takeoverId, frame_key: frameKey, registration };
 }
 
-/** PUT copy: the copy of {I, W} locked to the new passkey. */
-export function copyRequest(takeoverId: string, copy: LockedCopy) {
-    return { takeover_id: takeoverId, copy };
+/** PUT copy: the new passkey's copy, and with a v2 copy the bundle it opens. */
+export function copyRequest(takeoverId: string, copy: PasskeyCopy, bundle?: LockBundle) {
+    return { takeover_id: takeoverId, copy, ...(bundle ? { bundle } : {}) };
 }
 
 /** POST finish: the assertion over the finish challenge (WebAuthn JSON), and the signed takeover request. */
@@ -75,10 +76,10 @@ export function finishRequest(takeoverId: string, assertion: unknown, request: T
     return { takeover_id: takeoverId, assertion, request };
 }
 
-/** POST lock finish for add_passkey: the registration, the copy locked to it, and the authorize signature. */
+/** POST lock finish for add_passkey: the registration, the copy locked to it (v2 once the account has a bundle), and the authorize signature. */
 export function lockFinishRequest(
     changeId: string,
-    b: { registration: unknown; copy: LockedCopy; addressSig: string }
+    b: { registration: unknown; copy: PasskeyCopy; addressSig: string }
 ) {
     return { change_id: changeId, registration: b.registration, copy: b.copy, address_sig: b.addressSig };
 }
@@ -86,6 +87,28 @@ export function lockFinishRequest(
 /** POST lock finish for phrase_copy: the copy of I locked under W, and the authorize signature. */
 export function phraseFinishRequest(changeId: string, b: { copy: LockedCopy; addressSig: string }) {
     return { change_id: changeId, copy: b.copy, address_sig: b.addressSig };
+}
+
+/**
+ * POST lock finish for wallet_rotate: the new bundle, each passkey's copy of its K, a restore's new passkey's
+ * registration, and the authorize signature.
+ */
+export function rotateFinishRequest(
+    changeId: string,
+    b: {
+        bundle: LockBundle;
+        copies: { credential_id: string; copy: LockedKeyCopy }[];
+        registration?: unknown;
+        addressSig: string;
+    }
+) {
+    return {
+        change_id: changeId,
+        bundle: b.bundle,
+        copies: b.copies,
+        ...(b.registration === undefined ? {} : { registration: b.registration }),
+        address_sig: b.addressSig,
+    };
 }
 
 /** POST signin options: ochk.app's PKCE S256 challenge, which the one-time code redeems only with its verifier. */
@@ -194,13 +217,15 @@ export function readHandoverPoll(v: unknown): HandoverPoll {
     return { state: 'ended', reason: reasonWord(v.reason) ?? (v.state === 'expired' ? 'expired' : 'unavailable') };
 }
 
-const COPY_KEYS = ['address', 'ciphertext', 'credential_id', 'did_oc', 'method', 'nonce', 'v'];
+const sameFields = (sent: object, got: unknown): boolean => {
+    if (!isObject(got)) return false;
+    const keys = Object.keys(sent).sort();
+    return Object.keys(got).sort().join() === keys.join() && keys.every((k) => got[k] === (sent as Record<string, unknown>)[k]);
+};
 
 /** The copy ochk.io returned is, field by field, the copy the frame sent. */
-export function sameCopy(sent: LockedCopy, got: unknown): boolean {
-    if (!isObject(got)) return false;
-    if (Object.keys(got).sort().join() !== COPY_KEYS.join()) return false;
-    return COPY_KEYS.every((k) => got[k] === (sent as unknown as Record<string, unknown>)[k]);
+export function sameCopy(sent: PasskeyCopy, got: unknown): boolean {
+    return sameFields(sent, got);
 }
 
 /**
@@ -209,17 +234,22 @@ export function sameCopy(sent: LockedCopy, got: unknown): boolean {
  */
 export function readStoredCopy(
     v: unknown,
-    sent: LockedCopy
+    sent: PasskeyCopy,
+    sentBundle?: LockBundle
 ):
-    | { ok: true; copy: LockedCopy; challenge: Uint8Array; timeout?: number }
+    | { ok: true; copy: PasskeyCopy; challenge: Uint8Array; timeout?: number }
     | { ok: false; reason: 'copy_invalid' | 'attempt_invalid' } {
     if (!isObject(v) || !sameCopy(sent, v.copy)) return { ok: false, reason: 'copy_invalid' };
+    // The bundle sent with a v2 copy, field by field; none with a v1 copy.
+    if (sentBundle ? !sameFields(sentBundle, v.bundle) : v.bundle !== undefined && v.bundle !== null) {
+        return { ok: false, reason: 'copy_invalid' };
+    }
     const get: Record<string, unknown> = isObject(v.get) ? v.get : {};
     const challenge = typeof get.challenge === 'string' ? fromB64url(get.challenge) : null;
     if (!challenge || challenge.length < FINISH_CHALLENGE_MIN) return { ok: false, reason: 'attempt_invalid' };
     const t = get.timeout;
     const timeout = typeof t === 'number' && Number.isSafeInteger(t) && t > 0 ? t : undefined;
-    return { ok: true, copy: v.copy as LockedCopy, challenge, ...(timeout ? { timeout } : {}) };
+    return { ok: true, copy: v.copy as PasskeyCopy, challenge, ...(timeout ? { timeout } : {}) };
 }
 
 /** What finish answers once the takeover is committed, the first time or again: whether its record is public yet. */
@@ -233,11 +263,15 @@ export interface LockChangeCopy {
     id: Uint8Array;
     credential_id: string;
     transports?: string[];
-    copy: LockedCopy;
+    /** v1 while the account has no bundle, v2 under the bundle's K once it has one. */
+    copy: PasskeyCopy;
 }
 
-/** The changes lock start opens: a passkey added (a restore with the phrase too), or the phrase copy made. */
-export type LockOperation = 'add_passkey' | 'phrase_copy';
+/**
+ * The changes lock start opens: a passkey added (on a v1 account, a restore with the phrase too), the phrase copy
+ * made, or W replaced at the change's depth.
+ */
+export type LockOperation = 'add_passkey' | 'phrase_copy' | 'wallet_rotate';
 
 /** What lock start answers, read. */
 export interface FrameLockChange {
@@ -247,14 +281,21 @@ export interface FrameLockChange {
     address: string;
     nonce: string;
     copies: LockChangeCopy[];
+    /** The account's bundle, which each v2 copy's K opens; null while it has only v1 copies. */
+    bundle: LockBundle | null;
     /** The account's phrase copy of I, which the 24 words open; null when it has none. */
     phrase: LockedCopy | null;
-    /** The new passkey's creation options (WebAuthn JSON), when ochk.io sent them; never for phrase_copy. */
+    /** wallet_rotate's depth, fixed at its ticket; never for another operation. */
+    depth?: RotateDepth;
+    /** The new passkey's creation options (WebAuthn JSON), when ochk.io sent them; only for add_passkey or a restore. */
     create?: Record<string, unknown>;
 }
 
-/** Each live passkey's copy, as lock start and sign start list them: at least one, each a passkey copy of this account. */
-function readCopies(list: unknown, didOc: string, address: string): LockChangeCopy[] | null {
+/**
+ * Each live passkey's copy, as lock start and sign start list them: at least one, each a passkey copy of this account,
+ * all v1 while it has no bundle and all v2 of the bundle's K once it has one.
+ */
+function readCopies(list: unknown, didOc: string, address: string, bundle: LockBundle | null): LockChangeCopy[] | null {
     if (!Array.isArray(list) || list.length === 0) return null;
     const copies: LockChangeCopy[] = [];
     for (const x of list as unknown[]) {
@@ -266,14 +307,21 @@ function readCopies(list: unknown, didOc: string, address: string): LockChangeCo
         const copy = x.copy;
         if (!isObject(copy) || copy.method !== 'passkey' || copy.credential_id !== x.credential_id) return null;
         if (copy.did_oc !== didOc || copy.address !== address) return null;
+        if (bundle ? copy.v !== 2 || copy.kid !== bundle.kid : copy.v !== 1) return null;
         copies.push({
             id,
             credential_id: x.credential_id,
             ...(t === undefined ? {} : { transports: t as string[] }),
-            copy: copy as unknown as LockedCopy,
+            copy: copy as unknown as PasskeyCopy,
         });
     }
     return copies;
+}
+
+/** The bundle as lock start and sign start send it: null for none, else a bundle of this account in its exact shape. */
+function readBundleField(v: unknown, didOc: string, address: string): LockBundle | null | undefined {
+    if (v === undefined || v === null) return null;
+    return isLockBundle(v) && v.did_oc === didOc && v.address === address ? v : undefined;
 }
 
 /** The phrase copy as lock start sends it: null for none, else a phrase copy of this account under no credential. */
@@ -285,8 +333,9 @@ function readPhraseCopy(v: unknown, didOc: string, address: string): LockedCopy 
 }
 
 /**
- * Reads lock start's answer for the change `operation` names: its account, nonce, each live passkey's copy and the
- * phrase copy. A change of another operation than the one asked is `attempt_invalid`.
+ * Reads lock start's answer for the change `operation` names: its account, nonce, each live passkey's copy, the
+ * bundle, the phrase copy and, for wallet_rotate, its depth. A change of another operation than the one asked is
+ * `attempt_invalid`.
  */
 export function readLockChange(
     v: unknown,
@@ -299,8 +348,12 @@ export function readLockChange(
     if (v.operation !== operation || !isDidOc(v.did_oc) || !isMainnetP2wpkh(v.address)) return bad;
     if (v.did_oc !== expect.did_oc || v.address !== expect.address) return { ok: false, reason: 'wrong_account' };
     if (typeof v.nonce !== 'string' || !HEX64.test(v.nonce)) return bad;
-    if (v.create !== undefined && (operation !== 'add_passkey' || !isObject(v.create))) return bad;
-    const copies = readCopies(v.copies, v.did_oc, v.address);
+    if (operation === 'wallet_rotate' ? !isRotateDepth(v.depth) : v.depth !== undefined) return bad;
+    const depth = v.depth as RotateDepth | undefined;
+    if (v.create !== undefined && (!isObject(v.create) || !(operation === 'add_passkey' || depth === 'restore'))) return bad;
+    const bundle = readBundleField(v.bundle, v.did_oc, v.address);
+    if (bundle === undefined) return bad;
+    const copies = readCopies(v.copies, v.did_oc, v.address, bundle);
     if (!copies) return bad;
     const phrase = readPhraseCopy(v.phrase, v.did_oc, v.address);
     if (phrase === undefined) return bad;
@@ -313,7 +366,9 @@ export function readLockChange(
             address: v.address,
             nonce: v.nonce,
             copies,
+            bundle,
             phrase,
+            ...(depth === undefined ? {} : { depth }),
             ...(v.create === undefined ? {} : { create: v.create as Record<string, unknown> }),
         },
     };
@@ -355,6 +410,8 @@ export interface FrameSignStart {
     did_oc: string;
     address: string;
     copies: LockChangeCopy[];
+    /** The account's bundle, which each v2 copy's K opens; null while it has only v1 copies. */
+    bundle: LockBundle | null;
     /** The unlock's get() challenge, 16 bytes or more. ochk.io never sees the assertion. */
     challenge: Uint8Array;
 }
@@ -379,11 +436,13 @@ export function readSignStart(
     const get: Record<string, unknown> = isObject(v.get) ? v.get : {};
     const challenge = typeof get.challenge === 'string' ? fromB64url(get.challenge) : null;
     if (!challenge || challenge.length < FINISH_CHALLENGE_MIN) return bad;
-    const copies = readCopies(v.copies, v.did_oc, v.address);
+    const bundle = readBundleField(v.bundle, v.did_oc, v.address);
+    if (bundle === undefined) return bad;
+    const copies = readCopies(v.copies, v.did_oc, v.address, bundle);
     if (!copies) return bad;
     return {
         ok: true,
-        start: { sign_id: v.sign_id, purpose, opener: v.opener, did_oc: v.did_oc, address: v.address, copies, challenge },
+        start: { sign_id: v.sign_id, purpose, opener: v.opener, did_oc: v.did_oc, address: v.address, copies, bundle, challenge },
     };
 }
 

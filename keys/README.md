@@ -66,7 +66,9 @@ default, so the 24 words of I find the identity address there.
 
 ## §3 The lock
 
-Every unlock method locks the same pair {I, W}. ochk.io stores the copies and
+Every unlock method opens the same pair {I, W}. In v1 each passkey's copy
+holds the pair; in v2 one bundle holds it under an account key K, and each
+passkey's copy holds K (below). ochk.io stores the copies and the bundle and
 cannot open any of them.
 
 - **PRF input.** One global value for every passkey:
@@ -107,13 +109,91 @@ Opening checks, in order, and stops at the first failure:
 The phrase is read first: 24 valid words with a good checksum, or
 `phrase_invalid`.
 
+**Lock v2.** A new W must not need every passkey, so v2 puts one key between
+them (`makeBundleKey`, `lockBundle`, `lockKeyWithPasskey`):
+
+- **K**, the account's bundle key: 32 random bytes made in the frame, named by
+  `kid`, a random 16 bytes in unpadded base64url. K never leaves the frame.
+- **The bundle**, one per account: `I || W` under K, AES-256-GCM with a fresh
+  nonce, over this additional data:
+
+  ```
+  oc-keys:bundle:v2
+  did_oc: did:oc:<32 hex>
+  address: <the identity address>
+  kid: <unpadded base64url of 16 bytes>
+  ```
+
+  It is `{ "v": 2, "did_oc", "address", "kid", "nonce", "ciphertext" }`, exactly.
+- **A v2 passkey copy** holds K under the same passkey KEK as v1. Its
+  additional data is v1's lines under a v2 header, then the kid:
+
+  ```
+  oc-keys:lock:v2
+  method: passkey
+  did_oc: did:oc:<32 hex>
+  credential_id: <unpadded base64url>
+  address: <the identity address>
+  kid: <the bundle's kid>
+  ```
+
+  It is `{ "v": 2, "method": "passkey", "did_oc", "credential_id", "address",
+  "kid", "nonce", "ciphertext" }`, exactly. `lockKeyWithPasskey` refuses a K
+  that does not open the bundle it names.
+- **The phrase copy does not change.** It is I under W's phrase key, as in v1,
+  and the words never reveal K.
+
+`openWithPasskey(copy, prfOutput, bundle)` opens either version: a v1 copy to
+{I, W}, and a v2 copy to K and then, with K, the bundle. A v2 open checks, in
+order, and stops at the first failure:
+1. both shapes, so a v2 copy with no bundle is `malformed`;
+2. the copy and the bundle name one did_oc, address and kid (`bundle_mismatch`);
+3. the copy under the passkey's KEK, then the bundle under K (`lock_open_failed`);
+4. I derives the address (`bundle_address_mismatch`).
+
+It also hands back K, which the frame needs to wrap K under another passkey.
+Readers accept v1 forever.
+
+An account's passkey copies are one version: all v1 while it has no bundle,
+and all v2 of the bundle's K once it has one. From v2 a takeover writes K, the
+bundle and a v2 copy. On an account with no bundle an added passkey still gets
+a v1 copy: a v1 unlock never reads K, so a v2 copy beside v1 ones would leave
+the next add with no K to wrap. The first rotation makes K there, and deletes
+every v1 copy.
+
+**Replacing W** (`wallet_rotate`). One change replaces what a seen phrase, or
+a passkey the holder did not add, may have read. ochk.io fixes its depth
+(`ROTATE_DEPTHS`) when it issues the change's ticket:
+
+| depth | the frame (`rotateLock`) | ochk.io's commit (`rotationCommit`) |
+|---|---|---|
+| `new_words` | a new W under the same K, or under a first K on an account with no bundle | stores the bundle; keeps every v2 copy of the same K and stores those sent; deletes every v1 copy and the phrase copy; clears `phrase_removed_at` |
+| `new_lock` | a new W under a new K | stores the bundle and the copies sent; deletes every other copy and the phrase copy; clears `phrase_removed_at` |
+| `restore` | the same I and W, opened with the 24 words, under a new K | stores the bundle and the copies sent, the new passkey's among them; deletes every other copy; keeps the phrase copy and `phrase_removed_at` |
+
+The frame wraps the new K under each passkey that keeps a copy: the one that
+unlocked, or on a restore the new one, and any other the holder unlocks in the
+same window. `rotationCommit` takes ochk.io's own depth, account and lock
+state, and only the finish's bundle and copies from the frame. It checks, in
+order, and stops at the first failure:
+1. a v2 bundle of this account, and a list of v2 copies of it, each under its
+   own credential id and the bundle's kid, each passkey at most once; a new
+   passkey named on a restore and only there (`malformed`);
+2. new words keeps the account's K or makes its first; a new lock and a
+   restore make another (`depth_mismatch`);
+3. a restore has a phrase copy to have opened (`no_phrase`);
+4. each copy is for a passkey of the account, or a restore's new one
+   (`unknown_credential`);
+5. at least one passkey opens the new bundle, and on a restore the new one
+   does (`last_way_in`).
+
 **Lock domain.** The PRF input and the additional data assume the lock runs
 on the key frame's own host (keys.ochk.app), not ochk.io. A passkey's PRF
 output is bound to the RP ID it was made under, so a passkey made for another
 host gives another output and opens nothing.
 
 **Changing the lock** (KEY-HOLDER §3.2). Once the person holds the key,
-adding or removing a passkey and storing the phrase copy each need a BIP-322
+adding or removing a passkey, storing the phrase copy and replacing W each need a BIP-322
 signature by the identity address over this text, made in the key frame,
 beside the session (`authorizeText`, `authorizeSign`):
 
@@ -121,14 +201,16 @@ beside the session (`authorizeText`, `authorizeSign`):
 oc-keys:authorize:v1
 did_oc: did:oc:<32 hex>
 address: <the identity address>
-operation: add_passkey | remove_passkey | phrase_copy
+operation: add_passkey | remove_passkey | phrase_copy | wallet_rotate
 credential_id: <unpadded base64url> | -
 nonce: <ochk.io's challenge, 64 hex>
 audience: ochk.io
 ```
 
 `credential_id` names the passkey added or removed, and is `-` for the phrase
-copy. ochk.io checks it with `checkAuthorize`, from its own values and the
+copy and for a rotation, which writes several copies that ochk.io checks
+against the change. A rotation's depth is fixed on the change at its ticket,
+so the signed nonce covers it. ochk.io checks it with `checkAuthorize`, from its own values and the
 signature alone, in order, stopping at the first failure:
 1. every field as the text carries it, and a signature (`malformed`);
 2. the address's key holder: records that are refused, a read short of the
@@ -853,11 +935,12 @@ two burn keys.
 
 ## §8 Vectors
 
-`test-vectors/keys-v1.json`: 139 vectors (derivation `kd`, lock and open `kl`,
-record `kr`, issuer `ki`, key holder `kh`, signature `ks`, wallet record
-`kw`, wallet link `kb` and its copies `kc`, anchor digest `kt`, pre-stamped
-records `kp` and covering proofs `kv`, publication `kn`, the handover `kx`,
-the opener's texts `ko`, and lock authorization `ka`), positive and
+`test-vectors/keys-v1.json`: 150 vectors (derivation `kd`, lock and open `kl`,
+v1 and v2, rotation `kz`, record `kr`, issuer `ki`, key holder `kh`, signature
+`ks`, wallet record `kw`, wallet link `kb` and its copies `kc`, anchor digest
+`kt`, pre-stamped records `kp` and covering proofs `kv`, publication `kn`, the
+handover `kx`, the opener's texts `ko`, lock authorization `ka`, and signing
+for a page `kg`), positive and
 negative, each with `id`, `category`, `description`, `input` and `expected`
 (or `cases`).
 
@@ -884,7 +967,8 @@ Two cross-checks outside the TypeScript:
   standard library and `cryptography`: the PRF input; both phrases as the
   BIP-39 encoding of I and W (against `test/bip39-english.txt`, pinned to the
   hash of the BIP's own list); both KEKs, every additional data, ciphertext
-  and open; the record texts and ids, and which signatures each carries; each
+  and open, v1 and v2; each rotation's draws by depth, its bundle and copies,
+  and ochk.io's commit rule over every `kz05` case; the record texts and ids, and which signatures each carries; each
   anchor digest and its input, and which copies have none; every copy's
   anchor read through its digest, so a proof of anything else is none; the
   issuer walk and its suspects, made again from the records for every `ki`
@@ -932,13 +1016,14 @@ a field renamed on one side fails the other's tests.
 | POST `takeover.start` | `{}` | `readAttempt`: `takeover_id` (uuid), `did_oc`, `address`, `nostr` (64 hex), `binding` (the signed envelope, an object), `issuer`, `since` `{ height, block }`, `create` (an object) |
 | POST `takeover.handover` | `handoverRequest`: `takeover_id`, `frame_key`, `registration` | `answeredState(v, 'awaiting_handover')` |
 | GET `takeover.handover` (`attemptPath`) | none | `readHandoverPoll`: `handover` `{ enc, ciphertext }`, `state: 'awaiting_handover'`, or ended with `reason` |
-| PUT `takeover.copy` | `copyRequest`: `takeover_id`, `copy` | `answeredState(v, 'copy_stored')` |
-| GET `takeover.copy` (`attemptPath`) | none | `readStoredCopy`: `copy`, field by field the copy sent; `get.challenge`, base64url of 16 bytes or more (`FINISH_CHALLENGE_MIN`); `get.timeout` |
+| PUT `takeover.copy` | `copyRequest`: `takeover_id`, `copy`, and with a v2 copy `bundle` | `answeredState(v, 'copy_stored')` |
+| GET `takeover.copy` (`attemptPath`) | none | `readStoredCopy`: `copy`, field by field the copy sent, and `bundle`, field by field the bundle sent with it (none with a v1 copy); `get.challenge`, base64url of 16 bytes or more (`FINISH_CHALLENGE_MIN`); `get.timeout` |
 | POST `takeover.finish` | `finishRequest`: `takeover_id`, `assertion`, `request` `{ record, address_sig, nostr_sig }` | `readFinished`: `state: 'taken_over'`, `record_published` (a boolean) |
 | POST `takeover.abandon` | `leaveBody({ takeover_id }, ticket)` | none |
-| POST `lock.start` | `{}` | `readLockChange(v, expect, operation)`: `change_id` (uuid), `operation` (the one asked: `add_passkey`, the default, or `phrase_copy`), `did_oc`, `address`, `nonce` (64 hex), `copies` `[{ credential_id, transports?, copy }]`, `phrase` (the phrase copy, or null), `create?` (add_passkey only) |
-| POST `lock.finish`, add_passkey | `lockFinishRequest`: `change_id`, `registration`, `copy`, `address_sig` | `readLockFinished`: `state: 'committed'`, `credential_id` (the passkey sent), `another_device` (a boolean) |
+| POST `lock.start` | `{}` | `readLockChange(v, expect, operation)`: `change_id` (uuid), `operation` (the one asked: `add_passkey`, the default, `phrase_copy` or `wallet_rotate`), `did_oc`, `address`, `nonce` (64 hex), `copies` `[{ credential_id, transports?, copy }]`, `bundle` (the account's bundle, or null), `phrase` (the phrase copy, or null), `depth` (wallet_rotate only, and always there), `create?` (add_passkey or a restore only) |
+| POST `lock.finish`, add_passkey | `lockFinishRequest`: `change_id`, `registration`, `copy` (v2 once the account has a bundle), `address_sig` | `readLockFinished`: `state: 'committed'`, `credential_id` (the passkey sent), `another_device` (a boolean) |
 | POST `lock.finish`, phrase_copy | `phraseFinishRequest`: `change_id`, `copy` (the phrase copy), `address_sig` | `answeredState(v, 'committed')` |
+| POST `lock.finish`, wallet_rotate | `rotateFinishRequest`: `change_id`, `bundle`, `copies` `[{ credential_id, copy }]`, `registration` (a restore's new passkey only), `address_sig` | `answeredState(v, 'committed')` |
 | POST `lock.abandon` | `leaveBody({ change_id }, ticket)` | none |
 | POST `signin.options`, no ticket | `signInOptionsRequest`: `code_challenge` (ochk.app's PKCE S256 challenge) | `readSignInOptions`: `ticket`, `get.rpId`, `get.challenge` (base64url of 16 bytes or more), `get.timeout` |
 | POST `signin.verify`, the options' ticket | `signInVerifyRequest`: `assertion` | `readSignInCode`: `code`, 43 characters of base64url |
@@ -952,8 +1037,12 @@ signed by the attempt's issuer and by the address. The issuer's terms and the
 header chain are ochk.io's to check, at finish (§7). `readLockChange` takes
 only passkey copies of this account and address, each under its own
 credential id, and a phrase copy only of this account and address, under no
-credential. A restore with the 24 words is an `add_passkey` change that opens
-the phrase copy instead of a passkey's. Sign-in opens no key: the frame checks
+credential, and a bundle only of this account and address. Every copy is v1
+when the bundle is null and v2 of the bundle's kid when it is not; anything
+else is `attempt_invalid`. `readSignStart` reads `bundle` the same way. A restore
+with the 24 words opens the phrase copy instead of a passkey's: before v2 as an
+`add_passkey` change, and from v2 as `wallet_rotate` at the `restore` depth, on
+any account. Sign-in opens no key: the frame checks
 that `rpId` is its own host, and hands the code to ochk.app, whose server
 redeems it with the PKCE verifier. `readStoredCopy` answers `copy_invalid` for a copy that differs
 from the one sent in any field, and `attempt_invalid` for a challenge it

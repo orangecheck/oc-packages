@@ -47,11 +47,21 @@ describe('authorize', () => {
         expect(checkAuthorize({ ...fields, addressSig: address_sig, holder: unknown })).toEqual({ ok: false, reason: 'holder_unresolved' });
     });
 
-    it('carries each of the three operations, a passkey by its credential id and the phrase copy by "-"', () => {
+    it('carries each of the four operations, a passkey by its credential id, the phrase copy and a rotation by "-"', () => {
         const passkey = (operation: 'add_passkey' | 'remove_passkey') => authorizeText({ ...fields, operation, credentialId: 'AAEC' });
         expect(passkey('add_passkey')).toContain('\noperation: add_passkey\ncredential_id: AAEC\n');
         expect(passkey('remove_passkey')).toContain('\noperation: remove_passkey\ncredential_id: AAEC\n');
         expect(authorizeText(fields)).toContain('\noperation: phrase_copy\ncredential_id: -\n');
+        expect(authorizeText({ ...fields, operation: 'wallet_rotate' })).toContain('\noperation: wallet_rotate\ncredential_id: -\n');
+        expect(() => authorizeText({ ...fields, operation: 'wallet_rotate', credentialId: 'AAEC' })).toThrow(/wallet_rotate names no credential/);
+    });
+
+    it('checks a rotation’s signature as its own: one over the phrase copy’s text does not pass for it', () => {
+        const rotate = { ...fields, operation: 'wallet_rotate' as const };
+        const { address_sig } = authorizeSign(rotate, key);
+        expect(checkAuthorize({ ...rotate, addressSig: address_sig, holder: userHeld })).toEqual({ ok: true });
+        const phrase = authorizeSign(fields, key).address_sig;
+        expect(checkAuthorize({ ...rotate, addressSig: phrase, holder: userHeld })).toEqual({ ok: false, reason: 'sig_invalid' });
     });
 
     it('opens with a header no record carries', () => {

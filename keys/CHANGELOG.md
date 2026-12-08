@@ -8,6 +8,42 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-08
+
+### Added
+
+- **Lock v2** (README §3). One bundle per account holds `I || W` under a
+  random account key K, named by a 16-byte `kid`, and each v2 passkey copy
+  holds K, so a new W takes one passkey prompt. The phrase copy is unchanged.
+  - `makeBundleKey`, `lockBundle`, `lockKeyWithPasskey` (which refuses a K that
+    does not open the bundle), `openBundle`, `bundleAad`, and the shape checks
+    `isLockBundle` and `isLockedKeyCopy`.
+  - `openWithPasskey(copy, prfOutput, bundle?)` opens both versions; a v2 open
+    hands back K. `OpenFailure` gains `bundle_mismatch`: a v2 copy beside the
+    bundle of another account, address or K.
+- **Replacing W: `wallet_rotate`** (README §3). `ROTATE_DEPTHS` (`new_words`,
+  `new_lock`, `restore`); `rotateLock`, the frame's new bundle for a depth;
+  `rotationCommit`, what ochk.io's commit stores, keeps and deletes, and its
+  refusals (`malformed`, `depth_mismatch`, `no_phrase`, `unknown_credential`,
+  `last_way_in`).
+- **`wallet_rotate` in the lock authorization**, with `credential_id: -`.
+- **The frame's calls carry v2** (README §9). `readLockChange` and
+  `readSignStart` read `bundle` (null without one) and refuse copies of another
+  version or kid; `readLockChange` reads `wallet_rotate` with its `depth`, and
+  create options only for `add_passkey` or a restore. `copyRequest` and
+  `readStoredCopy` carry the bundle beside a v2 copy; `rotateFinishRequest`
+  builds a rotation's finish.
+- `test-vectors/keys-v1.json`: 150 vectors. `kl10`-`kl13` (the bundle, v2
+  copies and their refusals), `kz01`-`kz05` (each depth, and the commit rule
+  over twenty cases), and `wallet_rotate` in `ka01`-`ka03`. The Python
+  cross-check reads each.
+
+### Changed
+
+- `openWithPasskey` and `openWithPhrase` answer `bundleKey` beside the
+  secrets: K from a v2 copy, null otherwise. `FrameLockChange` and
+  `FrameSignStart` gain `bundle`. A reader that does not use them is unchanged.
+
 ## [0.7.0] — 2026-12-08
 
 ### Added
