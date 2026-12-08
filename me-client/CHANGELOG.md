@@ -20,9 +20,12 @@ this file tracks the package's TS / Node / runtime API surface.
   fetches nothing and never throws; a refusal names one of `malformed`,
   `not_canonical`, `id_mismatch`, `unknown_kid` or `bad_signature`.
 - `statementMatchesLedger(statement, ledgerExport)`: whether a verified statement
-  and the ledger export made with it agree, naming each field that does not.
+  and the ledger export made with it agree, naming each field that does not: the
+  hash, the account and every account merged into it, the time, the five figures,
+  and the block when the ledger judged vesting at one.
 - `test-vectors/balance-statement.json`, made by me.ochk.io's own signer with a
-  vector-only key: three statements that verify and one for each refusal.
+  vector-only key: four statements that verify (two with their ledger, one of
+  them holding a drop window not yet vested) and at least one for each refusal.
 
 ## [0.68.0] — 2026-12-04
 

@@ -30,11 +30,22 @@ const decoded = (w: unknown) =>
     ) as Record<string, unknown>;
 
 describe('verifyBalanceStatement', () => {
-    it('has three good vectors and one bad one per refusal', () => {
-        expect(VECTORS.good).toHaveLength(3);
-        expect(VECTORS.bad.map((b) => b.reason).sort()).toEqual(
+    it('has four good vectors and at least one bad one per refusal', () => {
+        expect(VECTORS.good).toHaveLength(4);
+        expect([...new Set(VECTORS.bad.map((b) => b.reason))].sort()).toEqual(
             ['bad_signature', 'id_mismatch', 'malformed', 'not_canonical', 'unknown_kid'].sort()
         );
+    });
+
+    it('refuses a version other than 1, and block height 0, though signed', async () => {
+        const v2 = VECTORS.bad.find((b) => decoded(b.statement).v === 2)!;
+        const h0 = VECTORS.bad.find((b) => decoded(b.statement).as_of_height === 0)!;
+        for (const b of [v2, h0]) {
+            expect(await verifyBalanceStatement(b.statement, VECTORS.keys)).toMatchObject({
+                ok: false,
+                reason: 'malformed',
+            });
+        }
     });
 
     it.each(VECTORS.good.map((g) => [g.name, g] as const))('accepts %s', async (_n, g) => {
@@ -142,34 +153,77 @@ describe('the signed fields', () => {
     });
 });
 
+const WITH_LEDGER = VECTORS.good.filter((g) => g.ledger);
+
+async function verifiedOf(g: (typeof VECTORS.good)[number]): Promise<BalanceStatement> {
+    const r = await verifyBalanceStatement(g.statement, VECTORS.keys);
+    if (!r.ok) throw new Error(r.reason);
+    return r.statement;
+}
+
 describe('statementMatchesLedger', () => {
-    const g = VECTORS.good[0]!;
-    const ledger = g.ledger!;
-
-    async function verified(): Promise<BalanceStatement> {
-        const r = await verifyBalanceStatement(g.statement, VECTORS.keys);
-        if (!r.ok) throw new Error(r.reason);
-        return r.statement;
-    }
-
-    it('agrees with the export made in the same call', async () => {
-        expect(await statementMatchesLedger(await verified(), ledger)).toEqual({ ok: true });
+    it('has a vector whose ledger holds sats not yet vested, judged at a block', async () => {
+        expect(WITH_LEDGER).toHaveLength(2);
+        const held = WITH_LEDGER[1]!;
+        const st = await verifiedOf(held);
+        expect(st.maturing_sats).toBeGreaterThan(0);
+        expect(st.vested_sats).toBeLessThan(st.balance_sats);
+        expect(held.ledger!.body.vesting?.chain_tip?.height).toBe(st.as_of_height);
     });
 
-    it.each([
-        ['balance_sats', 'balance_sats'],
-        ['vested_sats', 'vested_balance_sats'],
-        ['maturing_sats', 'maturing_sats'],
-        ['pending_distributions_sats', 'pending_distributions_sats'],
-        ['distributable_sats', 'distributable_sats'],
-    ] as const)('compares %s with the ledger', async (mine, theirs) => {
-        const st = { ...(await verified()), [mine]: ledger.body.ledger[theirs] + 7 };
-        expect(await statementMatchesLedger(st, ledger)).toEqual({ ok: false, mismatches: [mine] });
+    describe.each(WITH_LEDGER.map((g) => [g.name, g] as const))('%s', (_n, g) => {
+        const ledger = g.ledger!;
+
+        it('agrees with the export made in the same call', async () => {
+            expect(await statementMatchesLedger(await verifiedOf(g), ledger)).toEqual({ ok: true });
+        });
+
+        it.each([
+            ['balance_sats', 'balance_sats'],
+            ['vested_sats', 'vested_balance_sats'],
+            ['maturing_sats', 'maturing_sats'],
+            ['pending_distributions_sats', 'pending_distributions_sats'],
+            ['distributable_sats', 'distributable_sats'],
+        ] as const)('compares %s with the ledger', async (mine, theirs) => {
+            const st = { ...(await verifiedOf(g)), [mine]: ledger.body.ledger[theirs] + 7 };
+            expect(await statementMatchesLedger(st, ledger)).toEqual({
+                ok: false,
+                mismatches: [mine],
+            });
+        });
+
+        it('compares every account merged in, and the time to the second', async () => {
+            const st = await verifiedOf(g);
+            const others = { ...st, did_ocs: [...st.did_ocs, 'did:oc:zzz-not-in-it'] };
+            expect(await statementMatchesLedger(others, ledger)).toEqual({
+                ok: false,
+                mismatches: ['did_ocs'],
+            });
+            const later = { ...st, as_of: '2030-01-01T00:00:00Z' };
+            expect(await statementMatchesLedger(later, ledger)).toEqual({
+                ok: false,
+                mismatches: ['as_of'],
+            });
+        });
+    });
+
+    it('holds the statement to the block the ledger judged at, and only then', async () => {
+        const [plain, held] = WITH_LEDGER as [(typeof WITH_LEDGER)[number], (typeof WITH_LEDGER)[number]];
+        expect(plain.ledger!.body.vesting?.chain_tip ?? null).toBeNull();
+        const p = await verifiedOf(plain);
+        const elsewhere = { as_of_height: p.as_of_height + 1, as_of_block: 'ff'.repeat(32) };
+        expect(await statementMatchesLedger({ ...p, ...elsewhere }, plain.ledger!)).toEqual({ ok: true });
+        const h = await verifiedOf(held);
+        expect(await statementMatchesLedger({ ...h, ...elsewhere }, held.ledger!)).toEqual({
+            ok: false,
+            mismatches: ['as_of_height', 'as_of_block'],
+        });
     });
 
     it('names each figure, the account and the hash that disagree', async () => {
-        const st = await verified();
-        const changed = structuredClone(ledger);
+        const g = WITH_LEDGER[0]!;
+        const st = await verifiedOf(g);
+        const changed = structuredClone(g.ledger!);
         changed.body.ledger.distributable_sats += 1;
         changed.body.identity.did_oc = 'did:oc:someone-else';
         expect(await statementMatchesLedger(st, changed)).toEqual({

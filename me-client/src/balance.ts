@@ -219,7 +219,10 @@ export async function verifyBalanceStatement(
 /** The ledger export a statement names: the `GET /api/me/ledger/export` file, or `?with=ledger`. */
 export interface LedgerExportLike {
     body: {
-        identity: { did_oc: string };
+        identity: { did_oc: string; did_ocs?: string[] };
+        generated_at?: string;
+        /** The block the ledger judged vesting at, when any counted row was in a drop window. */
+        vesting?: { chain_tip?: { height: number; hash: string | null } | null };
         ledger: {
             balance_sats: number;
             vested_balance_sats: number;
@@ -232,8 +235,10 @@ export interface LedgerExportLike {
 
 /**
  * Whether a verified statement and a ledger export say the same thing: the
- * export's body hashes to `ledger_sha256`, and the five figures and the
- * account agree. Check the export's own rows with `scripts/recompute.mjs`.
+ * export's body hashes to `ledger_sha256`; the account, every account merged
+ * into it, the time (to the second) and the five figures agree; and when the
+ * ledger judged vesting at a block, the statement names that block. Check the
+ * export's own rows with `scripts/recompute.mjs`.
  */
 export async function statementMatchesLedger(
     statement: BalanceStatement,
@@ -247,6 +252,17 @@ export async function statementMatchesLedger(
     const hash = bytesToHex(await sha256(new TextEncoder().encode(JSON.stringify(body))));
     if (hash !== statement.ledger_sha256) mismatches.push('ledger_sha256');
     if (body.identity.did_oc !== statement.did_oc) mismatches.push('did_oc');
+    const dids = body.identity.did_ocs;
+    const sameDids =
+        Array.isArray(dids) && JSON.stringify([...dids].sort()) === JSON.stringify(statement.did_ocs);
+    if (!sameDids) mismatches.push('did_ocs');
+    const at = body.generated_at;
+    if (typeof at !== 'string' || `${at.slice(0, 19)}Z` !== statement.as_of) mismatches.push('as_of');
+    const judged = isObject(body.vesting) ? body.vesting.chain_tip : null;
+    if (isObject(judged)) {
+        if (judged.height !== statement.as_of_height) mismatches.push('as_of_height');
+        if (judged.hash !== statement.as_of_block) mismatches.push('as_of_block');
+    }
     const pairs: [keyof BalanceStatement, keyof LedgerExportLike['body']['ledger']][] = [
         ['balance_sats', 'balance_sats'],
         ['vested_sats', 'vested_balance_sats'],

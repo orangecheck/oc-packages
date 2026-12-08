@@ -1,5 +1,5 @@
 {
-    "description": "Signed balance statements (oc-me-balance v1) as GET /api/me/balance/statement answers them, made by me.ochk.io with a vector-only key. Check each with verifyBalanceStatement(statement, keys). The first good vector carries the ledger export made in the same call, for statementMatchesLedger.",
+    "description": "Signed balance statements (oc-me-balance v1) as GET /api/me/balance/statement answers them, made by me.ochk.io with a vector-only key. Check each with verifyBalanceStatement(statement, keys). The first and the fourth good vectors carry the ledger export made in the same call, for statementMatchesLedger; the fourth holds a drop window not yet vested, so its ledger names the block it was judged at.",
     "keys": [
         {
             "kty": "OKP",
@@ -14,23 +14,23 @@
         {
             "name": "one account, a pending payout",
             "statement": {
-                "id": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
+                "id": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
                 "id_scheme": "sha256",
-                "digest_sha256": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTA6MjE6MzNaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImYxYjkxNjRhMDI1YTY4NTEyMjU5MDE5NWU1MWFhYzM1MjUzNjEwMzVhZDJkZjE1MjIxMjlkNjQyMjFmMDNkMjEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "71415a4fd7b041ddfb6710f52058eafdc7c6d82e14e6b667ff64a1df666762a3dc4fc33d3a0416f25ecb2f4a4710cb62f21990b376d4ef2cd14bb1f3c9dfbe07",
-                    "sig_b64": "cUFaT9ewQd37ZxD1IFjq/cfG2C4U5rZn/2Sh32ZnYqPcT8M9OgQW8l7LL0pHEMti8hmQs3bU7yzRS7Hzyd++Bw=="
+                    "sig_hex": "b563d8e50b061b15d8afb0d3e803244d343c3c3a7af9bad2cc487d41c9809a3b2b8c1ded025c984ae473c050621e3a0f0887121ca724f23ca059d7d73f50c303",
+                    "sig_b64": "tWPY5QsGGxXYr7DT6AMkTTQ8PDp6+brSzEh9QcmAmjsrjB3tAlyYSuRzwFBiHjoPCIcSHKck8jygWdfXP1DDAw=="
                 }
             },
             "ledger": {
                 "body": {
                     "v": 1,
                     "kind": "me-ochk-ledger-export",
-                    "generated_at": "2026-12-08T10:21:33.160Z",
+                    "generated_at": "2026-12-08T11:04:48.522Z",
                     "identity": {
                         "did_oc": "did:oc:vector-one",
                         "did_ocs": [
@@ -50,8 +50,8 @@
                             "user_address": "did:oc:vector-one",
                             "subtype": "session_creation",
                             "class": "C",
-                            "occurred_at": "2026-12-08T10:21:32.969Z",
-                            "received_at": "2026-12-08T10:21:32.969Z",
+                            "occurred_at": "2026-12-08T11:04:48.379Z",
+                            "received_at": "2026-12-08T11:04:48.379Z",
                             "site": {
                                 "domain": "vectors.example",
                                 "display_name": "Vectors"
@@ -72,7 +72,7 @@
                     "sends": [],
                     "distributions": [
                         {
-                            "id": "9bec294b5c15e2fc7dd9e3b6743cdd2b65303959b19a8e60a43a0db266799848",
+                            "id": "d81c692e10b77276243607b960f06f317d01467e38065e659f449458cdd0196d",
                             "v": 1,
                             "kind": "oc-me-distribution",
                             "user_address": "did:oc:vector-one",
@@ -82,9 +82,9 @@
                             "federation_slug": null,
                             "settlement_receipt_id": null,
                             "earned_through_sats": 1200,
-                            "occurred_at": "2026-12-08T10:21:33.094Z",
-                            "received_at": "2026-12-08T10:21:33.158Z",
-                            "sig": "25e372f56b990ef8a9607c61c050f3c29c6326fafdea2c8df14ac98c9d20f203d6bb2fb2aeb8a4156df430110187f84bea5bc30e27f8fe3d0bd5e3e4f490fb07",
+                            "occurred_at": "2026-12-08T11:04:48.448Z",
+                            "received_at": "2026-12-08T11:04:48.496Z",
+                            "sig": "f6ed07401976f41153840ee6b217413f3211dee3287939221aaca37658e582b9d34b2184837ec46014f2629fab43317ebd31a87e96bcc4f79e706bd368950b0c",
                             "kid": "oc-me-envelope-vector",
                             "ots_status": "unanchored",
                             "btc_block_height": null,
@@ -111,10 +111,10 @@
                     }
                 },
                 "signature": {
-                    "sig": "7ab44fd4d918b8c23f77ecf482b0aa569ecf332f34e69cb510fd19428c8ba23ca197ecf9b6fb9287ad491110384585904cbb477294d2568fce79dfea354fc904",
+                    "sig": "b8c432318ac5b4e0db1eaa38e2f734045d92cb3acc6db49c5bd03840709b180528290ab5aa960d05616c999c257f73eac68f87d73d0330d064e3ce3b31a7ad0a",
                     "kid": "oc-me-envelope-vector",
                     "alg": "EdDSA",
-                    "body_hash_sha256": "f1b9164a025a685122590195e51aac3525361035ad2df1522129d64221f03d21",
+                    "body_hash_sha256": "acdbe75e8cb644e256bc34d4320bd86d5228ec51a1d2f3127ef2b110b1870690",
                     "jwks_url": "https://me.ochk.io/.well-known/oc-envelope-jwks.json"
                 },
                 "notes": [
@@ -132,33 +132,194 @@
         {
             "name": "two accounts merged",
             "statement": {
-                "id": "03d4dae827fa7be476440115e4f7433e46ca5cfb8d2ab18298a04edd380b887d",
+                "id": "5c7e778ecb3a61b355824dd31be10fea9d2a899a0b6ef541955abfdd4e1ca93d",
                 "id_scheme": "sha256",
-                "digest_sha256": "03d4dae827fa7be476440115e4f7433e46ca5cfb8d2ab18298a04edd380b887d",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItdHdvLWIiLCJkaWRfb2NzIjpbImRpZDpvYzp2ZWN0b3ItdHdvLWEiLCJkaWQ6b2M6dmVjdG9yLXR3by1iIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMDoyMTozM1oiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjo3NTAsInZlc3RlZF9zYXRzIjo3NTAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjowLCJkaXN0cmlidXRhYmxlX3NhdHMiOjc1MCwibGVkZ2VyX3NoYTI1NiI6IjJmMWMwMjAzNWI5YmQ5NGM1NTI3ZmQyYTVlZTcyNjY2ZTQ2NmI1MjAyYzkxM2VhN2E4NTM3Y2NjY2RkOWZkM2MiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d74776f2d62222c226469645f6f6373223a5b226469643a6f633a766563746f722d74776f2d61222c226469643a6f633a766563746f722d74776f2d62225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a3735302c227665737465645f73617473223a3735302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a3735302c226c65646765725f736861323536223a2232663163303230333562396264393463353532376664326135656537323636366534363662353230326339313365613761383533376363636364643966643363222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "5c7e778ecb3a61b355824dd31be10fea9d2a899a0b6ef541955abfdd4e1ca93d",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItdHdvLWIiLCJkaWRfb2NzIjpbImRpZDpvYzp2ZWN0b3ItdHdvLWEiLCJkaWQ6b2M6dmVjdG9yLXR3by1iIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMTowNDo0OFoiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjo3NTAsInZlc3RlZF9zYXRzIjo3NTAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjowLCJkaXN0cmlidXRhYmxlX3NhdHMiOjc1MCwibGVkZ2VyX3NoYTI1NiI6IjA5ZDYxODhmZTg2ZTViMWM0YTkxMmFjNWI3NDUwNzJiOTc1MDllOGRmZmYwOTM1MzlmYjJjODA5MmNiMjM3MzciLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d74776f2d62222c226469645f6f6373223a5b226469643a6f633a766563746f722d74776f2d61222c226469643a6f633a766563746f722d74776f2d62225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a3735302c227665737465645f73617473223a3735302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a3735302c226c65646765725f736861323536223a2230396436313838666538366535623163346139313261633562373435303732623937353039653864666666303933353339666232633830393263623233373337222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "1656844c1e608ee68f03c2d527ccbb31e42fe08fbc9af9e8c052030045c0379241e18cbcaafe8edc260fd94266b956cdd8c11d6b9d14764f9cca600033914f06",
-                    "sig_b64": "FlaETB5gjuaPA8LVJ8y7MeQv4I+8mvnowFIDAEXAN5JB4Yy8qv6O3CYP2UJmuVbN2MEda50Udk+cymAAM5FPBg=="
+                    "sig_hex": "0f8ebe65c44f2354ac23a05eb822d9b446d715a2aad6228170044f35c1d5403f79e4318eee43369b6a3975dedfb7b52b1674c2c0855194ea03d560119baed10a",
+                    "sig_b64": "D46+ZcRPI1SsI6BeuCLZtEbXFaKq1iKBcARPNcHVQD955DGO7kM2m2o5dd7ft7UrFnTCwIVRlOoD1WARm67RCg=="
                 }
             }
         },
         {
             "name": "an account with nothing",
             "statement": {
-                "id": "6c70bd7235b29d65f5940c523986e41860b87c734e4fb7fd0d6e5115885050ec",
+                "id": "e44eb41047001574102fdf4c8fafe474922c1f91353b7947f65731383576ed74",
                 "id_scheme": "sha256",
-                "digest_sha256": "6c70bd7235b29d65f5940c523986e41860b87c734e4fb7fd0d6e5115885050ec",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItemVybyIsImRpZF9vY3MiOlsiZGlkOm9jOnZlY3Rvci16ZXJvIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMDoyMTozM1oiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjowLCJ2ZXN0ZWRfc2F0cyI6MCwibWF0dXJpbmdfc2F0cyI6MCwicGVuZGluZ19kaXN0cmlidXRpb25zX3NhdHMiOjAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MCwibGVkZ2VyX3NoYTI1NiI6IjNjYjAwZThhOWFkNDg1YjlhZWY3NmI3NzBhZGQ2OWI5YmJkN2FkNWVkNjkzZjlkZmNmMjliYWJiN2NmNDQxNGMiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d7a65726f222c226469645f6f6373223a5b226469643a6f633a766563746f722d7a65726f225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a302c227665737465645f73617473223a302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a302c226c65646765725f736861323536223a2233636230306538613961643438356239616566373662373730616464363962396262643761643565643639336639646663663239626162623763663434313463222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "e44eb41047001574102fdf4c8fafe474922c1f91353b7947f65731383576ed74",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItemVybyIsImRpZF9vY3MiOlsiZGlkOm9jOnZlY3Rvci16ZXJvIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMTowNDo0OFoiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjowLCJ2ZXN0ZWRfc2F0cyI6MCwibWF0dXJpbmdfc2F0cyI6MCwicGVuZGluZ19kaXN0cmlidXRpb25zX3NhdHMiOjAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MCwibGVkZ2VyX3NoYTI1NiI6IjE5ZDgwYWY3NGFlMjI3ZjVhZTA5M2VmMTA0MTEzZmY0NjFmZTU1N2VmNDQ1ZTY4MTQ2MjQyZDNjMjU2ZDhlYTciLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d7a65726f222c226469645f6f6373223a5b226469643a6f633a766563746f722d7a65726f225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a302c227665737465645f73617473223a302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a302c226c65646765725f736861323536223a2231396438306166373461653232376635616530393365663130343131336666343631666535353765663434356536383134363234326433633235366438656137222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "3e96cb857b110bc97a2c235c95441f094724224a32738b6461bdde525d54f2030ced98cf58d2ee3bc5bdcf59bd2269a6eaf09c813ae7d0abed141fcb48bafe08",
-                    "sig_b64": "PpbLhXsRC8l6LCNclUQfCUckIkoyc4tkYb3eUl1U8gMM7ZjPWNLuO8W9z1m9Immm6vCcgTrn0KvtFB/LSLr+CA=="
+                    "sig_hex": "338c5bf3dbfa411ac639fddacd2ff2a3ce78f7a7e2134d4d65e15e47fe7e5cded7982d2ed438e08505e830db3be5192c2fe4adb096803e65f7f1305ae306fc04",
+                    "sig_b64": "M4xb89v6QRrGOf3azS/yo85496fiE01NZeFeR/5+XN7XmC0u1DjghQXoMNs75RksL+StsJaAPmX38TBa4wb8BA=="
                 }
+            }
+        },
+        {
+            "name": "a drop window not yet vested, judged at the block it names",
+            "statement": {
+                "id": "64faea5ae60958a971f04fc7dc39fddeefbd09d1ace1dd242bb44dcb5582f753",
+                "id_scheme": "sha256",
+                "digest_sha256": "64faea5ae60958a971f04fc7dc39fddeefbd09d1ace1dd242bb44dcb5582f753",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3ItaGVsZCIsImRpZF9vY3MiOlsiZGlkOm9jOnZlY3Rvci1oZWxkIl0sImFzX29mIjoiMjAyNi0xMi0wOFQxMTowNDo0OFoiLCJhc19vZl9oZWlnaHQiOjkyNzEyMywiYXNfb2ZfYmxvY2siOiIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwiYmFsYW5jZV9zYXRzIjo5MDAsInZlc3RlZF9zYXRzIjo1MDAsIm1hdHVyaW5nX3NhdHMiOjQwMCwicGVuZGluZ19kaXN0cmlidXRpb25zX3NhdHMiOjAsImRpc3RyaWJ1dGFibGVfc2F0cyI6NTAwLCJsZWRnZXJfc2hhMjU2IjoiNDhmM2IyMGE0OGY3YjVhODk1MGY2Yjg0NzRhYzIzNjUwMGUwYzFhZTBhYTdiNGQyYmI3ODYwYWIyNGUzMDRmNCIsImhlbGRfYnkiOiJvcmFuZ2VjaGVjayIsInN0YXRlbWVudCI6IlRoZSBiYWxhbmNlIG9yYW5nZWNoZWNrJ3MgbGVkZ2VyIHJlY29yZHMgZm9yIHRoaXMgYWNjb3VudC4ifQ==",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d68656c64222c226469645f6f6373223a5b226469643a6f633a766563746f722d68656c64225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a3930302c227665737465645f73617473223a3530302c226d61747572696e675f73617473223a3430302c2270656e64696e675f646973747269627574696f6e735f73617473223a302c2264697374726962757461626c655f73617473223a3530302c226c65646765725f736861323536223a2234386633623230613438663762356138393530663662383437346163323336353030653063316165306161376234643262623738363061623234653330346634222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "signature": {
+                    "alg": "EdDSA",
+                    "kid": "oc-me-envelope-vector",
+                    "sig_hex": "017a051d48a8d0b3ac5da9ab5987be9b8c133d51c0f07e033c6d98cd88c48896bfbf2dd64e61bf66d1faade7f62159b27858ab472ee8344a4be1e6181fbbb805",
+                    "sig_b64": "AXoFHUio0LOsXamrWYe+m4wTPVHA8H4DPG2YzYjEiJa/vy3WTmG/ZtH6ref2IVmyeFirRy7oNEpL4eYYH7u4BQ=="
+                }
+            },
+            "ledger": {
+                "body": {
+                    "v": 1,
+                    "kind": "me-ochk-ledger-export",
+                    "generated_at": "2026-12-08T11:04:48.537Z",
+                    "identity": {
+                        "did_oc": "did:oc:vector-held",
+                        "did_ocs": [
+                            "did:oc:vector-held"
+                        ]
+                    },
+                    "scan_limit": 100000,
+                    "vesting": {
+                        "safety_valve_ms": 86400000,
+                        "chain_tip": {
+                            "height": 927123,
+                            "hash": "00000000000000000000a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6",
+                            "observed_at": "2026-12-08T11:04:48.520Z",
+                            "source": "https://tip.test"
+                        }
+                    },
+                    "events": [
+                        {
+                            "billed": true,
+                            "id": "oc-me-vec-4",
+                            "project_key": "pk_vectors",
+                            "user_address": "did:oc:vector-held",
+                            "subtype": "session_creation",
+                            "class": "C",
+                            "occurred_at": "2026-12-08T11:04:48.521Z",
+                            "received_at": "2026-12-08T11:04:48.521Z",
+                            "site": {
+                                "domain": "vectors.example",
+                                "display_name": "Vectors"
+                            },
+                            "gross_fee_sats": 1000,
+                            "platform_fee_sats": 500,
+                            "user_earned_sats": 500,
+                            "site_rebate_sats": 0,
+                            "context": {
+                                "kind": "C",
+                                "subtype": "session_creation",
+                                "session_duration_seconds": 60,
+                                "session_policy_label": "default"
+                            },
+                            "verify_url": "https://me.ochk.io/verify/oc-me-vec-4"
+                        },
+                        {
+                            "billed": true,
+                            "id": "oc-me-vec-5",
+                            "project_key": "pk_vectors",
+                            "user_address": "did:oc:vector-held",
+                            "subtype": "session_creation",
+                            "class": "C",
+                            "occurred_at": "2026-12-08T11:04:48.521Z",
+                            "received_at": "2026-12-08T11:04:48.521Z",
+                            "site": {
+                                "domain": "vectors.example",
+                                "display_name": "Vectors"
+                            },
+                            "gross_fee_sats": 800,
+                            "platform_fee_sats": 400,
+                            "user_earned_sats": 400,
+                            "site_rebate_sats": 0,
+                            "context": {
+                                "kind": "C",
+                                "subtype": "session_creation",
+                                "session_duration_seconds": 60,
+                                "session_policy_label": "default"
+                            },
+                            "verify_url": "https://me.ochk.io/verify/oc-me-vec-5",
+                            "drop": {
+                                "window_id": "w_5eea04e1301580eafa722a80ef6a35ec962d163e",
+                                "close_height_target": 927597
+                            }
+                        }
+                    ],
+                    "sends": [],
+                    "distributions": [],
+                    "distribution_voids": [],
+                    "drop_windows": [
+                        {
+                            "window_id": "w_5eea04e1301580eafa722a80ef6a35ec962d163e",
+                            "project_key": "pk_vectors",
+                            "label": "vector drop",
+                            "cadence_kind": "weekly",
+                            "status": "open",
+                            "opens_at": "2026-12-04T18:00:00.000Z",
+                            "closes_at_target": "2026-12-11T18:00:00.000Z",
+                            "open_height": 927123,
+                            "close_height_target": 927597,
+                            "escrow_mode_at_open": "simulation"
+                        }
+                    ],
+                    "ledger": {
+                        "earned_sats": 900,
+                        "maturing_sats": 400,
+                        "vested_earned_sats": 500,
+                        "committed_sends_sats": 0,
+                        "settled_distributions_sats": 0,
+                        "pending_distributions_sats": 0,
+                        "balance_sats": 900,
+                        "vested_balance_sats": 500,
+                        "distributable_sats": 500,
+                        "maturing_windows": [
+                            {
+                                "window_id": "w_5eea04e1301580eafa722a80ef6a35ec962d163e",
+                                "project_key": "pk_vectors",
+                                "label": "vector drop",
+                                "cadence_kind": "weekly",
+                                "closes_at_target": "2026-12-11T18:00:00.000Z",
+                                "close_height_target": 927597,
+                                "amount_sats": 400,
+                                "event_count": 1,
+                                "held_for": "date",
+                                "unlocks_by": "2026-12-12T18:00:00.000Z"
+                            }
+                        ],
+                        "scan_truncated": false,
+                        "vest_tip": {
+                            "height": 927123,
+                            "hash": "00000000000000000000a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6",
+                            "observed_at": "2026-12-08T11:04:48.520Z",
+                            "source": "https://tip.test"
+                        }
+                    }
+                },
+                "signature": {
+                    "sig": "15fefe874ba08956fe5f624f7bedaab89d3da6cdf6512ba36ac5238b42f1816da268fe61eb53a9803017738c6cbe9265a1dceb895cd720f231abb0e0e7d03b07",
+                    "kid": "oc-me-envelope-vector",
+                    "alg": "EdDSA",
+                    "body_hash_sha256": "48f3b20a48f7b5a8950f6b8474ac236500e0c1ae0aa7b4d2bb7860ab24e304f4",
+                    "jwks_url": "https://me.ochk.io/.well-known/oc-envelope-jwks.json"
+                },
+                "notes": [
+                    "run `node scripts/recompute.mjs <this file>` from the oc-me-web repo to re-derive body.ledger.distributable_sats from the rows above. the script imports nothing from the app.",
+                    "the signature covers the UTF-8 bytes of JSON.stringify(body) — one field, serialized as-is. sha256 of those bytes is body_hash_sha256.",
+                    "events are unfiltered on purpose: every row the ledger read. a row counts toward earnings only when billed === true, is_test !== true, and escrow_mode is absent or \"live\". applying that filter is the reader's job, not ours.",
+                    "sends carry no envelope signature: the send path is still a stub and every stub row is excluded from committed_sends_sats. they are listed so the exclusion is visible rather than assumed.",
+                    "a distribution with no receipt is left out of what is reserved only when a void in distribution_voids names it and the void's id is the sha256 of its fields. a void is its own signed record, anchored like the instruction it cancels.",
+                    "drop windows are exported as the fields the vesting check reads. recipients_salt is withheld — it belongs to every recipient in the window, not only to you.",
+                    "generated_at is the instant the ledger was computed; the recompute uses it as its clock so a window that matures between the export and the check does not read as a mismatch.",
+                    "a valid signature proves orangecheck recorded these rows and this total. it is not a claim on funds and there is no solvency proof yet — see https://ochk.app/custody."
+                ]
             }
         }
     ],
@@ -167,16 +328,50 @@
             "name": "distributable above vested, signed",
             "reason": "malformed",
             "statement": {
-                "id": "c813fd5f4fa60035bc34a9135218da0627b7a188ecf9a8087f0a38a5b256c577",
+                "id": "9d87b59a1a640f8b26484bbaa16f232d69cc067fcf21fd8c4f27a036f73c4dda",
                 "id_scheme": "sha256",
-                "digest_sha256": "c813fd5f4fa60035bc34a9135218da0627b7a188ecf9a8087f0a38a5b256c577",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTA6MjE6MzNaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTIwMSwibGVkZ2VyX3NoYTI1NiI6ImYxYjkxNjRhMDI1YTY4NTEyMjU5MDE5NWU1MWFhYzM1MjUzNjEwMzVhZDJkZjE1MjIxMjlkNjQyMjFmMDNkMjEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313230312c226c65646765725f736861323536223a2266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "9d87b59a1a640f8b26484bbaa16f232d69cc067fcf21fd8c4f27a036f73c4dda",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTIwMSwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313230312c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "d8cb0091617bc55fd44f54d60e873ec05ec66db815828f6c0bc9a5779dd400236300c5681c45855207eb2586c799d3b982bf60b7eb961fd3a51065047273ed05",
-                    "sig_b64": "2MsAkWF7xV/UT1TWDoc+wF7GbbgVgo9sC8mld53UACNjAMVoHEWFUgfrJYbHmdO5gr9gt+uWH9OlEGUEcnPtBQ=="
+                    "sig_hex": "6f02c5d277b6446989498f2cfa7b5b7988b43375a7301bc241e3ee654c8151a77499676ee1dfd7ed4c3ce3e08136365e91425a8c4c0a0b1c4eda552d997b370c",
+                    "sig_b64": "bwLF0ne2RGmJSY8s+ntbeYi0M3WnMBvCQePuZUyBUad0mWdu4d/X7Uw84+CBNjZekUJajEwKCxxO2lUtmXs3DA=="
+                }
+            }
+        },
+        {
+            "name": "version 2, signed",
+            "reason": "malformed",
+            "statement": {
+                "id": "115502e66445f6bc27feab535d20a4dee28bcb322bd757bf91b274a94facd042",
+                "id_scheme": "sha256",
+                "digest_sha256": "115502e66445f6bc27feab535d20a4dee28bcb322bd757bf91b274a94facd042",
+                "canonical_b64": "eyJ2IjoyLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a322c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "signature": {
+                    "alg": "EdDSA",
+                    "kid": "oc-me-envelope-vector",
+                    "sig_hex": "8e42880ebc3f9920955e8dd38ea56773aac8a094e8ce3eeebcb5cca36d7fe32dc0173100695e927d2f6b565dc7c0b5322f4efb7f252a0944d464f59f5f52c506",
+                    "sig_b64": "jkKIDrw/mSCVXo3TjqVnc6rIoJTozj7uvLXMo21/4y3AFzEAaV6SfS9rVl3HwLUyL077fyUqCUTUZPWfX1LFBg=="
+                }
+            }
+        },
+        {
+            "name": "block height 0, signed",
+            "reason": "malformed",
+            "statement": {
+                "id": "acfe0fc5acefe8e52678ce567f005044c30ee42587f5be7a59d99aa8926b91c4",
+                "id_scheme": "sha256",
+                "digest_sha256": "acfe0fc5acefe8e52678ce567f005044c30ee42587f5be7a59d99aa8926b91c4",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0IjowLCJhc19vZl9ibG9jayI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwYTFiMmMzZDRlNWY2MDcxODI5M2E0YjVjNmQ3ZThmOTBhMWIyYzNkNGU1ZjYiLCJiYWxhbmNlX3NhdHMiOjEyMDAsInZlc3RlZF9zYXRzIjoxMjAwLCJtYXR1cmluZ19zYXRzIjowLCJwZW5kaW5nX2Rpc3RyaWJ1dGlvbnNfc2F0cyI6MjAwLCJkaXN0cmlidXRhYmxlX3NhdHMiOjEwMDAsImxlZGdlcl9zaGEyNTYiOiJhY2RiZTc1ZThjYjY0NGUyNTZiYzM0ZDQzMjBiZDg2ZDUyMjhlYzUxYTFkMmYzMTI3ZWYyYjExMGIxODcwNjkwIiwiaGVsZF9ieSI6Im9yYW5nZWNoZWNrIiwic3RhdGVtZW50IjoiVGhlIGJhbGFuY2Ugb3JhbmdlY2hlY2sncyBsZWRnZXIgcmVjb3JkcyBmb3IgdGhpcyBhY2NvdW50LiJ9",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a302c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "signature": {
+                    "alg": "EdDSA",
+                    "kid": "oc-me-envelope-vector",
+                    "sig_hex": "1189e6cbb764aceed8017ded83e914c09966ec38a0bd3031fc5a775916052c632e6b1d8f2fceaa05d6abd2a5f5a76e3007fbfccd02dff756cf160487498f7e0e",
+                    "sig_b64": "EYnmy7dkrO7YAX3tg+kUwJlm7DigvTAx/Fp3WRYFLGMuax2PL86qBdar0qX1p24wB/v8zQLf91bPFgSHSY9+Dg=="
                 }
             }
         },
@@ -184,16 +379,16 @@
             "name": "canonical fields, not canonical bytes, signed",
             "reason": "not_canonical",
             "statement": {
-                "id": "e118d249a72491eb4ad914277ef5ac25875997dfd60ad5e5d96357ba94059305",
+                "id": "b4b16459fe2f4ea6e481c66193d46de96613d79394390a5af4d6afdfb7bcd758",
                 "id_scheme": "sha256",
-                "digest_sha256": "e118d249a72491eb4ad914277ef5ac25875997dfd60ad5e5d96357ba94059305",
-                "canonical_b64": "ewogInYiOiAxLAogImtpbmQiOiAib2MtbWUtYmFsYW5jZSIsCiAiZGlkX29jIjogImRpZDpvYzp2ZWN0b3Itb25lIiwKICJkaWRfb2NzIjogWwogICJkaWQ6b2M6dmVjdG9yLW9uZSIKIF0sCiAiYXNfb2YiOiAiMjAyNi0xMi0wOFQxMDoyMTozM1oiLAogImFzX29mX2hlaWdodCI6IDkyNzEyMywKICJhc19vZl9ibG9jayI6ICIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwKICJiYWxhbmNlX3NhdHMiOiAxMjAwLAogInZlc3RlZF9zYXRzIjogMTIwMCwKICJtYXR1cmluZ19zYXRzIjogMCwKICJwZW5kaW5nX2Rpc3RyaWJ1dGlvbnNfc2F0cyI6IDIwMCwKICJkaXN0cmlidXRhYmxlX3NhdHMiOiAxMDAwLAogImxlZGdlcl9zaGEyNTYiOiAiZjFiOTE2NGEwMjVhNjg1MTIyNTkwMTk1ZTUxYWFjMzUyNTM2MTAzNWFkMmRmMTUyMjEyOWQ2NDIyMWYwM2QyMSIsCiAiaGVsZF9ieSI6ICJvcmFuZ2VjaGVjayIsCiAic3RhdGVtZW50IjogIlRoZSBiYWxhbmNlIG9yYW5nZWNoZWNrJ3MgbGVkZ2VyIHJlY29yZHMgZm9yIHRoaXMgYWNjb3VudC4iCn0=",
-                "canonical_hex": "7b0a202276223a20312c0a20226b696e64223a20226f632d6d652d62616c616e6365222c0a20226469645f6f63223a20226469643a6f633a766563746f722d6f6e65222c0a20226469645f6f6373223a205b0a2020226469643a6f633a766563746f722d6f6e65220a205d2c0a202261735f6f66223a2022323032362d31322d30385431303a32313a33335a222c0a202261735f6f665f686569676874223a203932373132332c0a202261735f6f665f626c6f636b223a202230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c0a202262616c616e63655f73617473223a20313230302c0a20227665737465645f73617473223a20313230302c0a20226d61747572696e675f73617473223a20302c0a202270656e64696e675f646973747269627574696f6e735f73617473223a203230302c0a202264697374726962757461626c655f73617473223a20313030302c0a20226c65646765725f736861323536223a202266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c0a202268656c645f6279223a20226f72616e6765636865636b222c0a202273746174656d656e74223a20225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e220a7d",
+                "digest_sha256": "b4b16459fe2f4ea6e481c66193d46de96613d79394390a5af4d6afdfb7bcd758",
+                "canonical_b64": "ewogInYiOiAxLAogImtpbmQiOiAib2MtbWUtYmFsYW5jZSIsCiAiZGlkX29jIjogImRpZDpvYzp2ZWN0b3Itb25lIiwKICJkaWRfb2NzIjogWwogICJkaWQ6b2M6dmVjdG9yLW9uZSIKIF0sCiAiYXNfb2YiOiAiMjAyNi0xMi0wOFQxMTowNDo0OFoiLAogImFzX29mX2hlaWdodCI6IDkyNzEyMywKICJhc19vZl9ibG9jayI6ICIwMDAwMDAwMDAwMDAwMDAwMDAwMGExYjJjM2Q0ZTVmNjA3MTgyOTNhNGI1YzZkN2U4ZjkwYTFiMmMzZDRlNWY2IiwKICJiYWxhbmNlX3NhdHMiOiAxMjAwLAogInZlc3RlZF9zYXRzIjogMTIwMCwKICJtYXR1cmluZ19zYXRzIjogMCwKICJwZW5kaW5nX2Rpc3RyaWJ1dGlvbnNfc2F0cyI6IDIwMCwKICJkaXN0cmlidXRhYmxlX3NhdHMiOiAxMDAwLAogImxlZGdlcl9zaGEyNTYiOiAiYWNkYmU3NWU4Y2I2NDRlMjU2YmMzNGQ0MzIwYmQ4NmQ1MjI4ZWM1MWExZDJmMzEyN2VmMmIxMTBiMTg3MDY5MCIsCiAiaGVsZF9ieSI6ICJvcmFuZ2VjaGVjayIsCiAic3RhdGVtZW50IjogIlRoZSBiYWxhbmNlIG9yYW5nZWNoZWNrJ3MgbGVkZ2VyIHJlY29yZHMgZm9yIHRoaXMgYWNjb3VudC4iCn0=",
+                "canonical_hex": "7b0a202276223a20312c0a20226b696e64223a20226f632d6d652d62616c616e6365222c0a20226469645f6f63223a20226469643a6f633a766563746f722d6f6e65222c0a20226469645f6f6373223a205b0a2020226469643a6f633a766563746f722d6f6e65220a205d2c0a202261735f6f66223a2022323032362d31322d30385431313a30343a34385a222c0a202261735f6f665f686569676874223a203932373132332c0a202261735f6f665f626c6f636b223a202230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c0a202262616c616e63655f73617473223a20313230302c0a20227665737465645f73617473223a20313230302c0a20226d61747572696e675f73617473223a20302c0a202270656e64696e675f646973747269627574696f6e735f73617473223a203230302c0a202264697374726962757461626c655f73617473223a20313030302c0a20226c65646765725f736861323536223a202261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c0a202268656c645f6279223a20226f72616e6765636865636b222c0a202273746174656d656e74223a20225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e220a7d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "a3764deb6ab88d3d83dc06c11724f065cca9d0932ef83b59cd4cc28f37529c981e3357400da581e41cf482ba3d887147d27173da39bb6c3e8b3d82a3c3026f0b",
-                    "sig_b64": "o3ZN62q4jT2D3AbBFyTwZcyp0JMu+DtZzUzCjzdSnJgeM1dADaWB5Bz0gro9iHFH0nFz2jm7bD6LPYKjwwJvCw=="
+                    "sig_hex": "844fd77cf50a45120710fb885d5c4d3c6e00833a7dfaadfe5ec9d85b78a0ff996c48c97b3f5c60a9f793813f4e7fca8cb25ec75dc0c84b85daf6fce6d4bfdf08",
+                    "sig_b64": "hE/XfPUKRRIHEPuIXVxNPG4Agzp9+q3+XsnYW3ig/5lsSMl7P1xgqfeTgT9Of8qMsl7HXcDIS4Xa9vzm1L/fCA=="
                 }
             }
         },
@@ -203,14 +398,14 @@
             "statement": {
                 "id": "0000000000000000000000000000000000000000000000000000000000000000",
                 "id_scheme": "sha256",
-                "digest_sha256": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTA6MjE6MzNaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImYxYjkxNjRhMDI1YTY4NTEyMjU5MDE5NWU1MWFhYzM1MjUzNjEwMzVhZDJkZjE1MjIxMjlkNjQyMjFmMDNkMjEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "71415a4fd7b041ddfb6710f52058eafdc7c6d82e14e6b667ff64a1df666762a3dc4fc33d3a0416f25ecb2f4a4710cb62f21990b376d4ef2cd14bb1f3c9dfbe07",
-                    "sig_b64": "cUFaT9ewQd37ZxD1IFjq/cfG2C4U5rZn/2Sh32ZnYqPcT8M9OgQW8l7LL0pHEMti8hmQs3bU7yzRS7Hzyd++Bw=="
+                    "sig_hex": "b563d8e50b061b15d8afb0d3e803244d343c3c3a7af9bad2cc487d41c9809a3b2b8c1ded025c984ae473c050621e3a0f0887121ca724f23ca059d7d73f50c303",
+                    "sig_b64": "tWPY5QsGGxXYr7DT6AMkTTQ8PDp6+brSzEh9QcmAmjsrjB3tAlyYSuRzwFBiHjoPCIcSHKck8jygWdfXP1DDAw=="
                 }
             }
         },
@@ -218,16 +413,16 @@
             "name": "signed by a key not given",
             "reason": "unknown_kid",
             "statement": {
-                "id": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
+                "id": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
                 "id_scheme": "sha256",
-                "digest_sha256": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTA6MjE6MzNaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImYxYjkxNjRhMDI1YTY4NTEyMjU5MDE5NWU1MWFhYzM1MjUzNjEwMzVhZDJkZjE1MjIxMjlkNjQyMjFmMDNkMjEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-other",
-                    "sig_hex": "71415a4fd7b041ddfb6710f52058eafdc7c6d82e14e6b667ff64a1df666762a3dc4fc33d3a0416f25ecb2f4a4710cb62f21990b376d4ef2cd14bb1f3c9dfbe07",
-                    "sig_b64": "cUFaT9ewQd37ZxD1IFjq/cfG2C4U5rZn/2Sh32ZnYqPcT8M9OgQW8l7LL0pHEMti8hmQs3bU7yzRS7Hzyd++Bw=="
+                    "sig_hex": "b563d8e50b061b15d8afb0d3e803244d343c3c3a7af9bad2cc487d41c9809a3b2b8c1ded025c984ae473c050621e3a0f0887121ca724f23ca059d7d73f50c303",
+                    "sig_b64": "tWPY5QsGGxXYr7DT6AMkTTQ8PDp6+brSzEh9QcmAmjsrjB3tAlyYSuRzwFBiHjoPCIcSHKck8jygWdfXP1DDAw=="
                 }
             }
         },
@@ -235,16 +430,16 @@
             "name": "signature changed",
             "reason": "bad_signature",
             "statement": {
-                "id": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
+                "id": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
                 "id_scheme": "sha256",
-                "digest_sha256": "b83a23a5f9bfdd9e50ce352685a36ce696a02cb41d083249febf9d21413a37f3",
-                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTA6MjE6MzNaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImYxYjkxNjRhMDI1YTY4NTEyMjU5MDE5NWU1MWFhYzM1MjUzNjEwMzVhZDJkZjE1MjIxMjlkNjQyMjFmMDNkMjEiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
-                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431303a32313a33335a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2266316239313634613032356136383531323235393031393565353161616333353235333631303335616432646631353232313239643634323231663033643231222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
+                "digest_sha256": "98d3755e02b3b447cd766926c37f6182c09609669e9c9c3703cae93918936b1b",
+                "canonical_b64": "eyJ2IjoxLCJraW5kIjoib2MtbWUtYmFsYW5jZSIsImRpZF9vYyI6ImRpZDpvYzp2ZWN0b3Itb25lIiwiZGlkX29jcyI6WyJkaWQ6b2M6dmVjdG9yLW9uZSJdLCJhc19vZiI6IjIwMjYtMTItMDhUMTE6MDQ6NDhaIiwiYXNfb2ZfaGVpZ2h0Ijo5MjcxMjMsImFzX29mX2Jsb2NrIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTVmNiIsImJhbGFuY2Vfc2F0cyI6MTIwMCwidmVzdGVkX3NhdHMiOjEyMDAsIm1hdHVyaW5nX3NhdHMiOjAsInBlbmRpbmdfZGlzdHJpYnV0aW9uc19zYXRzIjoyMDAsImRpc3RyaWJ1dGFibGVfc2F0cyI6MTAwMCwibGVkZ2VyX3NoYTI1NiI6ImFjZGJlNzVlOGNiNjQ0ZTI1NmJjMzRkNDMyMGJkODZkNTIyOGVjNTFhMWQyZjMxMjdlZjJiMTEwYjE4NzA2OTAiLCJoZWxkX2J5Ijoib3JhbmdlY2hlY2siLCJzdGF0ZW1lbnQiOiJUaGUgYmFsYW5jZSBvcmFuZ2VjaGVjaydzIGxlZGdlciByZWNvcmRzIGZvciB0aGlzIGFjY291bnQuIn0=",
+                "canonical_hex": "7b2276223a312c226b696e64223a226f632d6d652d62616c616e6365222c226469645f6f63223a226469643a6f633a766563746f722d6f6e65222c226469645f6f6373223a5b226469643a6f633a766563746f722d6f6e65225d2c2261735f6f66223a22323032362d31322d30385431313a30343a34385a222c2261735f6f665f686569676874223a3932373132332c2261735f6f665f626c6f636b223a2230303030303030303030303030303030303030306131623263336434653566363037313832393361346235633664376538663930613162326333643465356636222c2262616c616e63655f73617473223a313230302c227665737465645f73617473223a313230302c226d61747572696e675f73617473223a302c2270656e64696e675f646973747269627574696f6e735f73617473223a3230302c2264697374726962757461626c655f73617473223a313030302c226c65646765725f736861323536223a2261636462653735653863623634346532353662633334643433323062643836643532323865633531613164326633313237656632623131306231383730363930222c2268656c645f6279223a226f72616e6765636865636b222c2273746174656d656e74223a225468652062616c616e6365206f72616e6765636865636b2773206c6564676572207265636f72647320666f722074686973206163636f756e742e227d",
                 "signature": {
                     "alg": "EdDSA",
                     "kid": "oc-me-envelope-vector",
-                    "sig_hex": "00415a4fd7b041ddfb6710f52058eafdc7c6d82e14e6b667ff64a1df666762a3dc4fc33d3a0416f25ecb2f4a4710cb62f21990b376d4ef2cd14bb1f3c9dfbe07",
-                    "sig_b64": "AEFaT9ewQd37ZxD1IFjq/cfG2C4U5rZn/2Sh32ZnYqPcT8M9OgQW8l7LL0pHEMti8hmQs3bU7yzRS7Hzyd++Bw=="
+                    "sig_hex": "0063d8e50b061b15d8afb0d3e803244d343c3c3a7af9bad2cc487d41c9809a3b2b8c1ded025c984ae473c050621e3a0f0887121ca724f23ca059d7d73f50c303",
+                    "sig_b64": "AGPY5QsGGxXYr7DT6AMkTTQ8PDp6+brSzEh9QcmAmjsrjB3tAlyYSuRzwFBiHjoPCIcSHKck8jygWdfXP1DDAw=="
                 }
             }
         }
