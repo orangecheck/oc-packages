@@ -1,0 +1,261 @@
+/**
+ * `verifyBalanceStatement`: check a signed balance statement from
+ * me.ochk.io (`oc-me-balance` v1, `GET /api/me/balance/statement`) offline,
+ * against the envelope keys you hold. It says what orangecheck's ledger
+ * records for an account at a named Bitcoin block; it is not a claim on
+ * funds and not a proof of reserves.
+ *
+ *   const keys = await (await fetch('https://me.ochk.io/.well-known/oc-envelope-jwks.json')).json();
+ *   const result = await verifyBalanceStatement(saved.statement, keys);
+ *   if (result.ok) console.log(result.statement.balance_sats);
+ *
+ * A saved statement carries the key that signed it (`key`), so
+ * `verifyBalanceStatement(saved.statement, [saved.key])` checks it with no
+ * fetch, once you trust that key.
+ */
+import { importJWK } from 'jose';
+
+import {
+    base64ToBytes,
+    bytesToHex,
+    hexToBytes,
+    sha256,
+    verifyEd25519,
+    type AuthKey,
+    type OcEnvelopePublicJwk,
+} from './identity';
+
+/** The statement's own words. */
+export const BALANCE_STATEMENT_TEXT = "The balance orangecheck's ledger records for this account.";
+
+/** The signed fields, in the order me.ochk.io encodes them. */
+const FIELDS = [
+    'v',
+    'kind',
+    'did_oc',
+    'did_ocs',
+    'as_of',
+    'as_of_height',
+    'as_of_block',
+    'balance_sats',
+    'vested_sats',
+    'maturing_sats',
+    'pending_distributions_sats',
+    'distributable_sats',
+    'ledger_sha256',
+    'held_by',
+    'statement',
+] as const;
+
+const SATS = [
+    'balance_sats',
+    'vested_sats',
+    'maturing_sats',
+    'pending_distributions_sats',
+    'distributable_sats',
+] as const;
+
+export interface BalanceStatement {
+    /** sha256 of the canonical bytes. */
+    id: string;
+    v: 1;
+    kind: 'oc-me-balance';
+    did_oc: string;
+    did_ocs: string[];
+    as_of: string;
+    as_of_height: number;
+    as_of_block: string;
+    balance_sats: number;
+    vested_sats: number;
+    maturing_sats: number;
+    pending_distributions_sats: number;
+    distributable_sats: number;
+    ledger_sha256: string;
+    held_by: 'orangecheck';
+    statement: string;
+}
+
+/** What `GET /api/me/balance/statement` answers as `statement`. */
+export interface WrappedBalanceStatement {
+    id: string;
+    id_scheme: 'sha256';
+    digest_sha256: string;
+    canonical_b64: string;
+    canonical_hex?: string;
+    signature: { alg: 'EdDSA'; kid: string; sig_hex: string; sig_b64?: string };
+}
+
+export type BalanceStatementRefusal =
+    | 'malformed'
+    | 'not_canonical'
+    | 'id_mismatch'
+    | 'unknown_kid'
+    | 'bad_signature';
+
+export type BalanceStatementResult =
+    | { ok: true; statement: BalanceStatement }
+    | { ok: false; reason: BalanceStatementRefusal; detail: string };
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const AS_OF = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+const refuse = (reason: BalanceStatementRefusal, detail: string): BalanceStatementResult => ({
+    ok: false,
+    reason,
+    detail,
+});
+
+function isObject(x: unknown): x is Record<string, unknown> {
+    return !!x && typeof x === 'object' && !Array.isArray(x);
+}
+
+const isSats = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+
+/** Why the signed fields are not a statement, or null when they are one. */
+function shapeProblem(o: Record<string, unknown>): string | null {
+    const keys = Object.keys(o);
+    if (keys.length !== FIELDS.length || FIELDS.some((k, i) => keys[i] !== k)) {
+        return `fields must be exactly ${FIELDS.join(', ')}, in that order`;
+    }
+    if (o.v !== 1 || o.kind !== 'oc-me-balance') return 'not an oc-me-balance v1 statement';
+    if (o.held_by !== 'orangecheck') return 'held_by must be orangecheck';
+    if (o.statement !== BALANCE_STATEMENT_TEXT) return 'statement text is not the one me.ochk.io signs';
+    if (typeof o.did_oc !== 'string' || !o.did_oc) return 'did_oc missing';
+    if (
+        !Array.isArray(o.did_ocs) ||
+        !o.did_ocs.every((d) => typeof d === 'string') ||
+        !o.did_ocs.includes(o.did_oc) ||
+        o.did_ocs.some((d, i, all) => i > 0 && !(all[i - 1]! < d))
+    ) {
+        return 'did_ocs must be sorted, without repeats, and include did_oc';
+    }
+    if (typeof o.as_of !== 'string' || !AS_OF.test(o.as_of)) return 'as_of must be ISO 8601 UTC, whole seconds';
+    if (!isSats(o.as_of_height) || o.as_of_height === 0) return 'as_of_height must be a block height';
+    if (typeof o.as_of_block !== 'string' || !HEX64.test(o.as_of_block)) return 'as_of_block must be a block hash';
+    for (const k of SATS) if (!isSats(o[k])) return `${k} must be a whole number of sats, not negative`;
+    const s = o as Record<(typeof SATS)[number], number>;
+    if (!(s.distributable_sats <= s.vested_sats && s.vested_sats <= s.balance_sats)) {
+        return 'distributable_sats <= vested_sats <= balance_sats must hold';
+    }
+    if (typeof o.ledger_sha256 !== 'string' || !HEX64.test(o.ledger_sha256)) return 'ledger_sha256 must be 64 hex';
+    return null;
+}
+
+/** One key per kid from what you pass: a JWKS document or a list of JWKs. */
+async function keyFor(
+    jwks: { keys: OcEnvelopePublicJwk[] } | OcEnvelopePublicJwk[],
+    kid: string
+): Promise<AuthKey | null> {
+    const list = Array.isArray(jwks) ? jwks : isObject(jwks) && Array.isArray(jwks.keys) ? jwks.keys : [];
+    const jwk = list.find((k) => isObject(k) && k.kid === kid);
+    if (!jwk) return null;
+    try {
+        return (await importJWK(jwk, 'EdDSA')) as AuthKey;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Verify a wrapped balance statement against envelope keys you hold. Pure
+ * and offline: it fetches nothing. Checks in order and stops at the first
+ * failure: shape (`malformed`), canonical form (`not_canonical`), id and
+ * digest (`id_mismatch`), the kid among your keys (`unknown_kid`), and the
+ * Ed25519 signature (`bad_signature`). Never throws.
+ */
+export async function verifyBalanceStatement(
+    wrapped: unknown,
+    jwks: { keys: OcEnvelopePublicJwk[] } | OcEnvelopePublicJwk[]
+): Promise<BalanceStatementResult> {
+    if (
+        !isObject(wrapped) ||
+        typeof wrapped.id !== 'string' ||
+        wrapped.id_scheme !== 'sha256' ||
+        typeof wrapped.digest_sha256 !== 'string' ||
+        typeof wrapped.canonical_b64 !== 'string' ||
+        !isObject(wrapped.signature) ||
+        wrapped.signature.alg !== 'EdDSA' ||
+        typeof wrapped.signature.kid !== 'string' ||
+        typeof wrapped.signature.sig_hex !== 'string'
+    ) {
+        return refuse('malformed', 'not a wrapped statement: id, id_scheme sha256, digest_sha256, canonical_b64, signature');
+    }
+    const bytes = base64ToBytes(wrapped.canonical_b64);
+    if (!bytes) return refuse('malformed', 'canonical_b64 is not base64');
+    if (wrapped.canonical_hex !== undefined && wrapped.canonical_hex !== bytesToHex(bytes)) {
+        return refuse('malformed', 'canonical_hex and canonical_b64 differ');
+    }
+    let text: string;
+    let parsed: unknown;
+    try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        parsed = JSON.parse(text);
+    } catch {
+        return refuse('malformed', 'the signed bytes are not UTF-8 JSON');
+    }
+    if (!isObject(parsed)) return refuse('malformed', 'the signed bytes are not a JSON object');
+    const problem = shapeProblem(parsed);
+    if (problem) return refuse('malformed', problem);
+
+    const ordered = Object.fromEntries(FIELDS.map((k) => [k, parsed[k]]));
+    if (JSON.stringify(ordered) !== text) {
+        return refuse('not_canonical', 'the signed bytes are not the canonical encoding');
+    }
+
+    const digest = bytesToHex(await sha256(bytes));
+    if (wrapped.id !== digest || wrapped.digest_sha256 !== digest) {
+        return refuse('id_mismatch', `id and digest_sha256 must both be ${digest}`);
+    }
+
+    const key = await keyFor(jwks, wrapped.signature.kid);
+    if (!key) return refuse('unknown_kid', `no usable key with kid ${wrapped.signature.kid}`);
+    const sig = hexToBytes(wrapped.signature.sig_hex);
+    if (!sig || sig.length !== 64 || !(await verifyEd25519(key, sig, bytes))) {
+        return refuse('bad_signature', 'the signature does not verify under that key');
+    }
+    return { ok: true, statement: { id: digest, ...(ordered as Omit<BalanceStatement, 'id'>) } };
+}
+
+/** The ledger export a statement names: the `GET /api/me/ledger/export` file, or `?with=ledger`. */
+export interface LedgerExportLike {
+    body: {
+        identity: { did_oc: string };
+        ledger: {
+            balance_sats: number;
+            vested_balance_sats: number;
+            maturing_sats: number;
+            pending_distributions_sats: number;
+            distributable_sats: number;
+        };
+    } & Record<string, unknown>;
+}
+
+/**
+ * Whether a verified statement and a ledger export say the same thing: the
+ * export's body hashes to `ledger_sha256`, and the five figures and the
+ * account agree. Check the export's own rows with `scripts/recompute.mjs`.
+ */
+export async function statementMatchesLedger(
+    statement: BalanceStatement,
+    ledgerExport: LedgerExportLike
+): Promise<{ ok: true } | { ok: false; mismatches: string[] }> {
+    const body = ledgerExport?.body;
+    if (!isObject(body) || !isObject(body.ledger) || !isObject(body.identity)) {
+        return { ok: false, mismatches: ['body'] };
+    }
+    const mismatches: string[] = [];
+    const hash = bytesToHex(await sha256(new TextEncoder().encode(JSON.stringify(body))));
+    if (hash !== statement.ledger_sha256) mismatches.push('ledger_sha256');
+    if (body.identity.did_oc !== statement.did_oc) mismatches.push('did_oc');
+    const pairs: [keyof BalanceStatement, keyof LedgerExportLike['body']['ledger']][] = [
+        ['balance_sats', 'balance_sats'],
+        ['vested_sats', 'vested_balance_sats'],
+        ['maturing_sats', 'maturing_sats'],
+        ['pending_distributions_sats', 'pending_distributions_sats'],
+        ['distributable_sats', 'distributable_sats'],
+    ];
+    for (const [mine, theirs] of pairs) if (statement[mine] !== body.ledger[theirs]) mismatches.push(mine);
+    return mismatches.length ? { ok: false, mismatches } : { ok: true };
+}
+
+export const balance = { verifyBalanceStatement, statementMatchesLedger };
