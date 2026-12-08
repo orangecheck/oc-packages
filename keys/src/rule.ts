@@ -15,6 +15,10 @@ export interface RuleEvidence {
 /** The judge's verdict. `{ accept: false, reason: 'unread' }` is not a refusal: check again later. */
 export type RuleVerdict = { accept: true; reason: string; read?: 'partial' } | { accept: false; reason: string };
 
+/** Why keys' judge refuses a signature (README §5). A line names any other refusal an inner judge gives `other`. */
+export const KEY_HOLDER_REFUSALS = ['bad_evidence', 'before_takeover', 'orangecheck_held', 'retired', 'unresolved'] as const;
+export type KeyHolderRefusal = (typeof KEY_HOLDER_REFUSALS)[number] | 'other';
+
 /** Any key-holder judge: keys' keyHolderJudge, or one a test makes. What it answers is read, never trusted. */
 export type InnerJudge = ((address: string, evidence?: RuleEvidence) => Promise<unknown>) & {
     judgeMany?: (signatures: readonly { address: string; evidence?: RuleEvidence }[]) => Promise<unknown>;
@@ -35,6 +39,8 @@ export interface KeyHolderRuleLine {
     judge_ms: number;
     budget_ms: number;
     timed_out: boolean;
+    /** Each refused signature's reason, once, in KEY_HOLDER_REFUSALS order with `other` last; empty when none was refused. */
+    refusals: KeyHolderRefusal[];
 }
 
 export interface RuledJudgeOptions {
@@ -92,6 +98,12 @@ async function within(call: () => Promise<unknown>, ms: number): Promise<unknown
 const LATE = Symbol('late');
 
 const WORST: Found[] = ['refused', 'unread', 'accepted'];
+const REFUSAL_ORDER: readonly KeyHolderRefusal[] = [...KEY_HOLDER_REFUSALS, 'other'];
+
+/** A refusal's reason as a line may carry it: one of the judge's own, or `other`, so no text an inner judge made is logged. */
+function refusal(reason: string): KeyHolderRefusal {
+    return (KEY_HOLDER_REFUSALS as readonly string[]).includes(reason) ? (reason as KeyHolderRefusal) : 'other';
+}
 
 /**
  * The judge a verifier is given under `rule`: none under `off`, so the verifier asks none. Under `enforce` it answers
@@ -126,10 +138,12 @@ export function ruledJudge(
         return { got, signatures, judge_ms: Math.max(0, Math.round(Date.now() - started)), timed_out: got === LATE };
     };
 
-    const note = (found: Found[], t: { signatures: number; judge_ms: number; timed_out: boolean }) => {
-        const key_holder = WORST.find((w) => found.includes(w)) ?? 'accepted';
+    const note = (rs: { found: Found; verdict: RuleVerdict }[], t: { signatures: number; judge_ms: number; timed_out: boolean }) => {
+        const key_holder = WORST.find((w) => rs.some((r) => r.found === w)) ?? 'accepted';
+        const refused = new Set(rs.filter((r) => r.found === 'refused').map((r) => refusal(r.verdict.reason)));
+        const refusals = REFUSAL_ORDER.filter((x) => refused.has(x));
         try {
-            log?.({ surface, rule, key_holder, signatures: t.signatures, judge_ms: t.judge_ms, budget_ms: budgetMs, timed_out: t.timed_out });
+            log?.({ surface, rule, key_holder, signatures: t.signatures, judge_ms: t.judge_ms, budget_ms: budgetMs, timed_out: t.timed_out, refusals });
         } catch {
             // A log that fails never changes a verdict.
         }
@@ -138,7 +152,7 @@ export function ruledJudge(
     const one = async (address: string, evidence: RuleEvidence = {}): Promise<RuleVerdict> => {
         const t = await timed(judge ? () => judge(address, evidence) : null, 1);
         const r = read(t.got);
-        note([r.found], t);
+        note([r], t);
         return answer(r);
     };
 
@@ -152,10 +166,7 @@ export function ruledJudge(
             Array.isArray(t.got) && t.got.length === signatures.length
                 ? t.got.map(read)
                 : signatures.map(() => read(undefined));
-        note(
-            rs.map((r) => r.found),
-            t
-        );
+        note(rs, t);
         return rs.map(answer);
     };
     return Object.assign(one, { judgeMany: many });

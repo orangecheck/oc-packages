@@ -975,8 +975,14 @@ reads no environment: the caller passes its own flag value.
     is refused.
   - Under both, `log` gets one line per call: `surface`, `rule`,
     `key_holder` (`accepted`, `refused` or `unread`; for many signatures the
-    worst), `signatures`, `judge_ms`, `budget_ms` and `timed_out`. A line
-    never holds an address.
+    worst), `signatures`, `judge_ms`, `budget_ms`, `timed_out` and
+    `refusals`. `refusals` names each refused signature's reason once, in the
+    order of `KEY_HOLDER_REFUSALS` (`bad_evidence`, `before_takeover`,
+    `orangecheck_held`, `retired`, `unresolved`), with any other reason an
+    inner judge gives as `other` last; it is empty when nothing was refused.
+    `unresolved` is the one reason not about who holds the key: the
+    address's records conflict, or no copy of one verifies (§5). A line never
+    holds an address or any text an inner judge made.
   - It carries `judgeMany` only where the judge does. A wrong count, a
     throw or a slow call leaves every signature unread.
   - A rule that is none of the three, a budget that is not a positive
