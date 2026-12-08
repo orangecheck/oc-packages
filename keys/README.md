@@ -996,6 +996,13 @@ Two cross-checks outside the TypeScript:
   verify BIP-322.
 - `test/fedimint-xcheck/`: Fedimint's own HKDF crate and rust-bip39 print
   the root and client secrets `test/derive.test.ts` pins.
+- `test/fedimint-restore/`: the vectors' 24 words for W, read by Fedimint's
+  own `fedimint-bip39`, `fedimint-client` and `fedimint-client-module` at
+  v0.13.0, and by `fedimint-sdk` 0.1.0, the code `@fedimint/web-sdk` 0.1.0
+  runs in a browser. They give the same root and client secrets, come back
+  whole from every stored form, and reopen the SDK's store; other words over
+  that store are refused. `cargo test --release`; RocksDB's build needs
+  cmake and libclang.
 
 ## §9 The frame's calls
 

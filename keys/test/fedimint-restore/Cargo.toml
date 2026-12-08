@@ -1,0 +1,17 @@
+[package]
+name = "fedimint-restore"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Fedimint's own crates at v0.13.0 (264ebf22) and fedimint-sdk 0.1.0, the code
+# @fedimint/web-sdk 0.1.0 runs as WebAssembly (both tagged at fedimint-sdk 90c2712a).
+[dev-dependencies]
+fedimint-bip39 = "=0.13.0"
+fedimint-client = "=0.13.0"
+fedimint-client-module = "=0.13.0"
+fedimint-core = "=0.13.0"
+fedimint-derive-secret = "=0.13.0"
+fedimint-sdk = "=0.1.0"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
