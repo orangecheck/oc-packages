@@ -18,15 +18,20 @@ import {
     handoverRequest,
     leaveBody,
     lockFinishRequest,
+    phraseFinishRequest,
     readAttempt,
     readFinished,
     readHandoverPoll,
     readLockChange,
     readLockFinished,
+    readSignInCode,
+    readSignInOptions,
     readSignStart,
     readStoredCopy,
     reasonWord,
     sameCopy,
+    signInOptionsRequest,
+    signInVerifyRequest,
 } from '../src/frame';
 import type { LockedCopy } from '../src/lock';
 import { bindingRecord, identitySign, issuerSign } from '../src/records';
@@ -66,6 +71,16 @@ const COPY: LockedCopy = {
     ciphertext: 'c2VhbGVk',
 };
 
+/** The account's phrase copy of I (lockWithPhrase), as lock start sends it. */
+const PHRASE: LockedCopy = {
+    v: 1,
+    method: 'phrase',
+    did_oc: DID,
+    address: ADDRESS,
+    nonce: 'AAAAAAAAAAAAAAAA',
+    ciphertext: 'cGhyYXNl',
+};
+
 describe('the requests', () => {
     it('carry exactly the fields ochk.io reads', () => {
         const request = { record: 'r', address_sig: 'a', nostr_sig: 'n' };
@@ -78,6 +93,9 @@ describe('the requests', () => {
             copy: COPY,
             address_sig: 'sig',
         });
+        expect(phraseFinishRequest(ID, { copy: PHRASE, addressSig: 'sig' })).toEqual({ change_id: ID, copy: PHRASE, address_sig: 'sig' });
+        expect(signInOptionsRequest('c'.repeat(43))).toEqual({ code_challenge: 'c'.repeat(43) });
+        expect(signInVerifyRequest({ id: 'as' })).toEqual({ assertion: { id: 'as' } });
         expect(JSON.parse(leaveBody({ takeover_id: ID }, 't'))).toEqual({ takeover_id: ID, ticket: 't' });
         expect(JSON.parse(leaveBody({ change_id: ID }, 't'))).toEqual({ change_id: ID, ticket: 't' });
     });
@@ -99,6 +117,7 @@ describe('the requests', () => {
             },
             lock: { start: '/api/auth/keys/lock/start', finish: '/api/auth/keys/lock/finish', abandon: '/api/auth/keys/lock/abandon' },
             sign: { ticket: '/api/auth/keys/sign/ticket', start: '/api/auth/keys/sign/start' },
+            signin: { options: '/api/auth/keys/signin/options', verify: '/api/auth/keys/signin/verify' },
         });
     });
 });
@@ -290,6 +309,7 @@ describe('the lock', () => {
                 address: ADDRESS,
                 nonce: c.nonce,
                 copies: [{ id: new TextEncoder().encode('cred-1'), credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: COPY }],
+                phrase: null,
                 create: c.create,
             },
         });
@@ -302,6 +322,70 @@ describe('the lock', () => {
 
     it('is wrong_account for another account’s change', () => {
         expect(readLockChange(change(), { did_oc: DID, address: OTHER })).toEqual({ ok: false, reason: 'wrong_account' });
+    });
+
+    it('reads the phrase copy an add_passkey start sends, for a restore with the 24 words', () => {
+        const c = { ...change(), phrase: { ...PHRASE } };
+        const read = readLockChange(c, EXPECT);
+        expect(read.ok && read.change.phrase).toEqual(PHRASE);
+        // An ochk.io from before the phrase copy sends none: there is none to open.
+        delete c.phrase;
+        const old = readLockChange(c, EXPECT);
+        expect(old.ok && old.change.phrase).toBeNull();
+    });
+
+    /** lock start's answer for phrase_copy: no create, and no phrase copy yet (one per account). */
+    const phraseChange = (): Any => {
+        const c = change();
+        delete c.create;
+        return { ...c, operation: 'phrase_copy' };
+    };
+
+    it('reads phrase_copy’s start only when phrase_copy is asked', () => {
+        const c = phraseChange();
+        expect(readLockChange(c, EXPECT, 'phrase_copy')).toEqual({
+            ok: true,
+            change: {
+                change_id: ID,
+                operation: 'phrase_copy',
+                did_oc: DID,
+                address: ADDRESS,
+                nonce: c.nonce,
+                copies: [{ id: new TextEncoder().encode('cred-1'), credential_id: COPY.credential_id, transports: ['internal', 'hybrid'], copy: COPY }],
+                phrase: null,
+            },
+        });
+        expect(readLockChange(change(), EXPECT, 'phrase_copy')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        expect(readLockChange(c, { did_oc: DID, address: OTHER }, 'phrase_copy')).toEqual({ ok: false, reason: 'wrong_account' });
+    });
+
+    it('is attempt_invalid for a phrase_copy start with create options, which no phrase copy needs', () => {
+        expect(readLockChange({ ...phraseChange(), create: { rp: { id: 'keys.ochk.app' } } }, EXPECT, 'phrase_copy')).toEqual({
+            ok: false,
+            reason: 'attempt_invalid',
+        });
+    });
+
+    const badPhrase: [string, unknown][] = [
+        ['a passkey copy', { ...COPY }],
+        ['a copy of another method, under no credential', { ...PHRASE, method: 'passkey' }],
+        ['a phrase copy of another account', { ...PHRASE, did_oc: 'did:oc:ffffffffffffffffffffffffffffffff' }],
+        ['a phrase copy of another address', { ...PHRASE, address: OTHER }],
+        ['a phrase copy filed under a credential', { ...PHRASE, credential_id: COPY.credential_id }],
+        ['a string', 'x'],
+        ['a list', [PHRASE]],
+    ];
+    for (const [name, phrase] of badPhrase) {
+        it(`is attempt_invalid for a phrase that is ${name}`, () => {
+            expect(readLockChange({ ...change(), phrase }, EXPECT)).toEqual({ ok: false, reason: 'attempt_invalid' });
+            expect(readLockChange({ ...phraseChange(), phrase }, EXPECT, 'phrase_copy')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        });
+    }
+
+    it('reads phrase_copy’s finish as committed, and nothing else', () => {
+        expect(answeredState({ ok: true, state: 'committed' }, 'committed')).toBe(true);
+        expect(answeredState({ ok: true, state: 'copy_stored' }, 'committed')).toBe(false);
+        expect(answeredState(null, 'committed')).toBe(false);
     });
 
     const bent: [string, (c: Any) => void][] = [
@@ -408,6 +492,54 @@ describe('sign', () => {
         for (const v of [undefined, null, 0, 'x', [], [start()], { ...start(), copies: null, get: 1 }]) {
             expect(readSignStart(v, SIGN_EXPECT, 'device_bind')).toEqual({ ok: false, reason: 'attempt_invalid' });
         }
+    });
+});
+
+describe('sign-in with a lock passkey (frame note 7.4)', () => {
+    const CHALLENGE = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+    const TICKET = 'T'.repeat(43);
+    /** signin/options' answer (oc-www lock/signin.ts signInOptions). */
+    const options = (): Any => ({
+        ok: true,
+        ticket: TICKET,
+        expires_in: 300,
+        get: { rpId: 'keys.ochk.app', challenge: toB64url(CHALLENGE), allowCredentials: [], userVerification: 'required', timeout: 60000 },
+    });
+
+    it('reads the options: the ticket, the rp ID and the challenge’s bytes', () => {
+        expect(readSignInOptions(options())).toEqual({ ticket: TICKET, rpId: 'keys.ochk.app', challenge: CHALLENGE, timeout: 60000 });
+        const o = options();
+        delete o.get.timeout;
+        expect(readSignInOptions(o)).toEqual({ ticket: TICKET, rpId: 'keys.ochk.app', challenge: CHALLENGE });
+    });
+
+    const bent: [string, (o: Any) => void][] = [
+        ['no ticket', (o) => delete o.ticket],
+        ['a ticket of 15 characters', (o) => (o.ticket = 'T'.repeat(15))],
+        ['a ticket that is not base64url', (o) => (o.ticket = `${'T'.repeat(42)}=`)],
+        ['no get', (o) => delete o.get],
+        ['no rp ID', (o) => delete o.get.rpId],
+        ['a challenge of 15 bytes', (o) => (o.get.challenge = toB64url(CHALLENGE.slice(0, 15)))],
+        ['a challenge that is not base64url', (o) => (o.get.challenge = '!!!!')],
+    ];
+    for (const [name, bend] of bent) {
+        it(`is null for ${name}`, () => {
+            const o = options();
+            bend(o);
+            expect(readSignInOptions(o)).toBeNull();
+        });
+    }
+
+    it('reads verify’s one-time code, and nothing else', () => {
+        const code = 'c'.repeat(43);
+        expect(readSignInCode({ ok: true, code, expires_in: 60 })).toEqual({ code });
+        for (const v of [{ code: 'c'.repeat(42) }, { code: 'c'.repeat(44) }, { code: `${'c'.repeat(42)}=` }, { code: 7 }, {}, null, 'x']) {
+            expect(readSignInCode(v)).toBeNull();
+        }
+    });
+
+    it('never throws on what JSON.parse could give', () => {
+        for (const v of [undefined, null, 0, 'x', [], [options()], { ...options(), get: 1 }]) expect(readSignInOptions(v)).toBeNull();
     });
 });
 

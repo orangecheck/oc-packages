@@ -51,17 +51,31 @@ export {
     handoverRequest,
     leaveBody,
     lockFinishRequest,
+    phraseFinishRequest,
     readAttempt,
     readFinished,
     readHandoverPoll,
     readLockChange,
     readLockFinished,
+    readSignInCode,
+    readSignInOptions,
     readSignStart,
     readStoredCopy,
     reasonWord,
     sameCopy,
+    signInOptionsRequest,
+    signInVerifyRequest,
 } from './frame';
-export type { AttemptFailure, FrameAttempt, FrameLockChange, FrameSignStart, HandoverPoll, LockChangeCopy } from './frame';
+export type {
+    AttemptFailure,
+    FrameAttempt,
+    FrameLockChange,
+    FrameSignInOptions,
+    FrameSignStart,
+    HandoverPoll,
+    LockChangeCopy,
+    LockOperation,
+} from './frame';
 export { addressSigned, handoversReached, ISSUER_TAG, keyHolderJudge } from './judge';
 export type { KeyHolderJudge, KeyHolderJudgeOptions, KeyHolderJudges, KeyHolderSource } from './judge';
 export { JOB_TEXT_V1, jobText, OPENER_REQUEST_V1, RESEAL_TEXT_V1, requestText, resealJobText } from './opener';

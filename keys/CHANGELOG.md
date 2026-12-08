@@ -8,6 +8,22 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-08
+
+### Added
+
+- **The frame's recovery phrase and sign-in calls** (README §9). The key
+  frame makes the phrase copy, restores with the 24 words and signs in with a
+  lock passkey over routes ochk.io already serves, and reads each answer here.
+  - `readLockChange` takes the operation it expects (`add_passkey` by
+    default, or `phrase_copy`) and reads the phrase copy lock start sends, or
+    null. A change of another operation is `attempt_invalid`, as before.
+  - `phraseFinishRequest` builds phrase_copy's finish, and
+    `answeredState(v, 'committed')` reads it.
+  - `FRAME_ROUTES.signin` names the options and verify routes;
+    `signInOptionsRequest`, `readSignInOptions`, `signInVerifyRequest` and
+    `readSignInCode` build and read them.
+
 ## [0.6.0] — 2026-12-08
 
 ### Added
