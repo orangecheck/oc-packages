@@ -8,6 +8,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-08
+
+### Added
+
+- **Each key-holder line names why the judge refused** (README §10). The
+  line `ruledJudge` logs gains `refusals`: each refused signature's reason
+  once, in the order of the new `KEY_HOLDER_REFUSALS` export, with any other
+  reason an inner judge gives as `other`. A host can now tell a refusal
+  enforce should make from one it should not before it turns enforce on.
+
 ## [0.5.0] — 2026-12-05
 
 ### Added

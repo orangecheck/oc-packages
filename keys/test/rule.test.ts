@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { keyHolderRule, ruledJudge, type KeyHolderRuleLine } from '../src/rule';
+import { KEY_HOLDER_REFUSALS, keyHolderRule, ruledJudge, type KeyHolderRuleLine } from '../src/rule';
 
 const ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 const HELD = { accept: false, reason: 'orangecheck_held' } as const;
@@ -110,7 +110,7 @@ describe('ruledJudge', () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(await answer).toEqual(UNREAD);
         expect(got).toEqual([
-            { surface: 'slow', rule: 'enforce', key_holder: 'unread', signatures: 1, judge_ms: 3000, budget_ms: 3000, timed_out: true },
+            { surface: 'slow', rule: 'enforce', key_holder: 'unread', signatures: 1, judge_ms: 3000, budget_ms: 3000, timed_out: true, refusals: [] },
         ]);
         const fast = ruledJudge('enforce', answers(HELD), { budgetMs: 3000, surface: 'fast' })!;
         expect(await fast(ADDRESS)).toEqual(HELD);
@@ -151,20 +151,39 @@ describe('ruledJudge', () => {
             await ruledJudge(rule, answers(v), { budgetMs: 3000, surface: 'attest_verify', log })!(ADDRESS);
         }
         await ruledJudge('enforce', null, { budgetMs: 3000, surface: 'attest_verify', log })!(ADDRESS);
-        expect(got.map((l) => [l.rule, l.key_holder])).toEqual([
-            ['report', 'refused'],
-            ['report', 'accepted'],
-            ['enforce', 'unread'],
-            ['enforce', 'accepted'],
-            ['enforce', 'unread'],
+        expect(got.map((l) => [l.rule, l.key_holder, l.refusals])).toEqual([
+            ['report', 'refused', ['orangecheck_held']],
+            ['report', 'accepted', []],
+            ['enforce', 'unread', []],
+            ['enforce', 'accepted', []],
+            ['enforce', 'unread', []],
         ]);
         for (const l of got) {
             expect(Object.keys(l).sort()).toEqual(
-                ['budget_ms', 'judge_ms', 'key_holder', 'rule', 'signatures', 'surface', 'timed_out'].sort()
+                ['budget_ms', 'judge_ms', 'key_holder', 'refusals', 'rule', 'signatures', 'surface', 'timed_out'].sort()
             );
             expect(l).toMatchObject({ surface: 'attest_verify', signatures: 1, budget_ms: 3000, timed_out: false });
             expect(Number.isInteger(l.judge_ms) && l.judge_ms >= 0).toBe(true);
         }
+        expect(JSON.stringify(got)).not.toContain(ADDRESS);
+    });
+
+    it("logs each of the judge's refusal reasons as given, and any other as other, never its text", async () => {
+        expect(KEY_HOLDER_REFUSALS).toEqual(['bad_evidence', 'before_takeover', 'orangecheck_held', 'retired', 'unresolved']);
+        const { got, log } = lines();
+        for (const reason of KEY_HOLDER_REFUSALS) {
+            await ruledJudge('report', answers({ accept: false, reason }), { budgetMs: 3000, surface: 's', log })!(ADDRESS);
+        }
+        for (const reason of [ADDRESS, 'not_enforced', 'Retired', '']) {
+            await ruledJudge('enforce', answers({ accept: false, reason }), { budgetMs: 3000, surface: 's', log })!(ADDRESS);
+        }
+        expect(got.map((l) => [l.key_holder, l.refusals])).toEqual([
+            ...KEY_HOLDER_REFUSALS.map((r) => ['refused', [r]]),
+            ['refused', ['other']],
+            ['refused', ['other']],
+            ['refused', ['other']],
+            ['refused', ['other']],
+        ]);
         expect(JSON.stringify(got)).not.toContain(ADDRESS);
     });
 
@@ -232,6 +251,27 @@ describe("ruledJudge's judgeMany", () => {
         expect(judgeMany).toHaveBeenCalledWith(sigs);
         expect(got).toHaveLength(1);
         expect(got[0]).toMatchObject({ surface: 'vote_tally', rule: 'enforce', key_holder: 'refused', signatures: 3, timed_out: false });
+        expect(got[0]!.refusals).toEqual(['orangecheck_held']);
+    });
+
+    it("logs the call's refusal reasons once each, in order, with other last and no unread or acceptance", async () => {
+        const { got, log } = lines();
+        const retired = { accept: false, reason: 'retired' };
+        const unresolved = { accept: false, reason: 'unresolved' };
+        const odd = { accept: false, reason: 'bc1qaddress2' };
+        const five = [odd, unresolved, PARTIAL, retired, UNREAD];
+        const sigs5 = five.map((_, i) => ({ address: `bc1qaddress${i}` }));
+        await ruledJudge('report', many([...five]).judge, { budgetMs: 1000, surface: 'vote_tally', log })!.judgeMany!(sigs5);
+        await ruledJudge('report', many([retired, retired, PARTIAL]).judge, { budgetMs: 1000, surface: 't', log })!.judgeMany!(sigs);
+        await ruledJudge('report', many([UNREAD, PARTIAL, PARTIAL]).judge, { budgetMs: 1000, surface: 't', log })!.judgeMany!(sigs);
+        await ruledJudge('report', many([PARTIAL]).judge, { budgetMs: 1000, surface: 't', log })!.judgeMany!(sigs);
+        expect(got.map((l) => [l.key_holder, l.refusals])).toEqual([
+            ['refused', ['retired', 'unresolved', 'other']],
+            ['refused', ['retired']],
+            ['unread', []],
+            ['unread', []],
+        ]);
+        expect(JSON.stringify(got)).not.toContain('bc1qaddress');
     });
 
     it('under enforce, answers every one unread for a throw, the wrong count, or a slow call', async () => {

@@ -139,7 +139,7 @@ describe('the package root', () => {
 
     it('keeps the host rule off the root: @orangecheck/keys/rule exports exactly this list', () => {
         expect(root).not.toHaveProperty('ruledJudge');
-        expect(Object.keys(rule).sort()).toEqual(['keyHolderRule', 'ruledJudge']);
+        expect(Object.keys(rule).sort()).toEqual(['KEY_HOLDER_REFUSALS', 'keyHolderRule', 'ruledJudge']);
     });
 
     it('keeps the site judge off the root: @orangecheck/keys/host exports exactly this list', () => {
