@@ -319,6 +319,8 @@ describe('the signed fields of v2', () => {
         ['identity_key last', { ...noKey, v: 2, identity_key: hk }],
         ['identity_key under version 1', { ...held, v: 1 }],
         ['version 3', { ...held, v: 3 }],
+        // v1's fields, so the version is all that refuses it.
+        ['version 3 with v1 fields', { ...noKey, v: 3 }],
         ['identity_key a string', withKey(held, 'bc1q')],
         ['identity_key a list', withKey(held, [])],
         ['key fields out of order', withKey(held, { key_holder: hk.key_holder, ...hk })],
@@ -335,6 +337,8 @@ describe('the signed fields of v2', () => {
         ['an address in capitals', withKey(held, { ...hk, address: String(hk.address).toUpperCase() })],
         ['an address that is a number', withKey(held, { ...hk, address: 1 })],
         ['a legacy address', withKey(held, { ...hk, address: '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2' })],
+        // Lowercase bech32 of another chain, so only the prefix refuses it.
+        ['another chain\'s address', withKey(held, { ...hk, address: 'ltc1qw508d6qejxtdg4y5r3zarvary0c5xw7kgmn4n9' })],
     ])('refuses %s as malformed', async (_n, fields) => {
         const { keys, statement } = await signed(fields as Record<string, unknown>);
         expect(await verifyBalanceStatement(statement, keys)).toMatchObject({
