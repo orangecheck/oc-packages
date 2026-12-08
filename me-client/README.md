@@ -314,6 +314,28 @@ Start a session only from `valid`. It means what a request through `withOcAuth` 
 
 `invalid` names why: `invalid_grant` (start again), `session_ended`, or `bond_required` with `need`, `have` and `back_url`, as the adapters' 403 carries them. `unavailable` is an outage (`revocations_unavailable` and `bond_policy_unavailable` among them), so answer it 503. Each code works once, whatever the answer. Turn native sign-in on for your project on ochk.app, under **Sign-in → Sign in from apps**; the app's half, with a Godot example, is at ochk.io/docs/integration/native-sign-in.
 
+## Check a balance statement
+
+A person signed in on ochk.app can keep a signed copy of their balance: what
+orangecheck's ledger records for them at a named Bitcoin block. It is not a claim
+on funds and not a proof of reserves. Anyone can check one offline:
+
+```ts
+import { verifyBalanceStatement, statementMatchesLedger } from '@orangecheck/me-client';
+
+const keys = await (await fetch('https://me.ochk.io/.well-known/oc-envelope-jwks.json')).json();
+const result = await verifyBalanceStatement(saved.statement, keys);
+if (result.ok) {
+    console.log(result.statement.balance_sats, 'at block', result.statement.as_of_height);
+    // With the ledger saved beside it, the figures must agree.
+    console.log(await statementMatchesLedger(result.statement, saved.ledger));
+}
+```
+
+The saved file carries the key that signed it (`key`), so
+`verifyBalanceStatement(saved.statement, [saved.key])` needs no fetch once you
+trust that key.
+
 ## Keep your own login: OC Connect
 
 A site that keeps its own login (Auth0, Clerk, NextAuth, email and password) makes an orangecheck account for its user from its backend. Your Connect API key is on ochk.app, under your project's **Sign-in → Your own login**. Server only: import these only from code that never reaches a client bundle. They refuse to run where there is a `document`, which catches the commonest slip but is not a guard (a browser Web Worker has none).

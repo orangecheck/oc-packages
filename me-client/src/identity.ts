@@ -69,7 +69,7 @@ export interface ActivityVerifyResult {
     checks: ActivityVerifyCheck[];
 }
 
-interface OcEnvelopePublicJwk {
+export interface OcEnvelopePublicJwk {
     kty: 'OKP';
     crv: 'Ed25519';
     x: string;
@@ -96,7 +96,7 @@ export interface VerifyActivityOptions {
     now?: Date;
 }
 
-type AuthKey = CryptoKey | KeyObject;
+export type AuthKey = CryptoKey | KeyObject;
 
 interface JwksCacheEntry {
     /** kid → key. A Map, so a kid is only ever one of the set's own entries. */
@@ -151,7 +151,7 @@ async function fetchEnvelopeJwks(
     return p;
 }
 
-function hexToBytes(hex: string): Uint8Array | null {
+export function hexToBytes(hex: string): Uint8Array | null {
     if (typeof hex !== 'string') return null;
     const s = hex.trim();
     if (s.length === 0 || s.length % 2 !== 0) return null;
@@ -164,7 +164,7 @@ function hexToBytes(hex: string): Uint8Array | null {
     return out;
 }
 
-function base64ToBytes(b64: string): Uint8Array | null {
+export function base64ToBytes(b64: string): Uint8Array | null {
     try {
         const bin =
             typeof atob === 'function'
@@ -178,13 +178,13 @@ function base64ToBytes(b64: string): Uint8Array | null {
     }
 }
 
-function bytesToHex(bytes: Uint8Array): string {
+export function bytesToHex(bytes: Uint8Array): string {
     let out = '';
     for (const b of bytes) out += b.toString(16).padStart(2, '0');
     return out;
 }
 
-async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
+export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
     const subtle =
         typeof globalThis.crypto !== 'undefined' && globalThis.crypto.subtle
             ? globalThis.crypto.subtle
@@ -202,7 +202,7 @@ function toArrayBuffer(view: Uint8Array): ArrayBuffer {
     return buf;
 }
 
-async function verifyEd25519(
+export async function verifyEd25519(
     key: AuthKey,
     sig: Uint8Array,
     msg: Uint8Array

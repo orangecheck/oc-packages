@@ -86,6 +86,19 @@ export {
     verifyActivityAttestation,
     refreshEnvelopeJwks,
 } from './identity';
+export {
+    balance,
+    verifyBalanceStatement,
+    statementMatchesLedger,
+    BALANCE_STATEMENT_TEXT,
+} from './balance';
+export type {
+    BalanceStatement,
+    BalanceStatementRefusal,
+    BalanceStatementResult,
+    LedgerExportLike,
+    WrappedBalanceStatement,
+} from './balance';
 export type {
     ActivityAttestation,
     ActivityAttestationBundle,
@@ -175,12 +188,14 @@ import { federations } from './federations';
 import { scope } from './scope';
 import { family } from './family';
 import { identity } from './identity';
+import { balance } from './balance';
 
 /** Convenience namespace mirroring the public API surface in /integrate
  *  code samples — `oc.session.create()`, `oc.payment.authorize()`,
  *  `oc.event.fire()`, `oc.config.validate()`, `oc.webhook.verify()`,
  *  `oc.federations.live()`, `oc.scope.granted()` / `oc.scope.request()`,
- *  `oc.family.scopes()`, `oc.identity.verifyActivityAttestation()`. */
+ *  `oc.family.scopes()`, `oc.identity.verifyActivityAttestation()`,
+ *  `oc.balance.verifyBalanceStatement()`. */
 export const oc = {
     session,
     payment,
@@ -191,4 +206,5 @@ export const oc = {
     scope,
     family,
     identity,
+    balance,
 };

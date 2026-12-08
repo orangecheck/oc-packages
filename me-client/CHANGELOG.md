@@ -10,6 +10,20 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.69.0] — 2026-12-08
+
+### Added
+
+- `verifyBalanceStatement(statement, keys)` (also `oc.balance.verifyBalanceStatement`):
+  checks a signed balance statement from me.ochk.io (`oc-me-balance` v1, served by
+  `GET /api/me/balance/statement`) offline, against envelope keys you pass. It
+  fetches nothing and never throws; a refusal names one of `malformed`,
+  `not_canonical`, `id_mismatch`, `unknown_kid` or `bad_signature`.
+- `statementMatchesLedger(statement, ledgerExport)`: whether a verified statement
+  and the ledger export made with it agree, naming each field that does not.
+- `test-vectors/balance-statement.json`, made by me.ochk.io's own signer with a
+  vector-only key: three statements that verify and one for each refusal.
+
 ## [0.68.0] — 2026-12-04
 
 ### Changed
