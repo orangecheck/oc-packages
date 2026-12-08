@@ -29,12 +29,19 @@ export const FRAME_ROUTES = {
         ticket: '/api/auth/keys/sign/ticket',
         start: '/api/auth/keys/sign/start',
     },
+    // Sign-in with a lock passkey, framed on ochk.app's /signin: options take no ticket, verify takes theirs.
+    signin: {
+        options: '/api/auth/keys/signin/options',
+        verify: '/api/auth/keys/signin/verify',
+    },
 } as const;
 
 /** The fewest bytes a finish challenge may have. */
 export const FINISH_CHALLENGE_MIN = 16;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const B64URL_43 = /^[A-Za-z0-9_-]{43}$/;
+const TICKET = /^[A-Za-z0-9_-]{16,512}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const WORD = /^[a-z][a-z0-9_]{0,63}$/;
 
@@ -74,6 +81,21 @@ export function lockFinishRequest(
     b: { registration: unknown; copy: LockedCopy; addressSig: string }
 ) {
     return { change_id: changeId, registration: b.registration, copy: b.copy, address_sig: b.addressSig };
+}
+
+/** POST lock finish for phrase_copy: the copy of I locked under W, and the authorize signature. */
+export function phraseFinishRequest(changeId: string, b: { copy: LockedCopy; addressSig: string }) {
+    return { change_id: changeId, copy: b.copy, address_sig: b.addressSig };
+}
+
+/** POST signin options: ochk.app's PKCE S256 challenge, which the one-time code redeems only with its verifier. */
+export function signInOptionsRequest(codeChallenge: string) {
+    return { code_challenge: codeChallenge };
+}
+
+/** POST signin verify, under the options' ticket: the assertion (WebAuthn JSON). */
+export function signInVerifyRequest(assertion: unknown) {
+    return { assertion };
 }
 
 /** An abandon's body, sent as text/plain: the attempt or change, and the ticket. */
@@ -151,7 +173,7 @@ export function readAttempt(
 }
 
 /** What a POST handover or a PUT copy answers when ochk.io took it: the state it moved to. */
-export function answeredState(v: unknown, state: 'awaiting_handover' | 'copy_stored'): boolean {
+export function answeredState(v: unknown, state: 'awaiting_handover' | 'copy_stored' | 'committed'): boolean {
     return isObject(v) && v.state === state;
 }
 
@@ -214,15 +236,20 @@ export interface LockChangeCopy {
     copy: LockedCopy;
 }
 
-/** What lock start answers for add_passkey, read. */
+/** The changes lock start opens: a passkey added (a restore with the phrase too), or the phrase copy made. */
+export type LockOperation = 'add_passkey' | 'phrase_copy';
+
+/** What lock start answers, read. */
 export interface FrameLockChange {
     change_id: string;
-    operation: 'add_passkey';
+    operation: LockOperation;
     did_oc: string;
     address: string;
     nonce: string;
     copies: LockChangeCopy[];
-    /** The new passkey's creation options (WebAuthn JSON), when ochk.io sent them. */
+    /** The account's phrase copy of I, which the 24 words open; null when it has none. */
+    phrase: LockedCopy | null;
+    /** The new passkey's creation options (WebAuthn JSON), when ochk.io sent them; never for phrase_copy. */
     create?: Record<string, unknown>;
 }
 
@@ -249,32 +276,74 @@ function readCopies(list: unknown, didOc: string, address: string): LockChangeCo
     return copies;
 }
 
-/** Reads lock start's answer for add_passkey: its account, nonce and each live passkey's copy. */
+/** The phrase copy as lock start sends it: null for none, else a phrase copy of this account under no credential. */
+function readPhraseCopy(v: unknown, didOc: string, address: string): LockedCopy | null | undefined {
+    if (v === undefined || v === null) return null;
+    if (!isObject(v) || v.method !== 'phrase' || v.did_oc !== didOc || v.address !== address) return undefined;
+    if (v.credential_id !== undefined) return undefined;
+    return v as unknown as LockedCopy;
+}
+
+/**
+ * Reads lock start's answer for the change `operation` names: its account, nonce, each live passkey's copy and the
+ * phrase copy. A change of another operation than the one asked is `attempt_invalid`.
+ */
 export function readLockChange(
     v: unknown,
-    expect: { did_oc: string; address: string }
+    expect: { did_oc: string; address: string },
+    operation: LockOperation = 'add_passkey'
 ): { ok: true; change: FrameLockChange } | { ok: false; reason: AttemptFailure } {
     const bad = { ok: false as const, reason: 'attempt_invalid' as const };
     if (!isObject(v)) return bad;
     if (typeof v.change_id !== 'string' || !UUID.test(v.change_id)) return bad;
-    if (v.operation !== 'add_passkey' || !isDidOc(v.did_oc) || !isMainnetP2wpkh(v.address)) return bad;
+    if (v.operation !== operation || !isDidOc(v.did_oc) || !isMainnetP2wpkh(v.address)) return bad;
     if (v.did_oc !== expect.did_oc || v.address !== expect.address) return { ok: false, reason: 'wrong_account' };
     if (typeof v.nonce !== 'string' || !HEX64.test(v.nonce)) return bad;
-    if (v.create !== undefined && !isObject(v.create)) return bad;
+    if (v.create !== undefined && (operation !== 'add_passkey' || !isObject(v.create))) return bad;
     const copies = readCopies(v.copies, v.did_oc, v.address);
     if (!copies) return bad;
+    const phrase = readPhraseCopy(v.phrase, v.did_oc, v.address);
+    if (phrase === undefined) return bad;
     return {
         ok: true,
         change: {
             change_id: v.change_id,
-            operation: 'add_passkey',
+            operation,
             did_oc: v.did_oc,
             address: v.address,
             nonce: v.nonce,
             copies,
+            phrase,
             ...(v.create === undefined ? {} : { create: v.create as Record<string, unknown> }),
         },
     };
+}
+
+/** What signin options answers, read: the verify's ticket, and the get()'s rp ID and challenge. */
+export interface FrameSignInOptions {
+    ticket: string;
+    /** The rp ID ochk.io verifies against, which must be the frame's own host. */
+    rpId: string;
+    challenge: Uint8Array;
+    timeout?: number;
+}
+
+/** Reads signin options' answer, or null. The frame sets everything else the get() asks itself. */
+export function readSignInOptions(v: unknown): FrameSignInOptions | null {
+    if (!isObject(v) || typeof v.ticket !== 'string' || !TICKET.test(v.ticket) || !isObject(v.get)) return null;
+    const get = v.get;
+    if (typeof get.rpId !== 'string' || get.rpId.length === 0) return null;
+    const challenge = typeof get.challenge === 'string' ? fromB64url(get.challenge) : null;
+    if (!challenge || challenge.length < FINISH_CHALLENGE_MIN) return null;
+    const t = get.timeout;
+    const timeout = typeof t === 'number' && Number.isSafeInteger(t) && t > 0 ? t : undefined;
+    return { ticket: v.ticket, rpId: get.rpId, challenge, ...(timeout ? { timeout } : {}) };
+}
+
+/** Reads signin verify's answer: the one-time code for ochk.app (32 bytes, base64url), or null. */
+export function readSignInCode(v: unknown): { code: string } | null {
+    if (!isObject(v) || typeof v.code !== 'string' || !B64URL_43.test(v.code)) return null;
+    return { code: v.code };
 }
 
 /** What sign start answers, read: the ticket spent, for this account, purpose and opener. */

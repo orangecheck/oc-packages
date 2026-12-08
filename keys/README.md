@@ -936,9 +936,12 @@ a field renamed on one side fails the other's tests.
 | GET `takeover.copy` (`attemptPath`) | none | `readStoredCopy`: `copy`, field by field the copy sent; `get.challenge`, base64url of 16 bytes or more (`FINISH_CHALLENGE_MIN`); `get.timeout` |
 | POST `takeover.finish` | `finishRequest`: `takeover_id`, `assertion`, `request` `{ record, address_sig, nostr_sig }` | `readFinished`: `state: 'taken_over'`, `record_published` (a boolean) |
 | POST `takeover.abandon` | `leaveBody({ takeover_id }, ticket)` | none |
-| POST `lock.start` | `{}` | `readLockChange`: `change_id` (uuid), `operation: 'add_passkey'`, `did_oc`, `address`, `nonce` (64 hex), `copies` `[{ credential_id, transports?, copy }]`, `create?` |
-| POST `lock.finish` | `lockFinishRequest`: `change_id`, `registration`, `copy`, `address_sig` | `readLockFinished`: `state: 'committed'`, `credential_id` (the passkey sent), `another_device` (a boolean) |
+| POST `lock.start` | `{}` | `readLockChange(v, expect, operation)`: `change_id` (uuid), `operation` (the one asked: `add_passkey`, the default, or `phrase_copy`), `did_oc`, `address`, `nonce` (64 hex), `copies` `[{ credential_id, transports?, copy }]`, `phrase` (the phrase copy, or null), `create?` (add_passkey only) |
+| POST `lock.finish`, add_passkey | `lockFinishRequest`: `change_id`, `registration`, `copy`, `address_sig` | `readLockFinished`: `state: 'committed'`, `credential_id` (the passkey sent), `another_device` (a boolean) |
+| POST `lock.finish`, phrase_copy | `phraseFinishRequest`: `change_id`, `copy` (the phrase copy), `address_sig` | `answeredState(v, 'committed')` |
 | POST `lock.abandon` | `leaveBody({ change_id }, ticket)` | none |
+| POST `signin.options`, no ticket | `signInOptionsRequest`: `code_challenge` (ochk.app's PKCE S256 challenge) | `readSignInOptions`: `ticket`, `get.rpId`, `get.challenge` (base64url of 16 bytes or more), `get.timeout` |
+| POST `signin.verify`, the options' ticket | `signInVerifyRequest`: `assertion` | `readSignInCode`: `code`, 43 characters of base64url |
 
 `readAttempt` and `readLockChange` answer `wrong_account` for a well-formed
 answer about another account than the one the frame expects, and
@@ -948,7 +951,11 @@ address and Nostr key, its since block at or below the attempt's, and
 signed by the attempt's issuer and by the address. The issuer's terms and the
 header chain are ochk.io's to check, at finish (§7). `readLockChange` takes
 only passkey copies of this account and address, each under its own
-credential id. `readStoredCopy` answers `copy_invalid` for a copy that differs
+credential id, and a phrase copy only of this account and address, under no
+credential. A restore with the 24 words is an `add_passkey` change that opens
+the phrase copy instead of a passkey's. Sign-in opens no key: the frame checks
+that `rpId` is its own host, and hands the code to ochk.app, whose server
+redeems it with the PKCE verifier. `readStoredCopy` answers `copy_invalid` for a copy that differs
 from the one sent in any field, and `attempt_invalid` for a challenge it
 cannot use.
 
