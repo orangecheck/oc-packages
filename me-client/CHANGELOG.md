@@ -30,7 +30,8 @@ this file tracks the package's TS / Node / runtime API surface.
   same words for them. A sign-in is kept with the API it was made for (`api`,
   read as `https://me.ochk.io` when a record has none), and a session for
   another API refuses `accessToken()` and `fetch()` with `sign_in_again`
-  before anything is sent; `status()` names that API as `madeFor`. No other
+  before anything is sent, and so does a renewal that finds such a sign-in
+  kept in its place; `status()` names that API as `madeFor`. No other
   entry point imports it or any Node module.
 - `CLI_SCOPES`, `CLI_SCOPE_WORDS`, `cliScopeWords` and the `CliScope` type
   from the main entry too, which a browser can load: a page that lists

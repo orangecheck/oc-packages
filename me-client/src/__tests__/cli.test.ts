@@ -364,7 +364,7 @@ describe('the API a sign-in was made for', () => {
             const e = await refusal(call);
             expect(e.reason).toBe('sign_in_again');
             expect(e.message).toBe(
-                `The sign-in kept here was made for ${issuer.origin}, not http://127.0.0.1:9, so nothing was sent. Sign in again with --api http://127.0.0.1:9 to use it.`
+                `The sign-in kept here was made for ${issuer.origin}, not http://127.0.0.1:9, so it was not sent. Sign in again for http://127.0.0.1:9 to use it.`
             );
         }
         expect(issuer.refreshes).toBe(0);
@@ -372,6 +372,37 @@ describe('the API a sign-in was made for', () => {
         expect(await other.status()).toMatchObject({ signedIn: true, api: 'http://127.0.0.1:9', madeFor: issuer.origin });
         expect((await session().status()).madeFor).toBe(issuer.origin);
         expect((await session().fetch('/api/me/projects')).status).toBe(200);
+    });
+
+    it('a renewal reads the kept sign-in again and sends none made for another API', async () => {
+        await signIn();
+        const path = await keptFile();
+        const mine = await fs.readFile(path, 'utf8');
+        const first = (JSON.parse(mine) as { access_token: string }).access_token;
+        // Another process signs in for another API while this one has a call out.
+        await signIn(session({ api: 'http://127.0.0.1:9' }));
+        const theirs = await fs.readFile(path, 'utf8');
+        const second = (JSON.parse(theirs) as { access_token: string }).access_token;
+        await fs.writeFile(path, mine);
+        issuer.refuseOnce.add(first);
+        let swapped = false;
+        const s = session({
+            fetch: async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+                if (!swapped && String(input).endsWith('/api/me/projects')) {
+                    swapped = true;
+                    await fs.writeFile(path, theirs);
+                }
+                return fetch(input, init);
+            },
+        });
+        const e = await refusal(s.fetch('/api/me/projects'));
+        expect(e.reason).toBe('sign_in_again');
+        expect(e.message).toBe(
+            `The sign-in kept here was made for http://127.0.0.1:9, not ${issuer.origin}, so it was not sent. Sign in again for ${issuer.origin} to use it.`
+        );
+        expect(issuer.apiCalls.map((c) => c.auth)).toEqual([`Bearer ${first}`]);
+        expect(await fs.readFile(path, 'utf8')).toBe(theirs);
+        expect(second).not.toBe(first);
     });
 
     it("reads a sign-in kept without one as the default API's, and one it cannot read as no sign-in", async () => {
