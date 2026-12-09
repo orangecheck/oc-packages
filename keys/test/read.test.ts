@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { schnorr } from '@noble/curves/secp256k1';
 import { addressFromPrivateKey } from '@orangecheck/bip322';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
-import { getEventHash, matchFilter, type Filter, type NostrEvent } from '@orangecheck/nostr-core';
+import { getEventHash, matchFilter, MIN_PAGE, type Filter, type NostrEvent } from '@orangecheck/nostr-core';
 import { base64Encode, blockHashOf, serializeTimestamp, type BlockHeaderSource } from '@orangecheck/stamp-ots';
 
 import { ISSUER_TAG, keyHolderJudge } from '../src/judge';
@@ -303,5 +303,111 @@ describe('relaySource', () => {
         const short = relaySource({ headers: { getHeaderAt: async () => new Uint8Array(79) }, relays: RELAYS, query: relaysHolding([]) });
         expect(await short.blockHash(5)).toBeUndefined();
         await expect(Promise.resolve(src.blockHash(6))).rejects.toThrow('explorer down');
+    });
+});
+
+describe('relaySource page sizes', () => {
+    const ks02 = byId('ks02');
+    const input = ks02.input ?? ks02.cases[0].input;
+    const tag = D_TAG_PREFIX + input.address;
+
+    it("asks each relay's page size once, as the read starts, before any relay has answered", async () => {
+        const { events, roots } = served(tag, input.lookup.records);
+        const { headers } = chainOf(roots);
+        let open!: () => void;
+        const gate = new Promise<void>((r) => (open = r));
+        const held = relaysHolding(events);
+        const query = async (f: Filter, relays: readonly string[]) => {
+            await gate;
+            return held(f, relays);
+        };
+        const asked: string[] = [];
+        const maxLimit = async (relay: string) => {
+            asked.push(relay);
+            return 500;
+        };
+        const read = relaySource({ headers, relays: RELAYS, query, maxLimit }).read(tag);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(asked).toEqual(RELAYS);
+        open();
+        expect((await read).complete).toBe(true);
+        expect(asked).toEqual(RELAYS);
+    });
+
+    it('cuts off a relay that sent the tag and declares a page size under MIN_PAGE, so two such leave it short of the floor', async () => {
+        const { events, roots } = served(tag, input.lookup.records);
+        const { headers } = chainOf(roots);
+        const at = (small: string[]) =>
+            relaySource({ headers, relays: RELAYS, query: relaysHolding(events), maxLimit: async (u) => (small.includes(u) ? MIN_PAGE - 1 : MIN_PAGE) }).read(tag);
+        expect((await at(RELAYS.slice(0, 1))).complete).toBe(true);
+        expect((await at(RELAYS.slice(0, 2))).complete).toBe(false);
+    });
+
+    it('takes a page size that fails as none declared, and leaves no rejection unheard, even for a relay that never answers', async () => {
+        const { events, roots } = served(tag, input.lookup.records);
+        const { headers } = chainOf(roots);
+        const unheard: unknown[] = [];
+        const hear = (e: unknown) => unheard.push(e);
+        process.on('unhandledRejection', hear);
+        try {
+            const maxLimit = async (): Promise<number | undefined> => {
+                throw new Error('NIP-11 down');
+            };
+            const held = relaysHolding(events);
+            // The first relay answers nothing at all, so the read never asks its page size again.
+            const query = async (f: Filter, relays: readonly string[]) => {
+                await new Promise((r) => setTimeout(r, 5));
+                return relays[0] === RELAYS[0] ? { events: [] } : held(f, relays);
+            };
+            const lookup = await relaySource({ headers, relays: RELAYS, query, maxLimit }).read(tag);
+            expect(lookup.complete).toBe(true);
+            await new Promise((r) => setTimeout(r, 10));
+            expect(unheard).toEqual([]);
+        } finally {
+            process.off('unhandledRejection', hear);
+        }
+    });
+
+    it("reads no NIP-11 document for a pool of your own given no maxLimit, as readRelays doesn't", async () => {
+        const { events, roots } = served(tag, input.lookup.records);
+        const { headers } = chainOf(roots);
+        const fetch = vi.fn(async () => new Response('{}'));
+        vi.stubGlobal('fetch', fetch);
+        try {
+            expect((await relaySource({ headers, relays: RELAYS, query: relaysHolding(events) }).read(tag)).complete).toBe(true);
+            expect(fetch).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("asks each relay's NIP-11 document before opening any socket when it reads the relays itself", async () => {
+        // relayMaxLimit keeps a page size for the process, so these relays are this test's own.
+        const relays = RELAYS.map((u) => u.replace('.example', '-nip11.example'));
+        const log: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                log.push('nip11 ' + url);
+                return new Response(JSON.stringify({ limitation: { max_limit: 500 } }));
+            }),
+        );
+        vi.stubGlobal(
+            'WebSocket',
+            class {
+                constructor(url: string) {
+                    log.push('socket ' + url);
+                    throw new Error('no network in tests');
+                }
+            },
+        );
+        try {
+            const lookup = await relaySource({ headers: chainOf({}).headers, relays, timeoutMs: 200 }).read(tag);
+            expect(lookup.complete).toBe(false);
+            expect(log.slice(0, relays.length)).toEqual(relays.map((u) => 'nip11 ' + u.replace('wss:', 'https:')));
+            expect(log.filter((l) => l.startsWith('socket ')).length).toBeGreaterThanOrEqual(relays.length);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
