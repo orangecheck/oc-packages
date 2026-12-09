@@ -425,7 +425,7 @@ describe('a relay the caller names is asked its NIP-11 page; the default relays 
         expect(read.events.some((e) => e.id === sibling.id)).toBe(true);
     }, 10_000);
     it('a default relay is not asked however its URL is written, and a named one is asked at its own path', async () => {
-        const relays = ['wss://relay.damus.io/', 'wss://NOS.lol', 'wss://pathed.example/nostr', 'wss://pathed.example'];
+        const relays = ['wss://relay.primal.net/', 'wss://NOS.lol', 'wss://pathed.example/nostr', 'wss://pathed.example'];
         hold(relays, [mine]);
         await readByAddress(ADDR, relays);
         expect(nip11.map((g) => g.url).sort()).toEqual(['https://pathed.example', 'https://pathed.example/nostr']);
