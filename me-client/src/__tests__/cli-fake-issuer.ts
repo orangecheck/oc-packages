@@ -29,6 +29,10 @@ export interface FakeIssuer {
     refuseOnce: Set<string>;
     /** API paths that need a confirmation only ochk.app can ask for. */
     reproof: Set<string>;
+    /** API paths that answer 302 to another path. */
+    redirects: Map<string, string>;
+    /** Runs while a refresh is being answered, before the grant moves. */
+    onRefresh: (() => Promise<unknown> | void) | null;
     apiCalls: { path: string; auth: string | null; method: string }[];
     /** Opens the approval page as a browser would: follows its redirect to the loopback listener. */
     browser(url: string): Promise<void>;
@@ -59,6 +63,8 @@ export async function fakeIssuer(): Promise<FakeIssuer> {
         refreshExpiresIn: 300,
         refuseOnce: new Set<string>(),
         reproof: new Set<string>(),
+        redirects: new Map<string, string>(),
+        onRefresh: null as FakeIssuer['onRefresh'],
         apiCalls: [] as FakeIssuer['apiCalls'],
     };
     const mint = (g: Grant, expiresIn: number) => {
@@ -102,6 +108,7 @@ export async function fakeIssuer(): Promise<FakeIssuer> {
             }
             if (b.grant_type === 'refresh_token') {
                 fake.refreshes++;
+                await fake.onRefresh?.();
                 const m = /^ocr1\.([0-9a-f-]{36})\.(\d+)\./.exec(b.refresh_token ?? '');
                 const g = m ? fake.grants.get(m[1]!) : undefined;
                 if (!g || g.ended) return send(401, { ok: false, reason: 'invalid_grant' });
@@ -126,6 +133,11 @@ export async function fakeIssuer(): Promise<FakeIssuer> {
         if (url.pathname.startsWith('/api/me/')) {
             const auth = req.headers.authorization ?? null;
             fake.apiCalls.push({ path: url.pathname, auth, method: req.method ?? 'GET' });
+            const to = fake.redirects.get(url.pathname);
+            if (to) {
+                res.writeHead(302, { Location: to }).end();
+                return;
+            }
             const token = auth?.replace(/^Bearer /, '') ?? '';
             if (fake.refuseOnce.delete(token)) return send(401, { ok: false, reason: 'not_authenticated' });
             if (fake.reproof.has(url.pathname)) return send(401, { ok: false, reason: 'identity_reproof_required', key_reproof: true });
