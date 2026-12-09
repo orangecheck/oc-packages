@@ -466,6 +466,30 @@ describe("a pool of the caller's own", () => {
     }
   });
 
+  it("keeps the socket for a query that joins while another is on it, however long ago the socket last sat idle", async () => {
+    const own = createRelayPool({ idleMs: 1000 });
+    try {
+      const r = relay("wss://r");
+      await own.query(Q, ["wss://r"], 1000);
+      r.hold = true;
+      const first = own.query(Q, ["wss://r"], 1500);
+      await tick(10);
+      // The socket sat idle before the first query joined; the second joins past idleMs while the first is still on it.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 1500);
+      const second = own.query(Q, ["wss://r"], 1500);
+      await tick(10);
+      release("wss://r");
+      const [a, b] = await Promise.all([first, second]);
+      expect(r.connections).toBe(1);
+      expect(a.relayStatus[0]!.eose).toBe(true);
+      expect(b.relayStatus[0]!.eose).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      own.close();
+    }
+  });
+
   it("with overflow direct, a query that finds every slot taken gets a socket of its own at once", async () => {
     const direct = createRelayPool({ maxSubscriptions: 2, overflow: "direct" });
     const queued = createRelayPool({ maxSubscriptions: 2 });
