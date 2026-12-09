@@ -8,6 +8,18 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.4.2] — 2026-12-09
+
+### Changed
+
+- `CHAT_RELAYS`: `wss://nostr-01.yakihonne.com` replaces `wss://relay.damus.io`,
+  which answered 394 of the family's 1,344 lookups over 14 days.
+- `AUDIT_RELAYS` is `CHAT_RELAYS`' public members, the relays every listing the
+  reference client writes reaches (§8.2.6): nostr-01.yakihonne.com, nos.lol and
+  relay.primal.net.
+- Depends on `@orangecheck/nostr-core` `^0.9.1`, so `DEVICE_RECORD_RELAYS`
+  holds nostr-01.yakihonne.com in place of nostr.oxtr.dev.
+
 ## [0.4.1] — 2026-12-05
 
 ### Changed

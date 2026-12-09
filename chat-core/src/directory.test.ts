@@ -19,7 +19,8 @@ import {
 } from './__fixtures__/directory-world';
 import ochkroot from './__fixtures__/ochkroot-v1-listing.json';
 
-import { AUDIT_RELAYS, resolveDirectoryHandle, resolveWithState } from './directory';
+import { AUDIT_RELAYS, DIRECTORY_RELAYS, resolveDirectoryHandle, resolveWithState } from './directory';
+import { CHAT_RELAYS } from './read';
 
 const ALICE = 'bc1qmr7qn2t0ahj56ztpdswt54kn2r863ukd8wadj8';
 const BOB = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
@@ -174,7 +175,7 @@ describe('resolveDirectoryHandle', () => {
         const junk = Array.from({ length: 140 }, (_, i) =>
             listing(2, 'alice', BOB, claim('alice', BOB, TIP - 99 + i, 'junk' + i))
         );
-        w.relays.set('wss://relay.damus.io', junk);
+        w.relays.set('wss://nostr-01.yakihonne.com', junk);
         w.relays.set('wss://nos.lol', [listing(1, 'alice', ALICE, a)]);
         expect(await resolveDirectoryHandle('alice', 'people', deps)).toMatchObject({
             result: 'holds',
@@ -188,7 +189,7 @@ describe('resolveDirectoryHandle', () => {
         anchorAt(a, ALICE);
         w.bound.set(ALICE, [pk(1)]);
         publish(listing(1, 'alice', ALICE, a));
-        // 17 listings on damus, 8 unanchored attestations each: 136 header reads, past the budget.
+        // 17 listings on yakihonne, 8 unanchored attestations each: 136 header reads, past the budget.
         const junk = Array.from({ length: 17 }, (_, i) => {
             const outpoint = `${h('junk coin ' + i)}:0`;
             const nonce = h('junk nonce ' + i);
@@ -209,7 +210,7 @@ describe('resolveDirectoryHandle', () => {
                 claim: { outpoint, nonce, ots },
             });
         });
-        w.relays.set('wss://relay.damus.io', junk);
+        w.relays.set('wss://nostr-01.yakihonne.com', junk);
         expect(await resolveDirectoryHandle('alice', 'people', deps)).toMatchObject({
             result: 'holds',
             holder: ALICE,
@@ -242,7 +243,7 @@ describe('resolveDirectoryHandle', () => {
                     ops: [],
                 })
             );
-            w.relays.set('wss://relay.damus.io', [
+            w.relays.set('wss://nostr-01.yakihonne.com', [
                 listing(50, 'alice', ALICE, { ...a, claim: { ...a.claim, ots } }),
             ]);
             expect(await resolveDirectoryHandle('alice', 'people', deps)).toMatchObject({
@@ -565,5 +566,13 @@ describe('resolveDirectoryHandle', () => {
         expect(await resolveDirectoryHandle('alice', 'people', own)).toMatchObject({ result: 'holds', holder: ALICE });
         // The reference relays hold nothing here, so the default deployment finds nobody.
         expect((await resolveDirectoryHandle('alice', 'people', deps)).result).not.toBe('holds');
+    });
+});
+
+describe('AUDIT_RELAYS', () => {
+    it("is CHAT_RELAYS' public members: at least 2, none of them a directory relay (§8.2.6)", () => {
+        expect([...AUDIT_RELAYS]).toEqual(CHAT_RELAYS.filter((r) => !DIRECTORY_RELAYS.includes(r)));
+        expect(AUDIT_RELAYS.length).toBeGreaterThanOrEqual(2);
+        for (const r of DIRECTORY_RELAYS) expect(AUDIT_RELAYS).not.toContain(r);
     });
 });

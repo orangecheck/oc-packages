@@ -113,10 +113,13 @@ export const DEVICE_RECORD_RELAYS: readonly string[] = DEFAULT_RELAYS;
 /**
  * The reference set for OC Chat's own records, its channel versions (§8.7): the relays
  * the reference client reads them from. A write elsewhere reaches no reader.
+ * relay.damus.io left on 2026-12-09: it answered 394 of the family's 1,344 lookups
+ * over 14 days, and took 10 of 40 family events before it rate-limited the sender.
+ * nostr-01.yakihonne.com took its place, as it did nostr.oxtr.dev's in nostr-core.
  */
 export const CHAT_RELAYS: readonly string[] = [
     'wss://relay.ochk.io',
-    'wss://relay.damus.io',
+    'wss://nostr-01.yakihonne.com',
     'wss://nos.lol',
     'wss://relay.primal.net',
 ];

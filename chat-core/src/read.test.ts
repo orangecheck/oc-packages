@@ -54,16 +54,17 @@ describe('publishToQuorum: published once WRITE_QUORUM of the reference set hold
     it('device records count over nostr-core’s five, the set OC Lock counts over; chat’s own records over its four', () => {
         expect(DEVICE_RECORD_RELAYS).toBe(DEFAULT_RELAYS);
         expect(DEVICE_RECORD_RELAYS).toHaveLength(5);
-        expect(DEVICE_RECORD_RELAYS).toContain('wss://nostr.oxtr.dev');
+        expect(DEVICE_RECORD_RELAYS).toContain('wss://nostr.mom');
+        expect(DEVICE_RECORD_RELAYS).not.toContain('wss://nostr.oxtr.dev');
         expect(readFloor(DEVICE_RECORD_RELAYS.length)).toBe(4);
-        expect(CHAT_RELAYS).toEqual(['wss://relay.ochk.io', 'wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net']);
+        expect(CHAT_RELAYS).toEqual(['wss://relay.ochk.io', 'wss://nostr-01.yakihonne.com', 'wss://nos.lol', 'wss://relay.primal.net']);
     });
 
-    it('by default a write counts over the device-record set: oxtr and one other publish it', async () => {
-        const { publish } = relays({ 'wss://nostr.oxtr.dev': 1, 'wss://nos.lol': 1 });
-        expect(await publishToQuorum(publish, [], { wait })).toMatchObject({ state: 'published', held: ['wss://nos.lol', 'wss://nostr.oxtr.dev'] });
-        // Over chat's own four, oxtr does not count.
-        const again = relays({ 'wss://nostr.oxtr.dev': 1, 'wss://nos.lol': 1 });
+    it('by default a write counts over the device-record set: nostr.mom and one other publish it', async () => {
+        const { publish } = relays({ 'wss://nostr.mom': 1, 'wss://nos.lol': 1 });
+        expect(await publishToQuorum(publish, [], { wait })).toMatchObject({ state: 'published', held: ['wss://nos.lol', 'wss://nostr.mom'] });
+        // Over chat's own four, nostr.mom does not count.
+        const again = relays({ 'wss://nostr.mom': 1, 'wss://nos.lol': 1 });
         expect((await publishToQuorum(again.publish, [], { reference: CHAT_RELAYS, wait })).state).toBe('not yet published');
     });
 

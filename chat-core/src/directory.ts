@@ -31,17 +31,17 @@ import {
 } from '@orangecheck/stamp-ots';
 
 import referenceLegacy from './directory-legacy.json';
+import { CHAT_RELAYS } from './read';
 
 export type DirectoryNamespace = 'people' | 'channel';
 
 /** The reference deployment's directory relay (§8.2.6), a named availability anchor. */
 export const DIRECTORY_RELAYS: readonly string[] = ['wss://relay.ochk.io'];
-/** Public relays the reference deployment reads as the audit (§8.2.6). */
-export const AUDIT_RELAYS: readonly string[] = [
-    'wss://relay.damus.io',
-    'wss://nos.lol',
-    'wss://relay.primal.net',
-];
+/**
+ * Public relays the reference deployment reads as the audit (§8.2.6): CHAT_RELAYS'
+ * public members, which every listing the reference client writes reaches.
+ */
+export const AUDIT_RELAYS: readonly string[] = CHAT_RELAYS.filter((r) => !DIRECTORY_RELAYS.includes(r));
 
 const PAGE = 200;
 /** A directory relay answering more pages than this has not been read completely. */
