@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     CLI_CLIENT_ID,
@@ -161,6 +161,13 @@ describe('signIn', () => {
         expect((await session().status()).signedIn).toBe(false);
     });
 
+    it('sends a full account to ochk.app and names no count, which is ochk.io’s to set', async () => {
+        issuer.exchangeAnswer = { status: 409, body: { ok: false, reason: 'cli_grant_limit' } };
+        const e = await refusal(signIn());
+        expect(e.message).toContain('ochk.app');
+        expect(e.message).not.toMatch(/\d|\b(two|three|four|five|six|seven|eight|nine|ten|twenty)\b/i);
+    });
+
     const good = () => ({
         ok: true,
         access_token: 'aaaa.bbbb.cccc',
@@ -186,6 +193,16 @@ describe('signIn', () => {
     it('keeps a well-formed answer', async () => {
         issuer.exchangeAnswer = { status: 200, body: good() };
         expect((await signIn()).scopes).toEqual(['projects:read']);
+    });
+
+    it('reads Retry-After when a 429 names no time', async () => {
+        issuer.exchangeAnswer = { status: 429, body: { ok: false }, headers: { 'Retry-After': '120' } };
+        const before = Date.now();
+        const e = await refusal(signIn());
+        expect(e.reason).toBe('rate_limited');
+        const at = Date.parse(e.retryAt!);
+        expect(at).toBeGreaterThanOrEqual(before + 119_000);
+        expect(at).toBeLessThanOrEqual(Date.now() + 121_000);
     });
 
     it('says when to try again after a 429', async () => {
@@ -306,12 +323,81 @@ describe('signOut', () => {
         expect((await s.status()).signedIn).toBe(false);
     });
 
+    it('counts a grant ochk.io had already ended as signed out', async () => {
+        const s = session();
+        await signIn(s);
+        issuer.grants.clear();
+        expect(await s.signOut()).toEqual({ revoked: true });
+        expect((await s.status()).signedIn).toBe(false);
+    });
+
     it('forgets it here and says so when ochk.io cannot be told', async () => {
         const s = session();
         await signIn(s);
         await issuer.close();
         expect(await s.signOut()).toEqual({ revoked: false });
         expect((await s.status()).signedIn).toBe(false);
+    });
+});
+
+describe('the loopback listener', () => {
+    it('answers only GET /callback, with pages that load nothing, are never cached and send no referrer', async () => {
+        let url = '';
+        const done = signIn(session(), {
+            openBrowser: async (u) => {
+                url = u;
+            },
+        });
+        await expect.poll(() => url).not.toBe('');
+        const q = new URL(url).searchParams;
+        const callback = `${q.get('redirect_uri')}?state=${q.get('state')}&code=${'A'.repeat(43)}`;
+        const headers = (r: Response) => ({
+            csp: r.headers.get('content-security-policy'),
+            cache: r.headers.get('cache-control'),
+            referrer: r.headers.get('referrer-policy'),
+        });
+        const page = { csp: "default-src 'none'", cache: 'no-store', referrer: 'no-referrer' };
+        for (const method of ['POST', 'PUT', 'HEAD']) {
+            const r = await fetch(callback, { method });
+            expect(r.status).toBe(404);
+            expect(headers(r)).toEqual(page);
+        }
+        const elsewhere = await fetch(callback.replace('/callback', '/other'));
+        expect(elsewhere.status).toBe(404);
+        const to = (await fetch(url, { redirect: 'manual' })).headers.get('location')!;
+        const ok = await fetch(to);
+        expect(ok.status).toBe(200);
+        expect(headers(ok)).toEqual(page);
+        expect((await done).signedIn).toBe(true);
+    });
+});
+
+describe('redirects', () => {
+    it('never follows one from the token endpoint', async () => {
+        issuer.exchangeAnswer = { status: 302, body: {}, headers: { Location: '/api/me/projects' } };
+        expect((await refusal(signIn())).reason).toBe('unavailable');
+        expect(issuer.apiCalls).toHaveLength(0);
+    });
+
+    it('never follows one from the API, so the token goes nowhere it was not sent', async () => {
+        const s = session();
+        await signIn(s);
+        issuer.redirects.set('/api/me/elsewhere', '/api/me/projects');
+        await expect(s.fetch('/api/me/elsewhere')).rejects.toThrow();
+        expect(issuer.apiCalls.map((c) => c.path)).toEqual(['/api/me/elsewhere']);
+    });
+});
+
+describe('the file', () => {
+    const jsonFiles = async () => (await fs.readdir(dir)).filter((f) => f.endsWith('.json'));
+
+    it('makes a sign-in file others can read private again when it reads it', async () => {
+        const s = session();
+        await signIn(s);
+        const file = join(dir, (await jsonFiles())[0]!);
+        await fs.chmod(file, 0o644);
+        expect((await s.status()).signedIn).toBe(true);
+        expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
     });
 });
 
@@ -325,6 +411,96 @@ describe('the lock', () => {
         await fs.writeFile(await lockPath(), `2147483646 ${Date.now()} dead`);
         await s.accessToken();
         expect(issuer.refreshes).toBe(1);
+    });
+
+    it('takes over a live holder that has kept the lock too long', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session({ lock: { waitMs: 2000, staleMs: 1000 } });
+        await signIn(s);
+        await fs.writeFile(await lockPath(), `${process.pid} ${Date.now() - 5000} alive`);
+        await s.accessToken();
+        expect(issuer.refreshes).toBe(1);
+    });
+
+    it('stamps the lock when it takes it, not when it starts waiting', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session();
+        await signIn(s);
+        const path = await lockPath();
+        await fs.writeFile(path, `${process.pid} ${Date.now()} alive`);
+        let freed = 0;
+        setTimeout(() => {
+            freed = Date.now();
+            void fs.unlink(path);
+        }, 300);
+        let stamp = 0;
+        issuer.onRefresh = async () => {
+            stamp = Number((await fs.readFile(path, 'utf8')).split(' ')[1]);
+        };
+        await s.accessToken();
+        expect(freed).toBeGreaterThan(0);
+        expect(stamp).toBeGreaterThanOrEqual(freed);
+    });
+
+    it('leaves a lock that is no longer its own when it is done', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session();
+        await signIn(s);
+        const path = await lockPath();
+        issuer.onRefresh = () => fs.writeFile(path, `${process.pid} ${Date.now()} other`);
+        await s.accessToken();
+        expect(await fs.readFile(path, 'utf8')).toMatch(/ other$/);
+    });
+
+    it("breaks a dead holder's lock only while it holds the break file", async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session({ lock: { waitMs: 300 } });
+        await signIn(s);
+        const path = await lockPath();
+        await fs.writeFile(path, `2147483646 ${Date.now()} dead`);
+        await fs.writeFile(`${path}.break`, `${process.pid} ${Date.now()} breaking`);
+        expect((await refusal(s.accessToken())).reason).toBe('busy');
+        expect(await fs.readFile(path, 'utf8')).toMatch(/ dead$/);
+        expect(issuer.refreshes).toBe(0);
+    });
+
+    it('re-reads the lock under the break file, so one taken meanwhile stays', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session({ lock: { waitMs: 300 } });
+        await signIn(s);
+        const path = await lockPath();
+        await fs.writeFile(path, `2147483646 ${Date.now()} dead`);
+        const real = fs.readFile.bind(fs) as (p: unknown, o?: unknown) => Promise<string | Buffer>;
+        let swapped = false;
+        // Another waiter takes the lock right after this one reads the dead holder's.
+        const spy = vi.spyOn(fs, 'readFile').mockImplementation((async (p: unknown, o?: unknown) => {
+            const out = await real(p, o);
+            if (!swapped && p === path) {
+                swapped = true;
+                await fs.writeFile(path, `${process.pid} ${Date.now()} fresh`);
+            }
+            return out;
+        }) as typeof fs.readFile);
+        try {
+            expect((await refusal(s.accessToken())).reason).toBe('busy');
+        } finally {
+            spy.mockRestore();
+        }
+        expect(swapped).toBe(true);
+        expect(await fs.readFile(path, 'utf8')).toMatch(/ fresh$/);
+        expect(issuer.refreshes).toBe(0);
+    });
+
+    it('clears a break file its process left behind, then takes the lock', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session();
+        await signIn(s);
+        const path = await lockPath();
+        await fs.writeFile(path, `2147483646 ${Date.now()} dead`);
+        await fs.writeFile(`${path}.break`, `2147483646 ${Date.now()} crashed`);
+        await s.accessToken();
+        expect(issuer.refreshes).toBe(1);
+        expect((await fs.readdir(dir)).filter((f) => !f.endsWith('.json'))).toEqual([]);
     });
 
     it('waits for a live holder, then says another command is refreshing', async () => {
@@ -409,10 +585,25 @@ describe('the keychain', () => {
         expect((await s.status()).signedIn).toBe(true);
     });
 
-    it("refuses to fall back when told to use only the keychain", async () => {
-        Object.defineProperty(process, 'platform', { value: 'linux' });
-        const e = await refusal(signIn(session({ store: 'keychain', runCommand: fakeKeychain({ noService: true }).run })));
-        expect(e.reason).toBe('unavailable');
+    it.each(['linux', 'win32'])(
+        'on %s refuses to fall back when told to use only the keychain, and ends the sign-in it could not keep',
+        async (platform) => {
+            Object.defineProperty(process, 'platform', { value: platform });
+            const e = await refusal(signIn(session({ store: 'keychain', runCommand: fakeKeychain({ noService: true }).run })));
+            expect(e.reason).toBe('unavailable');
+            expect((await fs.readdir(dir)).filter((f) => f.endsWith('.json'))).toHaveLength(0);
+            const grants = [...issuer.grants.values()];
+            expect(grants).toHaveLength(1);
+            expect(grants[0]!.ended).toBe('logout');
+        }
+    );
+
+    it('removes the file copy once the keychain holds the sign-in', async () => {
+        Object.defineProperty(process, 'platform', { value: 'darwin' });
+        await signIn(session());
+        expect((await fs.readdir(dir)).filter((f) => f.endsWith('.json'))).toHaveLength(1);
+        const st = await signIn(session({ store: 'auto', runCommand: fakeKeychain().run }));
+        expect(st.storedIn).toBe('keychain');
         expect((await fs.readdir(dir)).filter((f) => f.endsWith('.json'))).toHaveLength(0);
     });
 });

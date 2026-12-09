@@ -388,12 +388,10 @@ function storeFor(
                 } catch {
                     // Falls through to the file.
                 }
-                if (choice === 'keychain')
-                    throw new CliAuthError(
-                        'unavailable',
-                        'The keychain could not keep the sign-in.'
-                    );
             }
+            // Told to use only the keychain, a machine without one keeps nothing.
+            if (choice === 'keychain')
+                throw new CliAuthError('unavailable', 'The keychain could not keep the sign-in.');
             await file.write(value);
             state.kind = 'file';
             state.warning = fileWarning;
@@ -428,9 +426,55 @@ export interface LockOptions {
     staleMs?: number;
 }
 
+/** A break file older than this, or whose process is gone, was left by a crash. */
+const BREAK_STALE_MS = 10_000;
+
+const readOrNull = (path: string) => fs.readFile(path, 'utf8').catch(() => null);
+
+/** Puts `content` at `path` whole, or reports that something is already there. */
+async function createWhole(path: string, content: string): Promise<boolean> {
+    const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+    await fs.writeFile(tmp, content, { mode: 0o600, flag: 'wx' });
+    try {
+        await fs.link(tmp, path);
+        return true;
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        return false;
+    } finally {
+        await fs.unlink(tmp).catch(() => {});
+    }
+}
+
+/**
+ * Removes the stale lock `held`, one waiter at a time: the re-read and the unlink happen while
+ * holding `<lock>.break`, so a waiter never removes a lock another waiter has just taken.
+ * False while another waiter holds the break file: wait, then look again.
+ */
+async function breakStale(path: string, held: string, nonce: string): Promise<boolean> {
+    const breaker = `${path}.break`;
+    const me = `${process.pid} ${Date.now()} ${nonce}`;
+    if (!(await createWhole(breaker, me))) {
+        const other = await readOrNull(breaker);
+        if (other === null) return true;
+        if (lockIsStale(other, BREAK_STALE_MS) && (await readOrNull(breaker)) === other) {
+            await fs.unlink(breaker).catch(() => {});
+            return true;
+        }
+        return false;
+    }
+    try {
+        if ((await readOrNull(path)) === held) await fs.unlink(path).catch(() => {});
+        return true;
+    } finally {
+        if ((await readOrNull(breaker)) === me) await fs.unlink(breaker).catch(() => {});
+    }
+}
+
 /**
  * Run `fn` holding the lock file: created whole by a hard link, so its content is never seen
- * half written, and taken over only when its process is gone or it is older than `staleMs`.
+ * half written, stamped when it is taken, and taken over only when its process is gone or it is
+ * older than `staleMs`.
  */
 async function withLock<T>(
     path: string,
@@ -441,40 +485,26 @@ async function withLock<T>(
     const waitMs = o.waitMs ?? 30_000;
     const staleMs = o.staleMs ?? 60_000;
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    const mine = `${process.pid} ${Date.now()} ${randomBytes(8).toString('hex')}`;
-    const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-    await fs.writeFile(tmp, mine, { mode: 0o600, flag: 'wx' });
+    const nonce = randomBytes(8).toString('hex');
     const deadline = Date.now() + waitMs;
-    try {
-        for (;;) {
-            try {
-                await fs.link(tmp, path);
-                break;
-            } catch (e) {
-                if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-            }
-            const held = await fs.readFile(path, 'utf8').catch(() => null);
-            if (held !== null && lockIsStale(held, staleMs)) {
-                // Only the lock judged stale is removed, not one another waiter just took.
-                if ((await fs.readFile(path, 'utf8').catch(() => null)) === held)
-                    await fs.unlink(path).catch(() => {});
-                continue;
-            }
-            if (Date.now() > deadline)
-                throw new CliAuthError(
-                    'busy',
-                    'Another orangecheck command on this machine is refreshing the sign-in. Try again.'
-                );
-            await sleep(40 + Math.floor(Math.random() * 40));
-        }
-    } finally {
-        await fs.unlink(tmp).catch(() => {});
+    let mine: string;
+    for (;;) {
+        mine = `${process.pid} ${Date.now()} ${nonce}`;
+        if (await createWhole(path, mine)) break;
+        const held = await readOrNull(path);
+        if (held !== null && lockIsStale(held, staleMs) && (await breakStale(path, held, nonce)))
+            continue;
+        if (Date.now() > deadline)
+            throw new CliAuthError(
+                'busy',
+                'Another orangecheck command on this machine is refreshing the sign-in. Try again.'
+            );
+        await sleep(40 + Math.floor(Math.random() * 40));
     }
     try {
         return await fn();
     } finally {
-        if ((await fs.readFile(path, 'utf8').catch(() => null)) === mine)
-            await fs.unlink(path).catch(() => {});
+        if ((await readOrNull(path)) === mine) await fs.unlink(path).catch(() => {});
     }
 }
 
@@ -697,7 +727,7 @@ export interface CliSessionOptions {
     issuer?: string;
     /** Where the project routes answer. Default https://me.ochk.io. */
     api?: string;
-    /** Where to keep the sign-in: the keychain with the file as fallback (default), or one of them. */
+    /** Where to keep the sign-in: the keychain with the file as fallback (default), or one of them. `keychain` refuses where there is none, Windows included. */
     store?: CliStoreChoice;
     /** The folder for the file and the lock. Default ~/.config/orangecheck (%APPDATA%\orangecheck on Windows). */
     configDir?: string;
@@ -926,11 +956,21 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
                     label,
                     signed_in_at: now,
                 };
-                const before = await locked(async () => {
-                    const prev = await read();
-                    await store.write(JSON.stringify(next));
-                    return prev;
-                });
+                let before: Stored | null;
+                try {
+                    before = await locked(async () => {
+                        const prev = await read();
+                        await store.write(JSON.stringify(next));
+                        return prev;
+                    });
+                } catch (e) {
+                    // Kept nowhere, the new sign-in would stay live at ochk.io and count until it idles out.
+                    await postJson(f, `${issuer}/api/auth/cli/grants`, {
+                        client_id: CLI_CLIENT_ID,
+                        refresh_token: next.refresh_token,
+                    }).catch(() => {});
+                    throw e;
+                }
                 // The sign-in this one replaces would otherwise stay live, and count, until it idles out.
                 if (before && before.refresh_token !== next.refresh_token) {
                     await postJson(f, `${issuer}/api/auth/cli/grants`, {
@@ -979,6 +1019,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
                 .json()
                 .catch(() => null)) as { reason?: unknown } | null;
             if (body?.reason === REPROOF_REQUIRED) return first;
+            await first.body?.cancel().catch(() => {});
             return call(await refresh(token));
         },
 
