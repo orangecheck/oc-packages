@@ -155,7 +155,7 @@ export async function createAttestation(
  * const result = await publishAttestation({
  *   envelope,
  *   npub: 'npub1...',
- *   relays: ['wss://relay.damus.io'],
+ *   relays: ['wss://nos.lol', 'wss://relay.ochk.io'],
  * });
  * console.log('Published to:', result.success);
  * ```

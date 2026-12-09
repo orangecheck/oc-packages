@@ -54,7 +54,7 @@ export interface VerifyIdentityOptions {
  * const result = await verifyIdentity(
  *   'abc123...',
  *   { protocol: 'nostr', identifier: 'npub1...' },
- *   { relays: ['wss://relay.damus.io'] }
+ *   { relays: ['wss://nos.lol', 'wss://relay.ochk.io'] }
  * );
  *
  * if (result.verified) {
