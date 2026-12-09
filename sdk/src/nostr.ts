@@ -5,6 +5,7 @@
  */
 
 import {
+    DEFAULT_RELAYS as FAMILY_RELAYS,
     readPages,
     relayMaxLimit,
     type Filter,
@@ -30,48 +31,23 @@ const log = createLogger('ocp/nostr');
 export const ATTESTATION_EVENT_KIND = 30078;
 
 /**
- * Default Nostr relays for OrangeCheck attestation publishing and lookup.
- *
- * Well-known relays with good uptime, plus the first-party family relay.
- * `relay.ochk.io` was missing here while attest.ochk.io's verifier has always
- * read from it, so the SDK and the reference implementation were looking in
- * different places — the SDK could miss a family attestation that the hosted
- * API found. It runs a kind allowlist (30078-30087, 30110-30114) and canonical OC d-tag
- * prefixes, and is always co-published alongside the public relays, never the
- * only copy. See https://github.com/orangecheck/oc-relay-infra.
+ * Default Nostr relays for OrangeCheck attestation publishing and lookup:
+ * `@orangecheck/nostr-core`'s DEFAULT_RELAYS, the set every family reader and
+ * writer uses, attest.ochk.io's verifier included. Copied from the import, never
+ * written out here, so the SDK publishes where the family looks. It holds
+ * relay.ochk.io, which runs a kind allowlist (30078-30087, 30110-30114) and
+ * canonical OC d-tag prefixes and is always co-published alongside the public
+ * relays, never the only copy. See https://github.com/orangecheck/oc-relay-infra.
  *
  * Order matters only for readability; queries fan out to all of them and
  * merge. Pass your own `relays` to any query to override this entirely — the
  * protocol does not require trusting any particular relay.
  *
- * A NOTE ON `relay.damus.io`, deliberately kept. It is reachable from a browser
- * (measured ~391ms, real events returned) and NOT reachable from at least one
- * serverless runtime — Vercel's, where it fails to connect on every attempt,
- * consistently, over hours. Its NIP-11 declares no `auth_required`,
- * `payment_required` or `restricted_writes`, so this reads as datacenter-IP
- * filtering in front of it rather than policy, and it can change in either
- * direction without notice.
- *
- * It stays for three reasons: it is one of the most widely read relays, so an
- * attestation published there is findable by the most people; the browser is
- * the dominant path for this SDK (wallet signing happens there), and it works
- * there; and since FANOUT_DEADLINE_MS below is a SHARED budget, a relay that
- * fails to connect resolves immediately and costs no latency. Removing a relay
- * that works for most callers, to tidy a status field on one runtime, is the
- * wrong trade.
- *
  * If you run this SDK server-side and want certainty about coverage, pass
  * `relays` explicitly. Silent partial coverage — believing you reached four
  * relays when you reached three — is the real hazard here, not latency.
  */
-export const DEFAULT_RELAYS: string[] = [
-    'wss://relay.damus.io',
-    'wss://nos.lol',
-    // relay.snort.social sat here until 2026-10-21. It now runs in memory: it
-    // answered OK true to family events and served none of them back.
-    'wss://nostr.oxtr.dev',
-    'wss://relay.ochk.io',
-];
+export const DEFAULT_RELAYS: string[] = [...FAMILY_RELAYS];
 
 /**
  * Wall-clock budget for a whole relay fan-out, shared by every relay in it.

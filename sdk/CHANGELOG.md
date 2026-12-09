@@ -9,6 +9,17 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [1.30.0] — 2026-12-09
+
+### Changed
+
+- `DEFAULT_RELAYS` is `@orangecheck/nostr-core`'s `DEFAULT_RELAYS`, copied into
+  a `string[]` of the SDK's own: nos.lol, relay.primal.net, nostr.mom,
+  nostr-01.yakihonne.com and relay.ochk.io. relay.damus.io and nostr.oxtr.dev
+  leave it. An attestation the SDK publishes with no `relays` now lands where
+  the family's readers look. Pass `relays` to choose your own.
+- Depends on `@orangecheck/nostr-core` `^0.9.1`.
+
 ## [1.29.0] — 2026-12-04
 
 ### Added — an optional key-holder check (OC Attest 2.3.0)

@@ -19,6 +19,8 @@ import { describe, expect, it } from 'vitest';
 // `import { FANOUT_DEADLINE_MS } from '@orangecheck/sdk'` threw for everyone
 // else — the constant was never re-exported from index.ts. Testing through the
 // public entry point is what catches a missing export.
+import { DEFAULT_RELAYS as FAMILY_RELAYS } from '@orangecheck/nostr-core';
+
 import { DEFAULT_RELAYS, FANOUT_DEADLINE_MS } from '../index';
 
 /**
@@ -61,6 +63,13 @@ describe('DEFAULT_RELAYS', () => {
         expect(DEFAULT_RELAYS).toContain('wss://relay.ochk.io');
         const others = DEFAULT_RELAYS.filter((r) => r !== 'wss://relay.ochk.io');
         expect(others.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("is nostr-core's family set, as a copy a caller may change", () => {
+        // One list for the family, so the SDK publishes where the family's readers look.
+        expect(DEFAULT_RELAYS).toEqual([...FAMILY_RELAYS]);
+        expect(DEFAULT_RELAYS).not.toBe(FAMILY_RELAYS);
+        expect(Object.isFrozen(DEFAULT_RELAYS)).toBe(false);
     });
 
     it('lists only wss:// endpoints', () => {
