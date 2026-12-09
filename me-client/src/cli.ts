@@ -202,21 +202,23 @@ const runCommand: CommandRunner = (cmd, args, stdin) =>
     new Promise((resolve) => {
         let child: ReturnType<typeof spawn>;
         try {
-            child = spawn(cmd, args, {
-                stdio: ['pipe', 'pipe', 'pipe'],
-                shell: false,
-                timeout: 10_000,
-            });
+            child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], shell: false });
         } catch {
             resolve({ code: -1, stdout: '', stderr: 'spawn failed' });
             return;
         }
+        // Our own timer: spawn's `timeout` option outlives a missing command and holds the process open 10 s.
+        const timer = setTimeout(() => child.kill(), 10_000);
+        const done = (r: { code: number; stdout: string; stderr: string }) => {
+            clearTimeout(timer);
+            resolve(r);
+        };
         let stdout = '';
         let stderr = '';
         child.stdout?.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
         child.stderr?.on('data', (d: Buffer) => (stderr += d.toString('utf8')));
-        child.on('error', () => resolve({ code: -1, stdout: '', stderr: 'not found' }));
-        child.on('close', (code: number | null) => resolve({ code: code ?? -1, stdout, stderr }));
+        child.on('error', () => done({ code: -1, stdout: '', stderr: 'not found' }));
+        child.on('close', (code: number | null) => done({ code: code ?? -1, stdout, stderr }));
         child.stdin?.on('error', () => {});
         child.stdin?.end(stdin ?? '');
     });
