@@ -10,6 +10,24 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-09
+
+### Added
+
+- **`createRelayPool(options?)`**: a pool of relay sockets the caller owns,
+  apart from the page's, on any runtime. Its `query` is `queryEvents` over one
+  socket per relay, in `readRelays`' `query` shape; `close()` closes every
+  socket. It takes the page pool's options but `enabled`, its own back-offs,
+  and `overflow`: `queue` (the page pool's way) or `direct`, where a query
+  that finds every subscription slot taken gets a socket of its own at once.
+- **`relayPoolEnabled()`**: whether calls share the page's pool.
+
+### Changed
+
+- A pooled socket found idle for `idleMs` by the clock is dialled afresh,
+  though its idle timer has not fired yet, as after a frozen process or a
+  sleeping laptop.
+
 ## [0.8.3] — 2026-11-06
 
 ### Fixed
