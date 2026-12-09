@@ -384,8 +384,8 @@ interface ChannelHandlers {
 
 interface Channel {
   send(frame: unknown[]): void;
-  /** The call is done with the relay: a direct socket closes, a pooled one is released. */
-  end(): void;
+  /** The call is done with the relay: a direct socket closes, a pooled one is released. `timedOut`: it stopped waiting. */
+  end(timedOut?: boolean): void;
 }
 
 export interface RelayPoolOptions {
@@ -467,6 +467,7 @@ export function createRelayPool(options: OwnRelayPoolOptions = {}): RelayPool {
   const { overflow = "queue", ...rest } = options;
   const scope: PoolScope = {
     relays: new Map(),
+    retired: new Set(),
     unavailable: new Map(),
     options: { ...POOL_DEFAULTS, ...rest, enabled: true },
     overflow,
@@ -478,7 +479,7 @@ export function createRelayPool(options: OwnRelayPoolOptions = {}): RelayPool {
 }
 
 function closeScope(scope: PoolScope): void {
-  for (const relay of [...scope.relays.values()]) relay.shutdown();
+  for (const relay of [...scope.relays.values(), ...scope.retired]) relay.shutdown();
   scope.relays.clear();
   scope.unavailable.clear();
 }
@@ -521,11 +522,15 @@ interface Member {
   done: boolean;
   /** When the call gives up (ms since epoch); Infinity for a subscription. */
   deadline: number;
+  /** The socket's answer count when this call's first frame went out; null before. */
+  heard: number | null;
 }
 
 /** One pool's relays, back-offs and options: the page's, or one createRelayPool made. */
 interface PoolScope {
   relays: Map<string, PooledRelay>;
+  /** Out of the pool for new calls, still carrying the calls already on them. */
+  retired: Set<PooledRelay>;
   unavailable: Map<string, number>;
   options: RelayPoolOptions;
   overflow: "queue" | "direct";
@@ -533,6 +538,7 @@ interface PoolScope {
 
 const pagePool: PoolScope = {
   relays: new Map(),
+  retired: new Set(),
   unavailable: new Map(),
   options: poolOptions,
   overflow: "queue",
@@ -550,6 +556,8 @@ class PooledRelay {
   private redialed = false;
   /** When the last call left (ms since epoch), while none is on it. */
   private idleSince: number | null = null;
+  /** EVENT, EOSE and CLOSED frames received, for any subscription. */
+  private heard = 0;
 
   constructor(
     readonly url: string,
@@ -568,7 +576,7 @@ class PooledRelay {
       this.detach();
     }
     this.idleSince = null;
-    const m: Member = { h, subscription, slot: false, started: false, done: false, deadline };
+    const m: Member = { h, subscription, slot: false, started: false, done: false, deadline, heard: null };
     this.members.add(m);
     if (this.idle) clearTimeout(this.idle);
     this.idle = null;
@@ -589,7 +597,7 @@ class PooledRelay {
           this.ws.send(JSON.stringify(frame));
         } catch {}
       },
-      end: () => this.leave(m),
+      end: (timedOut) => this.leave(m, timedOut === true),
     };
   }
 
@@ -612,8 +620,13 @@ class PooledRelay {
     if (!this.ready(m)) return;
     m.started = true;
     queueMicrotask(() => {
-      if (!m.done) m.h.open();
+      if (!m.done) this.begin(m);
     });
+  }
+
+  private begin(m: Member): void {
+    m.heard = this.heard;
+    m.h.open();
   }
 
   private dial(): void {
@@ -632,12 +645,13 @@ class PooledRelay {
       for (const m of [...this.members]) {
         if (!this.ready(m)) continue;
         m.started = true;
-        m.h.open();
+        this.begin(m);
       }
     };
     ws.onmessage = (msg) => {
       const frame = parseFrame(msg.data as string);
       if (!frame) return;
+      if (frame.type === "EVENT" || frame.type === "EOSE" || frame.type === "CLOSED") this.heard++;
       // Each call keeps only frames for its own sub id or event id.
       for (const m of [...this.members]) if (m.started && !m.done) m.h.frame(frame);
     };
@@ -701,6 +715,7 @@ class PooledRelay {
     this.ws = null;
     this.opened = false;
     if (this.scope.relays.get(this.url) === this) this.scope.relays.delete(this.url);
+    this.scope.retired.delete(this);
     if (!ws) return;
     ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
     try {
@@ -708,8 +723,14 @@ class PooledRelay {
     } catch {}
   }
 
-  private leave(m: Member): void {
+  private leave(m: Member, timedOut: boolean): void {
     if (!this.members.has(m)) return;
+    // Nothing came back on the socket since this call's REQ went out, so it may be half open: the
+    // next call dials a new one, and the calls still on this one finish on it.
+    if (timedOut && m.heard === this.heard) {
+      if (this.scope.relays.get(this.url) === this) this.scope.relays.delete(this.url);
+      this.scope.retired.add(this);
+    }
     m.done = true;
     this.members.delete(m);
     const queued = this.queue.indexOf(m);
@@ -725,6 +746,7 @@ class PooledRelay {
       }
     }
     if (this.members.size === 0) {
+      if (this.scope.retired.has(this)) return this.shutdown();
       this.idleSince = Date.now();
       this.idle = setTimeout(() => {
         if (this.members.size === 0) this.shutdown();
@@ -999,12 +1021,13 @@ async function queryIn(
             eose: boolean,
             why: string | undefined,
             closeSub: boolean,
+            timedOut = false,
           ) => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
             if (closeSub && sent) channel?.send(["CLOSE", subId]);
-            channel?.end();
+            channel?.end(timedOut);
             status.push({
               relay: url,
               ok,
@@ -1018,7 +1041,7 @@ async function queryIn(
           // Started before the channel, so time spent waiting for a pooled
           // relay's subscription slot counts against this call's deadline.
           const timer = setTimeout(
-            () => finish(count > 0, false, reason ?? "timeout", true),
+            () => finish(count > 0, false, reason ?? "timeout", true, true),
             timeoutMs,
           );
           channel = openChannel(

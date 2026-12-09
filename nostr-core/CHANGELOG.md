@@ -10,6 +10,16 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-09
+
+### Changed
+
+- A query that times out on a pooled socket which sent no EVENT, EOSE or
+  CLOSED, for any subscription, after the query's REQ went out takes that
+  socket out of the pool, the page's or one from `createRelayPool`: the next
+  call dials a new socket. Calls still on the old one finish there, it closes
+  when the last of them leaves, and `close()` closes it too.
+
 ## [0.9.1] — 2026-12-09
 
 ### Changed
