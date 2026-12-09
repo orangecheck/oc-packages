@@ -7,6 +7,25 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-09
+
+- `orangecheck-mcp login [--write]`, `status` and `logout`: a sign-in to your
+  orangecheck account through ochk.io in the browser, kept by
+  `@orangecheck/me-client/cli` in the keychain (or a `0600` file where there is
+  none). `logout` ends it at ochk.io. `OC_ISSUER` and `OC_API`, or `--issuer`
+  and `--api`, point it elsewhere.
+- Project tools, each listed only while the sign-in allows it:
+  `list_projects`, `get_project`, `list_project_events`,
+  `list_offered_projects` and `get_balance` (`login`); `create_test_project`,
+  `set_project_domain`, `verify_project_domain`, `set_who_can_sign_in`,
+  `set_sign_in_methods` and `send_test_event` (`login --write`).
+  `sign_in_status` is always listed.
+- None reveals or rotates a signing secret, takes a project live, deletes or
+  hands over a project, or moves money.
+- Signed-in requests to ochk.io and me.ochk.io say
+  `User-Agent: orangecheck-mcp/<version>`, as the docs reads do.
+- Depends on `@orangecheck/me-client` `^0.71.0`.
+
 ## [0.1.1] — 2026-11-21
 
 - A site the checks read is fetched over a connection to the addresses its
