@@ -288,15 +288,17 @@ const privacy: DocSpec = {
     metaDescription:
         'How OrangeCheck handles data and privacy. Holds no money, minimal data collection, no account required, privacy-preserving analytics only.',
     effective: '2025-09-30',
-    updated: '2026-12-07',
+    updated: '2026-12-09',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 7 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 9 December changed one of the relays its records go to and named the block explorers a page reads from when it checks who holds a key. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
+                { k: "9 December", v: "ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev." },
+                { k: "9 December", v: "a page that checks who holds the key behind a signature reads block headers from mempool.space or blockstream.info, and each sees your IP address." },
                 { k: "7 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "7 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
@@ -444,6 +446,10 @@ const privacy: DocSpec = {
                             v: "your browser sends the claim's fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, and reads your address's coins and block headers from mempool.space; each of these sees your IP address and when you asked. We send them nothing about you ourselves.",
                         },
                         {
+                            k: 'checking who holds a key',
+                            v: "where a page on attest.ochk.io, lock.ochk.io, vote.ochk.io, agent.ochk.io or pledge.ochk.io checks who holds the key behind a signature, your browser reads that address's identity key records from Nostr relays and the block headers that date them from mempool.space or blockstream.info; each sees your IP address and when you asked. We send them nothing about you ourselves.",
+                        },
+                        {
                             k: 'relay.ochk.io',
                             v: "the Nostr relay we run (strfry on Fly.io, in Frankfurt). Your browser connects to it to read and publish signed records; our sites also publish the same records to public relays run by others (see the Terms). It keeps each record it accepts until the same key replaces it with a newer version or the record's own expiry passes: records are public, copied each day to a public archive on GitHub (where earlier versions stay), and otherwise deleted only after a lawful takedown request, which does not remove the copies elsewhere. Each record is stored with a pseudonym of the IP address it came from, made with a key that is kept only in memory and replaced each UTC day, so the relay can limit how much one source writes; your IP address itself is never stored, and the pseudonym is never served or archived. Our hosting provider (Fly.io) carries each connection to it and handles your IP address to do so, for its own short retention window; we keep no separate copy. Our host's connection logs for the relay can hold your IP address and connection times; they are kept for 7 days.",
                         },
@@ -455,7 +461,7 @@ const privacy: DocSpec = {
                     items: [
                         {
                             k: 'identity key records',
-                            v: 'ochk.io publishes each binding, each takeover record and each record that retires a binding to the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev, where anyone can read them, and sends each record’s fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, which see the hash and our server’s address, never yours.',
+                            v: 'ochk.io publishes each binding, each takeover record and each record that retires a binding to the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr-01.yakihonne.com, where anyone can read them, and sends each record’s fingerprint (a SHA-256 hash) to the OpenTimestamps calendars at alice.btc.calendar.opentimestamps.org, bob.btc.calendar.opentimestamps.org and finney.calendar.eternitywall.com, which see the hash and our server’s address, never yours.',
                         },
                     ],
                 },

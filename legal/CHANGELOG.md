@@ -8,6 +8,22 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
+## [0.7.40] — 2026-12-09
+
+### Changed — one of the relays ochk.io publishes identity key records to
+
+The `protocol` profile's Privacy policy.
+
+- **Privacy.** It said ochk.io publishes each binding, each takeover record and each record that
+  retires a binding to relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev. It
+  now names nostr-01.yakihonne.com in place of nostr.oxtr.dev; the other four are unchanged. The
+  dated note at its top says so, and the policy's updated date is 9 December 2026.
+- **Privacy.** Its list of what your browser sends to others named no block explorer for a page
+  that checks who holds the key behind a signature. It now says that such a page on attest, lock,
+  vote, agent or pledge.ochk.io reads the address's identity key records from Nostr relays and
+  block headers from mempool.space or blockstream.info, each of which sees your IP address. The
+  dated note says so too.
+
 ## [0.7.39] — 2026-12-07
 
 ### Changed — ochk.io holds an identity key for each account made without a Bitcoin wallet
