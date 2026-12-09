@@ -490,6 +490,33 @@ describe("a pool of the caller's own", () => {
     }
   });
 
+  it("starts no idle clock when a query leaves while another is still on the socket", async () => {
+    const own = createRelayPool({ idleMs: 1000 });
+    try {
+      const r = relay("wss://r");
+      await own.query(Q, ["wss://r"], 1000);
+      r.hold = true;
+      const short = own.query(Q, ["wss://r"], 1500);
+      const long = own.query(Q, ["wss://r"], 1500);
+      await tick(10);
+      // The short one is answered and leaves; the long one stays, past idleMs by the clock.
+      r.sockets[0]!.answer(r.reqs[1]!);
+      expect((await short).relayStatus[0]!.eose).toBe(true);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 1500);
+      const third = own.query(Q, ["wss://r"], 1500);
+      await tick(10);
+      release("wss://r");
+      const [b, c] = await Promise.all([long, third]);
+      expect(r.connections).toBe(1);
+      expect(b.relayStatus[0]!.eose).toBe(true);
+      expect(c.relayStatus[0]!.eose).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      own.close();
+    }
+  });
+
   it("with overflow direct, a query that finds every slot taken gets a socket of its own at once", async () => {
     const direct = createRelayPool({ maxSubscriptions: 2, overflow: "direct" });
     const queued = createRelayPool({ maxSubscriptions: 2 });
@@ -556,5 +583,84 @@ describe("a pool of the caller's own", () => {
     expect(relayPoolEnabled()).toBe(false);
     configureRelayPool({ enabled: true });
     expect(relayPoolEnabled()).toBe(true);
+  });
+});
+
+describe("a socket that answers nothing until a query times out", () => {
+  const Q = { kinds: [30078] };
+
+  it("leaves the page's pool, so the next query dials afresh", async () => {
+    const r = relay("wss://r");
+    await queryEvents(Q, ["wss://r"], 1000);
+    // The socket stays open and the relay goes quiet, as on a half-open connection.
+    r.hold = true;
+    const quiet = await queryEvents(Q, ["wss://r"], 50);
+    expect(quiet.relayStatus[0]).toMatchObject({ eose: false, reason: "timeout" });
+    expect(r.sockets[0]!.closed).toBe(true);
+    r.hold = false;
+    const next = await queryEvents(Q, ["wss://r"], 1000);
+    expect(next.relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+  });
+
+  it("stays in the pool when the relay answered another query while this one waited", async () => {
+    const r = relay("wss://r", { hold: true });
+    const slow = queryEvents(Q, ["wss://r"], 80);
+    const other = queryEvents(Q, ["wss://r"], 1000);
+    await tick(10);
+    r.sockets[0]!.answer(r.reqs[1]!);
+    expect((await other).relayStatus[0]!.eose).toBe(true);
+    expect((await slow).relayStatus[0]!.reason).toBe("timeout");
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(1);
+  });
+
+  it("lets a query still on it finish there, and closes once that query leaves", async () => {
+    const r = relay("wss://r");
+    await queryEvents(Q, ["wss://r"], 1000);
+    r.hold = true;
+    const long = queryEvents(Q, ["wss://r"], 1000);
+    expect((await queryEvents(Q, ["wss://r"], 50)).relayStatus[0]!.reason).toBe("timeout");
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+    expect(r.sockets[0]!.closed).toBe(false);
+    r.sockets[0]!.answer(r.reqs[1]!);
+    expect((await long).relayStatus[0]!.eose).toBe(true);
+    expect(r.sockets[0]!.closed).toBe(true);
+  });
+
+  it("stays in the pool when the call that timed out was waiting for a slot and sent nothing", async () => {
+    configureRelayPool({ maxSubscriptions: 1 });
+    const r = relay("wss://r", { hold: true });
+    const first = queryEvents(Q, ["wss://r"], 1000);
+    expect((await queryEvents(Q, ["wss://r"], 50)).relayStatus[0]!.reason).toBe("timeout");
+    expect(r.reqs).toHaveLength(1);
+    r.sockets[0]!.answer(r.reqs[0]!);
+    expect((await first).relayStatus[0]!.eose).toBe(true);
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(1);
+  });
+
+  it("leaves a pool of the caller's own too, whose close() still closes it", async () => {
+    configureRelayPool({ enabled: false });
+    const own = createRelayPool();
+    try {
+      // Silent from its first REQ.
+      const r = relay("wss://r", { hold: true });
+      const long = own.query(Q, ["wss://r"], 300);
+      expect((await own.query(Q, ["wss://r"], 50)).relayStatus[0]!.reason).toBe("timeout");
+      r.hold = false;
+      expect((await own.query(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+      expect(r.connections).toBe(2);
+      expect(r.sockets[0]!.closed).toBe(false);
+      own.close();
+      expect(r.sockets[0]!.closed).toBe(true);
+      expect((await long).relayStatus[0]!.eose).toBe(false);
+    } finally {
+      own.close();
+    }
   });
 });

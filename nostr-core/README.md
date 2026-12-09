@@ -120,6 +120,12 @@ idle that long is dialled afresh, so a frozen serverless instance never reuses
 a dead socket. With `overflow: 'direct'` a query that finds every subscription
 slot taken gets a socket of its own instead of waiting for one.
 
+A query that times out on a pooled socket which sent no EVENT, EOSE or CLOSED,
+for any subscription, after its REQ went out takes that socket out of the pool,
+in a page's pool or your own: it may be half open, so the next call dials a new
+one. Calls still on the old socket finish there, and it closes when the last
+of them does.
+
 ## What's in `DEFAULT_RELAYS`
 
 Five relays, in order:
