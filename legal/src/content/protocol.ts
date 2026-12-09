@@ -298,7 +298,7 @@ const privacy: DocSpec = {
             kind: 'bullets',
             items: [
                 { k: "9 December", v: "ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev." },
-                { k: "9 December", v: "pages on attest, lock, vote, stamp, agent, pledge and cosign.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address." },
+                { k: "9 December", v: "pages on attest, lock, vote, stamp, agent and pledge.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address." },
                 { k: "7 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "7 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
@@ -447,7 +447,7 @@ const privacy: DocSpec = {
                         },
                         {
                             k: 'Bitcoin data and key checks',
-                            v: "pages on attest.ochk.io, lock.ochk.io, vote.ochk.io, stamp.ochk.io, agent.ochk.io, pledge.ochk.io and cosign.ochk.io check what they show against Bitcoin from your browser: as each needs, your browser reads block headers, the current block height or an address's coins from mempool.space or blockstream.info. Where a page checks who holds the key behind a signature, your browser also reads the identity key records of that address and of orangecheck from the Nostr relays ochk.io publishes them to (below), and each relay sees which address was checked. Each of these sees your IP address and when you asked. We send them nothing about you ourselves.",
+                            v: "pages on attest.ochk.io, lock.ochk.io, vote.ochk.io, stamp.ochk.io, agent.ochk.io and pledge.ochk.io check what they show against Bitcoin from your browser: as each needs, your browser reads block headers, the current block height or an address's coins from mempool.space or blockstream.info. Where a page checks who holds the key behind a signature, your browser also reads the identity key records of that address and of orangecheck from the Nostr relays ochk.io publishes them to (below), and each relay sees which address was checked. Each of these sees your IP address and when you asked. We send them nothing about you ourselves.",
                         },
                         {
                             k: 'relay.ochk.io',
