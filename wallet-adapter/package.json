@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/wallet-adapter",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Normalize browser Bitcoin wallets (UniSat, Xverse, Leather, OKX, Phantom) behind a single sign(message) API. Drop-in React UI: OcWalletPicker (picker only) + OcWalletButton (pick + sign).",
   "keywords": [
     "orangecheck",
@@ -54,7 +54,7 @@
   },
   "dependencies": {
     "@orangecheck/bip322": "^1.2.0",
-    "@orangecheck/keys": "^0.5.0"
+    "@orangecheck/keys": "^0.9.0"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
