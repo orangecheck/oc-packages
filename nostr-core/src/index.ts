@@ -404,8 +404,7 @@ export interface RelayPoolOptions {
   idleMs: number;
 }
 
-const poolOptions: RelayPoolOptions = {
-  enabled: typeof window !== "undefined" && typeof document !== "undefined",
+const POOL_DEFAULTS: Omit<RelayPoolOptions, "enabled"> = {
   // The smallest max_subscriptions in the family's relays is 20 (relay.ochk.io,
   // primal); 10 leaves room for long-lived subscriptions on the same socket.
   maxSubscriptions: 10,
@@ -417,6 +416,11 @@ const poolOptions: RelayPoolOptions = {
   idleMs: 30_000,
 };
 
+const poolOptions: RelayPoolOptions = {
+  enabled: typeof window !== "undefined" && typeof document !== "undefined",
+  ...POOL_DEFAULTS,
+};
+
 /** Change how calls share relay sockets. See {@link RelayPoolOptions}. */
 export function configureRelayPool(options: Partial<RelayPoolOptions>): void {
   Object.assign(poolOptions, options);
@@ -424,9 +428,55 @@ export function configureRelayPool(options: Partial<RelayPoolOptions>): void {
 
 /** Close every pooled socket and forget which relays are backing off. */
 export function closeRelayPool(): void {
-  for (const relay of [...pool.values()]) relay.shutdown();
-  pool.clear();
-  unavailableUntil.clear();
+  closeScope(pagePool);
+}
+
+/** Whether calls share the page's pool ({@link RelayPoolOptions.enabled}). */
+export function relayPoolEnabled(): boolean {
+  return poolOptions.enabled;
+}
+
+/** A pool of relay sockets a caller owns, apart from the page's: its own sockets, options and back-offs. */
+export interface RelayPool {
+  /** queryEvents over this pool's sockets, in readRelays' `query` shape. */
+  query(filter: Filter, relays: readonly string[], timeoutMs?: number): Promise<QueryResult>;
+  /** Close every socket and forget every relay. */
+  close(): void;
+}
+
+export interface OwnRelayPoolOptions extends Partial<Omit<RelayPoolOptions, "enabled">> {
+  /**
+   * A query that finds a relay's subscriptions all taken: `queue` waits for a
+   * slot within its own deadline, as the page's pool does; `direct` gets a
+   * socket of its own at once, so no query waits on another's.
+   */
+  overflow?: "queue" | "direct";
+}
+
+/**
+ * A pool that shares one socket per relay among every query made through it,
+ * on any runtime, whatever the page's pool is set to. A socket with nothing
+ * on it closes after `idleMs`, and one found idle that long by the clock is
+ * dialled afresh, so a process that was frozen never reuses a dead socket.
+ */
+export function createRelayPool(options: OwnRelayPoolOptions = {}): RelayPool {
+  const { overflow = "queue", ...rest } = options;
+  const scope: PoolScope = {
+    relays: new Map(),
+    unavailable: new Map(),
+    options: { ...POOL_DEFAULTS, ...rest, enabled: true },
+    overflow,
+  };
+  return {
+    query: (filter, relays, timeoutMs) => queryIn(scope, filter, relays, timeoutMs),
+    close: () => closeScope(scope),
+  };
+}
+
+function closeScope(scope: PoolScope): void {
+  for (const relay of [...scope.relays.values()]) relay.shutdown();
+  scope.relays.clear();
+  scope.unavailable.clear();
 }
 
 function directChannel(url: string, h: ChannelHandlers): Channel {
@@ -469,8 +519,20 @@ interface Member {
   deadline: number;
 }
 
-const pool = new Map<string, PooledRelay>();
-const unavailableUntil = new Map<string, number>();
+/** One pool's relays, back-offs and options: the page's, or one createRelayPool made. */
+interface PoolScope {
+  relays: Map<string, PooledRelay>;
+  unavailable: Map<string, number>;
+  options: RelayPoolOptions;
+  overflow: "queue" | "direct";
+}
+
+const pagePool: PoolScope = {
+  relays: new Map(),
+  unavailable: new Map(),
+  options: poolOptions,
+  overflow: "queue",
+};
 
 /** One socket to one relay, shared by every call on the page. */
 class PooledRelay {
@@ -482,16 +544,32 @@ class PooledRelay {
   private idle: ReturnType<typeof setTimeout> | null = null;
   private redial: ReturnType<typeof setTimeout> | null = null;
   private redialed = false;
+  /** When the last call left (ms since epoch), while none is on it. */
+  private idleSince: number | null = null;
 
-  constructor(readonly url: string) {}
+  constructor(
+    readonly url: string,
+    private readonly scope: PoolScope,
+  ) {}
+
+  /** Every subscription slot is taken. */
+  full(): boolean {
+    return this.slots >= this.scope.options.maxSubscriptions;
+  }
 
   join(h: ChannelHandlers, subscription: boolean, deadline: number): Channel {
+    // Idle past idleMs by the clock, though its timer has not fired (a frozen
+    // process): the socket may be dead, so this call dials a new one.
+    if (this.idleSince !== null && Date.now() - this.idleSince >= this.scope.options.idleMs) {
+      this.detach();
+    }
+    this.idleSince = null;
     const m: Member = { h, subscription, slot: false, started: false, done: false, deadline };
     this.members.add(m);
     if (this.idle) clearTimeout(this.idle);
     this.idle = null;
     if (subscription) {
-      if (this.slots < poolOptions.maxSubscriptions) {
+      if (this.slots < this.scope.options.maxSubscriptions) {
         this.slots++;
         m.slot = true;
       } else {
@@ -577,10 +655,10 @@ class PooledRelay {
           this.redial = null;
           if ([...this.members].some((m) => !m.done)) this.dial();
           else this.shutdown();
-        }, poolOptions.redialMs);
+        }, this.scope.options.redialMs);
         return;
       }
-      unavailableUntil.set(this.url, Date.now() + poolOptions.backoffMs);
+      this.scope.unavailable.set(this.url, Date.now() + this.scope.options.backoffMs);
     }
     this.drop();
     const members = [...this.members];
@@ -595,11 +673,11 @@ class PooledRelay {
   }
 
   private redialAllowed(): boolean {
-    if (this.redialed || poolOptions.redialMs <= 0) return false;
+    if (this.redialed || this.scope.options.redialMs <= 0) return false;
     const waiting = [...this.members].filter((m) => !m.done);
     if (waiting.length === 0) return false;
     const earliest = Math.min(...waiting.map((m) => m.deadline));
-    return earliest - Date.now() > poolOptions.redialMs;
+    return earliest - Date.now() > this.scope.options.redialMs;
   }
 
   /** Let go of the socket but keep this relay's calls and pool entry. */
@@ -618,7 +696,7 @@ class PooledRelay {
     const ws = this.ws;
     this.ws = null;
     this.opened = false;
-    if (pool.get(this.url) === this) pool.delete(this.url);
+    if (this.scope.relays.get(this.url) === this) this.scope.relays.delete(this.url);
     if (!ws) return;
     ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
     try {
@@ -635,7 +713,7 @@ class PooledRelay {
     if (m.slot) {
       m.slot = false;
       this.slots--;
-      while (this.slots < poolOptions.maxSubscriptions && this.queue.length > 0) {
+      while (this.slots < this.scope.options.maxSubscriptions && this.queue.length > 0) {
         const next = this.queue.shift()!;
         next.slot = true;
         this.slots++;
@@ -643,9 +721,10 @@ class PooledRelay {
       }
     }
     if (this.members.size === 0) {
+      this.idleSince = Date.now();
       this.idle = setTimeout(() => {
         if (this.members.size === 0) this.shutdown();
-      }, poolOptions.idleMs);
+      }, this.scope.options.idleMs);
       (this.idle as { unref?: () => void }).unref?.();
     }
   }
@@ -654,23 +733,27 @@ class PooledRelay {
 /**
  * A channel to `url` for one call, or null while the relay is backing off.
  * A call with an AUTH signer gets its own socket: one identity's AUTH is never
- * shared with other calls.
+ * shared with other calls. `scope` is the page's pool unless a caller's own.
  */
 function openChannel(
   url: string,
   h: ChannelHandlers,
   opts: { subscription: boolean; auth?: AuthSigner; deadline?: number },
+  scope: PoolScope = pagePool,
 ): Channel | null {
-  if (!poolOptions.enabled || opts.auth) return directChannel(url, h);
-  const until = unavailableUntil.get(url);
+  if (!scope.options.enabled || opts.auth) return directChannel(url, h);
+  const until = scope.unavailable.get(url);
   if (until !== undefined) {
     if (Date.now() < until) return null;
-    unavailableUntil.delete(url);
+    scope.unavailable.delete(url);
   }
-  let relay = pool.get(url);
+  let relay = scope.relays.get(url);
   if (!relay) {
-    relay = new PooledRelay(url);
-    pool.set(url, relay);
+    relay = new PooledRelay(url, scope);
+    scope.relays.set(url, relay);
+  }
+  if (opts.subscription && scope.overflow === "direct" && relay.full()) {
+    return directChannel(url, h);
   }
   return relay.join(h, opts.subscription, opts.deadline ?? Infinity);
 }
@@ -882,6 +965,16 @@ export async function queryEvents(
   timeoutMs = 1500,
   auth?: AuthSigner,
 ): Promise<QueryResult> {
+  return queryIn(pagePool, filter, relays, timeoutMs, auth);
+}
+
+async function queryIn(
+  scope: PoolScope,
+  filter: Filter,
+  relays: readonly string[] = DEFAULT_RELAYS,
+  timeoutMs = 1500,
+  auth?: AuthSigner,
+): Promise<QueryResult> {
   const subId = "ocnc-" + Math.random().toString(36).slice(2, 10);
   const byId = new Map<string, NostrEvent>();
   const status: QueryResult["relayStatus"] = [];
@@ -987,6 +1080,7 @@ export async function queryEvents(
                   : finish(count > 0, false, reason ?? "closed_early", false),
             },
             { subscription: true, auth, deadline: Date.now() + timeoutMs },
+            scope,
           );
           if (!channel) finish(false, false, "relay_unavailable", false);
         }),

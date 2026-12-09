@@ -100,6 +100,26 @@ configureRelayPool({ maxSubscriptions: 10, backoffMs: 10_000, idleMs: 30_000 });
 closeRelayPool(); // close every pooled socket, e.g. on sign-out
 ```
 
+The page's pool is on in a browser and off elsewhere. A server that wants one
+socket per relay for its own reads makes a pool of its own, whatever that
+setting is:
+
+```ts
+import { createRelayPool, readRelays, relayMaxLimit, relayPoolEnabled } from '@orangecheck/nostr-core';
+
+const pool = createRelayPool({ idleMs: 5_000, overflow: 'direct' });
+const read = await readRelays(filter, relays, {
+  ...(relayPoolEnabled() ? {} : { query: pool.query }),
+  maxLimit: relayMaxLimit, // with a query of your own, readRelays reads no NIP-11 unless told to
+});
+pool.close();
+```
+
+A socket with nothing on it closes after `idleMs`, and one the clock finds
+idle that long is dialled afresh, so a frozen serverless instance never reuses
+a dead socket. With `overflow: 'direct'` a query that finds every subscription
+slot taken gets a socket of its own instead of waiting for one.
+
 ## What's in `DEFAULT_RELAYS`
 
 Five relays, in order:

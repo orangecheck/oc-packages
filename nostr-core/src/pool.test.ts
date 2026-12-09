@@ -15,9 +15,11 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import {
   closeRelayPool,
   configureRelayPool,
+  createRelayPool,
   getEventHash,
   publishEvent,
   queryEvents,
+  relayPoolEnabled,
   subscribe,
   type NostrEvent,
   type QueryResult,
@@ -424,3 +426,111 @@ describe("one bounded redial after a refused handshake", () => {
   });
 });
 
+describe("a pool of the caller's own", () => {
+  const Q = { kinds: [30078] };
+
+  it("shares one socket per relay among its queries while the page's pool is off", async () => {
+    configureRelayPool({ enabled: false });
+    const own = createRelayPool();
+    try {
+      const r = relay("wss://r");
+      const both = await Promise.all([own.query(Q, ["wss://r"], 1000), own.query(Q, ["wss://r"], 1000)]);
+      expect(both.every((res) => res.relayStatus[0]!.eose)).toBe(true);
+      expect(r.connections).toBe(1);
+      expect(r.reqs).toHaveLength(2);
+      // The page's own calls, pooling off, still dial for themselves.
+      await queryEvents(Q, ["wss://r"], 1000);
+      expect(r.connections).toBe(2);
+    } finally {
+      own.close();
+    }
+  });
+
+  it("keeps the socket for the next query, and dials afresh once it sat idle past idleMs by the clock", async () => {
+    const own = createRelayPool({ idleMs: 1000 });
+    try {
+      const r = relay("wss://r");
+      await own.query(Q, ["wss://r"], 1000);
+      await own.query(Q, ["wss://r"], 1000);
+      expect(r.connections).toBe(1);
+      // A frozen process: the clock moves past idleMs and the idle timer has not fired.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 1500);
+      const after = await own.query(Q, ["wss://r"], 1000);
+      expect(after.relayStatus[0]!.eose).toBe(true);
+      expect(r.connections).toBe(2);
+      expect(r.sockets[0]!.closed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      own.close();
+    }
+  });
+
+  it("with overflow direct, a query that finds every slot taken gets a socket of its own at once", async () => {
+    const direct = createRelayPool({ maxSubscriptions: 2, overflow: "direct" });
+    const queued = createRelayPool({ maxSubscriptions: 2 });
+    try {
+      const r = relay("wss://r", { hold: true });
+      const three = Promise.all([0, 1, 2].map(() => direct.query(Q, ["wss://r"], 2000)));
+      await tick(10);
+      expect(r.connections).toBe(2);
+      expect(r.reqs).toHaveLength(3);
+      release("wss://r");
+      expect((await three).every((res) => res.relayStatus[0]!.eose)).toBe(true);
+
+      const s = relay("wss://s", { hold: true });
+      const waiting = Promise.all([0, 1, 2].map(() => queued.query(Q, ["wss://s"], 2000)));
+      await tick(10);
+      expect(s.connections).toBe(1);
+      expect(s.reqs).toHaveLength(2);
+      release("wss://s");
+      await tick(10);
+      release("wss://s");
+      expect((await waiting).every((res) => res.relayStatus[0]!.eose)).toBe(true);
+    } finally {
+      direct.close();
+      queued.close();
+    }
+  });
+
+  it("keeps its own back-off: with backoffMs 0 a refused relay is dialled again by the next query, and the page's pool is untouched", async () => {
+    const own = createRelayPool({ backoffMs: 0, redialMs: 0 });
+    const other = createRelayPool({ redialMs: 0 });
+    try {
+      const r = relay("wss://r", { refuseFirst: 1 });
+      expect((await own.query(Q, ["wss://r"], 1000)).relayStatus[0]!.reason).toBe("ws_error");
+      expect((await own.query(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+      expect(r.connections).toBe(2);
+
+      const s = relay("wss://s", { refuseFirst: 1 });
+      expect((await other.query(Q, ["wss://s"], 1000)).relayStatus[0]!.reason).toBe("ws_error");
+      // The default back-off skips the relay without dialling ...
+      expect((await other.query(Q, ["wss://s"], 1000)).relayStatus[0]!.reason).toBe("relay_unavailable");
+      expect(s.connections).toBe(1);
+      // ... in that pool only.
+      expect((await queryEvents(Q, ["wss://s"], 1000)).relayStatus[0]!.eose).toBe(true);
+      expect(s.connections).toBe(2);
+    } finally {
+      own.close();
+      other.close();
+    }
+  });
+
+  it("close() closes its sockets, and the next query dials afresh", async () => {
+    const own = createRelayPool();
+    const r = relay("wss://r");
+    await own.query(Q, ["wss://r"], 1000);
+    own.close();
+    expect(r.sockets[0]!.closed).toBe(true);
+    await own.query(Q, ["wss://r"], 1000);
+    expect(r.connections).toBe(2);
+    own.close();
+  });
+
+  it("relayPoolEnabled reads the page's setting", () => {
+    configureRelayPool({ enabled: false });
+    expect(relayPoolEnabled()).toBe(false);
+    configureRelayPool({ enabled: true });
+    expect(relayPoolEnabled()).toBe(true);
+  });
+});
