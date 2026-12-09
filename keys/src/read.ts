@@ -3,7 +3,7 @@
 import { keyHolderJudge, type KeyHolderJudges } from './judge';
 import { relaySource, type RelaySourceOptions } from './relay-source';
 
-export { readFloor, TAG_HEADER_READS, WRITE_QUORUM } from './relay-source';
+export { PROCESS_POOL_IDLE_MS, readFloor, TAG_HEADER_READS, WRITE_QUORUM } from './relay-source';
 export type { RelaySourceOptions as RelayJudgeOptions } from './relay-source';
 
 /**

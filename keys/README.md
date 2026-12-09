@@ -711,8 +711,17 @@ One such event, its proof naming more than `TAG_HEADER_READS` blocks, leaves
 an address with a record `unread`, never refused; under the issuer tag it
 leaves every address with a record `unread`. Like the judge, the read keeps
 nothing between calls, so a header or relay with no answer in one call is
-asked again in the next. The root entry loads neither nostr-core nor
-stamp-ots.
+asked again in the next. What a process keeps is sockets: with no `query` of
+your own, its reads share one socket per relay, open while in use and for
+`PROCESS_POOL_IDLE_MS` (ten seconds) after, so a script exits up to that much
+later. Ten seconds is well under the 55 s a default relay waited after an
+unanswered ping before it dropped the socket, so a process frozen between
+calls (a serverless function) finds the socket still open. Each read still sends its own subscriptions and reads every record
+again; a relay that refused the handshake is not dialled again within the
+call, and is dialled again in the next; a read that finds a socket's
+subscriptions all taken gets a socket of its own. In a page that shares
+nostr-core's pool, the read uses that pool instead. The root entry loads
+neither nostr-core nor stamp-ots.
 
 ```ts
 import { relayJudge } from '@orangecheck/keys/read';
