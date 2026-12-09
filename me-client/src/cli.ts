@@ -847,11 +847,21 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
 
     const fresh = (s: Stored) => s.expires_at - Date.now() > REFRESH_EARLY_MS;
 
+    /** Refuses a kept sign-in made for another API before its token goes anywhere. */
+    function forThisApi(s: Stored): void {
+        if (s.api !== api)
+            throw new CliAuthError(
+                'sign_in_again',
+                `The sign-in kept here was made for ${s.api}, not ${api}, so it was not sent. Sign in again for ${api} to use it.`
+            );
+    }
+
     /** Under the lock: read again, and refresh only if what is stored still needs it. */
     async function refreshLocked(rejected?: string): Promise<string> {
         return locked(async () => {
             const s = await read();
             if (!s) throw new CliAuthError('not_signed_in', 'Not signed in. Run login first.');
+            forThisApi(s);
             if (s.access_token !== rejected && fresh(s)) return s.access_token;
             const { status, json, retryAfter } = await postJson(f, `${issuer}/api/auth/cli/token`, {
                 grant_type: 'refresh_token',
@@ -888,11 +898,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
     async function accessToken(): Promise<string> {
         const s = await read();
         if (!s) throw new CliAuthError('not_signed_in', 'Not signed in. Run login first.');
-        if (s.api !== api)
-            throw new CliAuthError(
-                'sign_in_again',
-                `The sign-in kept here was made for ${s.api}, not ${api}, so nothing was sent. Sign in again with --api ${api} to use it.`
-            );
+        forThisApi(s);
         return fresh(s) ? s.access_token : refresh();
     }
 
