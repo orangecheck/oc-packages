@@ -13,6 +13,7 @@ import {
     type CommandRunner,
     newPkce,
     pkceChallenge,
+    REPROOF_REQUIRED,
 } from '../cli';
 
 import { fakeIssuer, type FakeIssuer } from './cli-fake-issuer';
@@ -280,6 +281,18 @@ describe('fetch', () => {
         expect(res.status).toBe(200);
         expect(issuer.refreshes).toBe(1);
         expect(issuer.apiCalls.map((c) => c.auth)).toEqual([`Bearer ${first}`, `Bearer ${await s.accessToken()}`]);
+    });
+
+    it('returns a 401 only ochk.app can satisfy without renewing', async () => {
+        const s = session();
+        await signIn(s);
+        issuer.reproof.add('/api/me/projects/p1/domain');
+        const res = await s.fetch('/api/me/projects/p1/domain', { method: 'POST', body: '{}' });
+        expect(res.status).toBe(401);
+        expect(((await res.json()) as { reason: string }).reason).toBe(REPROOF_REQUIRED);
+        expect(issuer.refreshes).toBe(0);
+        expect(issuer.apiCalls).toHaveLength(1);
+        expect((await s.status()).signedIn).toBe(true);
     });
 });
 
