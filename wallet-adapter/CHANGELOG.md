@@ -9,6 +9,15 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-09
+
+### Changed
+
+- Takes `@orangecheck/keys` ^0.9.0, from ^0.5.0. `@orangecheck/keys/page`, the
+  one entry this package imports, is the same in 0.9.0 as in 0.5.0, so the
+  `orangecheck` adapter sends and reads the same frames. A site that takes keys
+  0.9 resolves one copy of keys and one of `@orangecheck/nostr-core`.
+
 ## [0.9.1] — 2026-12-06
 
 ### Added
