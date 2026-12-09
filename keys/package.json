@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/keys",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Reference implementation of orangecheck account keys: two secrets per account, the passkey PRF lock, and the binding, takeover, retire and issuer records with their key-holder rule.",
   "keywords": [
     "bitcoin",

@@ -7,8 +7,14 @@ import { isMainnetP2wpkh } from './records';
 import { distinctRelays, WRITE_QUORUM } from './relay-source';
 import { keyHolderRule, ruledJudge, type KeyHolderRuleLine, type RuledJudge } from './rule';
 
-/** How long mempool.space may take for one header: its first read from a cold function takes up to about 1.5 s. */
+/** How long the header source may take for one request. */
 export const HEADER_READ_MS = 4_000;
+
+/**
+ * blockstream.info's API: the same requests as mempool.space's, answered in about 0.3 s from a server function, where
+ * mempool.space took about 2.9 s a request (measured 2026-12-06), so one header, two requests, outran a 5 s judgment.
+ */
+const HEADER_BASE = 'https://blockstream.info/api';
 
 const WSS = /^wss:\/\/[a-z0-9.-]+(?::\d{1,5})?(?:\/[^\s?#]*)?$/i;
 
@@ -34,7 +40,7 @@ export interface HostKeyHolderOptions {
      * none, so a line never holds an address. What it throws reaches the caller.
      */
     unknown?: (what: 'rule' | 'issuer' | 'relays', value?: string) => void;
-    /** The header chain proofs and since blocks are checked on: mempool.space's by default. */
+    /** The header chain proofs and since blocks are checked on: blockstream.info's by default. */
     headers?: BlockHeaderSource;
 }
 
@@ -67,7 +73,7 @@ export async function hostKeyHolder(o: HostKeyHolderOptions): Promise<RuledJudge
     if (!isMainnetP2wpkh(issuer)) unknown?.('issuer');
     else if (relays === null) unknown?.('relays');
     else {
-        const headers = o.headers ?? mempoolHeaderSource({ timeoutMs: HEADER_READ_MS });
+        const headers = o.headers ?? mempoolHeaderSource({ baseUrl: HEADER_BASE, timeoutMs: HEADER_READ_MS });
         judge = relayJudge({ issuer, headers, ...(relays ? { relays } : {}) }).judge;
     }
     return ruledJudge(rule, judge, { surface, budgetMs, log });
