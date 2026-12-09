@@ -74,7 +74,11 @@ export const DEFAULT_RELAYS: string[] = [...FAMILY_RELAYS];
  */
 export const FANOUT_DEADLINE_MS = 4000;
 
-/** The default relays each declare a NIP-11 page of 500 (measured 2026-11-06): no fetch asks them, in any spelling. */
+/**
+ * The default relays each send 500 events a REQ (measured 2026-12-09): four declare it as their
+ * NIP-11 max_limit, and nostr-01.yakihonne.com, which declares none, sent 500 when asked for 1000.
+ * No fetch asks them, in any spelling.
+ */
 const DECLARED_RELAYS: ReadonlySet<string> = new Set(DEFAULT_RELAYS.map((u) => new URL(u).href));
 
 /** Each relay's NIP-11 page size as asked within one call, a GET that failed included, so it is asked once a call. */
