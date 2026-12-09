@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeRelayPool, configureRelayPool } from '@orangecheck/nostr-core';
 import type { BlockHeaderSource } from '@orangecheck/stamp-ots';
 
+import { hostKeyHolder } from '../src/host';
 import { D_TAG_PREFIX } from '../src/records';
 import { PROCESS_POOL_IDLE_MS, relaySource } from '../src/relay-source';
+import type { KeyHolderRuleLine } from '../src/rule';
 
 const ISSUER = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 const headers: BlockHeaderSource = { getHeaderAt: async () => null };
@@ -13,13 +15,33 @@ const headers: BlockHeaderSource = { getHeaderAt: async () => null };
 interface Relay {
     connections: number;
     reqs: number;
+    /** How many handshakes, from the first, it refuses; `refuseAfterMs` after the dial. */
     refuseFirst: number;
+    refuseAfterMs: number;
+    /** Handshakes it refuses by number, the first dial being 1. */
+    refuseAt: number[];
+    /** Past its refusals, a handshake that never completes and never fails. */
+    dead: boolean;
     hold: boolean;
     sockets: FakeSocket[];
+    dials: number[];
+    refusedAt: number[];
 }
 const relays = new Map<string, Relay>();
 function relay(url: string, cfg: Partial<Relay> = {}): Relay {
-    const r: Relay = { connections: 0, reqs: 0, refuseFirst: 0, hold: false, sockets: [], ...cfg };
+    const r: Relay = {
+        connections: 0,
+        reqs: 0,
+        refuseFirst: 0,
+        refuseAfterMs: 0,
+        refuseAt: [],
+        dead: false,
+        hold: false,
+        sockets: [],
+        dials: [],
+        refusedAt: [],
+        ...cfg,
+    };
     relays.set(url, r);
     return r;
 }
@@ -34,15 +56,19 @@ class FakeSocket {
     private readonly held: string[] = [];
     constructor(readonly url: string) {
         this.r = relays.get(url)!;
-        this.r.connections++;
+        const n = ++this.r.connections;
         this.r.sockets.push(this);
-        queueMicrotask(() => {
-            if (this.r.connections <= this.r.refuseFirst) {
+        this.r.dials.push(Date.now());
+        if (n <= this.r.refuseFirst || this.r.refuseAt.includes(n)) {
+            const refuse = () => {
                 // A 429 at the handshake: error, then close, never open.
+                this.r.refusedAt.push(Date.now());
                 this.onerror?.({});
                 this.onclose?.();
-            } else this.onopen?.();
-        });
+            };
+            if (this.r.refuseAfterMs > 0) setTimeout(refuse, this.r.refuseAfterMs);
+            else queueMicrotask(refuse);
+        } else if (!this.r.dead) queueMicrotask(() => this.onopen?.());
     }
     send(raw: string) {
         const frame = JSON.parse(raw) as unknown[];
@@ -65,8 +91,9 @@ class FakeSocket {
 
 /** Five relays of this test's own: the process's pool outlives each test. */
 const fresh = (name: string) => [1, 2, 3, 4, 5].map((i) => `wss://${name}-${i}.example`);
-const read = (urls: string[], address = ISSUER, since?: (h: number) => void) =>
-    relaySource({ issuer: ISSUER, headers, relays: urls, timeoutMs: 1000 }).read(D_TAG_PREFIX + address, undefined, since);
+const read = (urls: string[], address = ISSUER, since?: (h: number) => void, timeoutMs = 1000) =>
+    relaySource({ issuer: ISSUER, headers, relays: urls, timeoutMs }).read(D_TAG_PREFIX + address, undefined, since);
+const ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 
 beforeEach(() => {
     relays.clear();
@@ -120,18 +147,84 @@ describe('relaySource with no query of its own', () => {
         expect(rs.every((r) => r.sockets.length === 1 && r.sockets[0]!.closed)).toBe(true);
     });
 
-    it('adds no redial after a refused handshake and skips no relay that refused', async () => {
-        const urls = fresh('refused');
-        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0 }));
-        const first = await read(urls);
-        // Four of five answered: the floor, as fresh sockets would read it.
-        expect(first.complete).toBe(true);
-        expect(rs[0]!.connections).toBe(1);
-        expect(rs[0]!.reqs).toBe(0);
-        await read(urls);
+    it('dials a relay that refused the handshake once more half a second later, and counts its answer', async () => {
+        // One relay never answers, as relay.primal.net did not on 2026-12-09, so the floor needs every other one.
+        const urls = fresh('redial');
+        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0, dead: i === 1 }));
+        expect((await read(urls)).complete).toBe(true);
         expect(rs[0]!.connections).toBe(2);
         expect(rs[0]!.reqs).toBeGreaterThan(0);
+        const wait = rs[0]!.dials[1]! - rs[0]!.refusedAt[0]!;
+        expect(wait).toBeGreaterThanOrEqual(499);
+        expect(wait).toBeLessThan(900);
     });
+
+    it('dials a relay that refused twice no more in that read, which ends at its second refusal', async () => {
+        // nostr-core's own 4 s deadline: room for a redial every half second, were more than one allowed.
+        const urls = fresh('twice');
+        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 2 : 0 }));
+        const start = Date.now();
+        const lookup = await read(urls, ISSUER, undefined, 4000);
+        expect(Date.now() - start).toBeLessThan(2000);
+        expect(lookup.complete).toBe(true);
+        expect(rs[0]!.connections).toBe(2);
+        expect(rs[0]!.reqs).toBe(0);
+    });
+
+    it('gives a relay that refuses again after its socket opened its own redial, as after a frozen process sat idle', async () => {
+        // Dial 1 is refused and dial 2 opens; past the idle window by the clock the next read dials again: 3 is refused, 4 opens.
+        const urls = fresh('again-idle');
+        const rs = urls.map((u, i) => relay(u, { refuseAt: i === 0 ? [1, 3] : [], dead: i === 1 }));
+        expect((await read(urls)).complete).toBe(true);
+        expect(rs[0]!.connections).toBe(2);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.now() + PROCESS_POOL_IDLE_MS + 1);
+        expect((await read(urls)).complete).toBe(true);
+        expect(rs[0]!.connections).toBe(4);
+    });
+
+    it('makes no redial when the read deadline leaves less than half a second after the refusal', async () => {
+        // Refused at 3.6 s of a 4 s read: a redial at 4.1 s could not be read, so the relay ends at its refusal.
+        const urls = fresh('no-room');
+        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0, refuseAfterMs: 3_600 }));
+        const start = Date.now();
+        const lookup = await read(urls, ISSUER, undefined, 4000);
+        expect(Date.now() - start).toBeLessThan(3_850);
+        expect(lookup.complete).toBe(true);
+        expect(rs[0]!.connections).toBe(1);
+    }, 10_000);
+
+    it('skips no relay that refused: the next read dials it again and counts it', async () => {
+        const urls = fresh('again');
+        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 2 : 0 }));
+        await read(urls);
+        expect(rs[0]!.connections).toBe(2);
+        expect((await read(urls)).complete).toBe(true);
+        expect(rs[0]!.connections).toBe(3);
+        expect(rs[0]!.reqs).toBeGreaterThan(0);
+    });
+
+    it("ends a late refusal's redial inside the read deadline, so a site's judgment stays inside its 5 s budget", async () => {
+        // A dead relay, and one that refuses at 3.4 s and whose redial never completes: the read waits out 4 s, no more.
+        const urls = fresh('late');
+        const rs = urls.map((u, i) => relay(u, { dead: i <= 1, refuseFirst: i === 1 ? 1 : 0, refuseAfterMs: 3_400 }));
+        let line: KeyHolderRuleLine | undefined;
+        const judge = await hostKeyHolder({
+            rule: 'report',
+            issuer: ISSUER,
+            surface: 'pool_test',
+            budgetMs: 5_000,
+            relays: urls,
+            headers,
+            log: (l) => (line = l),
+        });
+        await judge!(ADDRESS);
+        expect(rs[1]!.connections).toBe(2);
+        expect(rs[1]!.dials[1]! - rs[1]!.refusedAt[0]!).toBeGreaterThanOrEqual(499);
+        expect(line).toMatchObject({ key_holder: 'unread', timed_out: false, budget_ms: 5_000 });
+        expect(line!.judge_ms).toBeGreaterThanOrEqual(3_950);
+        expect(line!.judge_ms).toBeLessThan(5_000);
+    }, 10_000);
 
     it('gives a read that finds every subscription on a socket taken a socket of its own, so none waits', async () => {
         const urls = fresh('full');

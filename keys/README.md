@@ -717,8 +717,10 @@ your own, its reads share one socket per relay, open while in use and for
 later. Ten seconds is well under the 55 s a default relay waited after an
 unanswered ping before it dropped the socket, so a process frozen between
 calls (a serverless function) finds the socket still open. Each read still sends its own subscriptions and reads every record
-again; a relay that refused the handshake is not dialled again within the
-call, and is dialled again in the next; a read that finds a socket's
+again; a relay that refuses the handshake is dialled once more half a second
+later, as nostr-core's page pool does, while the read's deadline leaves room
+(and again each time it refuses after one of its sockets opened), and is never
+skipped in a later call; a read that finds a socket's
 subscriptions all taken gets a socket of its own. In a page that shares
 nostr-core's pool, the read uses that pool instead. The root entry loads
 neither nostr-core nor stamp-ots.

@@ -41,17 +41,31 @@ type Query = NonNullable<RelaySourceOptions['query']>;
  */
 export const PROCESS_POOL_IDLE_MS = 10_000;
 
+/**
+ * How long after a refused handshake the process's pool dials that relay once more, as nostr-core's page pool does: a
+ * public relay can answer an upgrade with a 429 when one host dials it often (nos.lol and nostr.mom, 2026-12-09), and a
+ * second try half a second later often gets through.
+ */
+const PROCESS_POOL_REDIAL_MS = 500;
+
 let processPool: RelayPool | undefined;
 
 /**
  * The query a read makes when given none: in a page that shares nostr-core's pool, readRelays' own, through that pool;
- * elsewhere one pool for the process, so calls share one socket per relay while it stays open. It adds no redial, skips
- * no relay that refused, and gives a read that finds every subscription taken a socket of its own: what is read and
- * counted is what fresh sockets read, and each record is still read again each call.
+ * elsewhere one pool for the process, so calls share one socket per relay while it stays open. A relay that refuses the
+ * handshake gets one redial, only while the read's deadline leaves room for it, because one refused relay can leave a
+ * read short of the floor. What is read and counted is still what fresh sockets read: an answer on the redial is that
+ * relay's own answer. No relay that refused is skipped in a later read (no backoff), a read that finds every
+ * subscription taken gets a socket of its own, and each record is still read again each call.
  */
 function defaultQuery(): Query | undefined {
     if (relayPoolEnabled()) return undefined;
-    processPool ??= createRelayPool({ idleMs: PROCESS_POOL_IDLE_MS, redialMs: 0, backoffMs: 0, overflow: 'direct' });
+    processPool ??= createRelayPool({
+        idleMs: PROCESS_POOL_IDLE_MS,
+        redialMs: PROCESS_POOL_REDIAL_MS,
+        backoffMs: 0,
+        overflow: 'direct',
+    });
     return processPool.query;
 }
 
