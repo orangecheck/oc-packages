@@ -99,9 +99,10 @@ export async function runStatus(opts: Where & { json?: boolean }): Promise<void>
     } catch (err) {
         failed(err, opts.json);
     }
+    const otherApi = s.signedIn && s.madeFor !== undefined && s.madeFor !== session.api;
     if (opts.json) {
-        const { signedIn, issuer, api, scopes, label, signedInAt, storedIn } = s;
-        exitWithJson({ ok: true, signedIn, issuer, api, scopes, label, signedInAt, storedIn }, signedIn ? 0 : 1);
+        const { signedIn, issuer, api, madeFor, scopes, label, signedInAt, storedIn } = s;
+        exitWithJson({ ok: true, signedIn, issuer, api, madeFor, scopes, label, signedInAt, storedIn }, signedIn && !otherApi ? 0 : 1);
     }
     if (!s.signedIn) {
         process.stdout.write(`not signed in to ${host(session.issuer)}. Run: ${loginCommand(session)}\n`);
@@ -109,6 +110,12 @@ export async function runStatus(opts: Where & { json?: boolean }): Promise<void>
     }
     process.stdout.write(`signed in to ${host(session.issuer)} as "${s.label}" since ${new Date(s.signedInAt ?? 0).toISOString()}\n`);
     process.stdout.write(`  it may: ${cliScopeWords(s.scopes)}\n`);
+    if (otherApi) {
+        process.stderr.write(
+            `The sign-in kept here was made for ${s.madeFor}, not ${session.api}, so project calls are not sent. To use ${session.api}, run: ${loginCommand(session)}\n`
+        );
+        process.exit(1);
+    }
     process.stdout.write(`  project calls go to ${host(session.api)}; kept in the ${s.storedIn === 'keychain' ? 'system keychain' : 'file store'}\n`);
     if (s.warning) process.stderr.write(`${s.warning}\n`);
 }

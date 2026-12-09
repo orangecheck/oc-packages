@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -60,6 +61,27 @@ interface Rig {
     file: string;
     stored(): { access_token: string; refresh_token: string } | null;
     login(write?: boolean): Promise<number>;
+    /** A session for the same sign-in host and store, calling another API. */
+    elsewhere(api: string): CliSession;
+}
+
+/** A server that only counts what reaches it. */
+async function sink(): Promise<{ origin: string; hits: string[] }> {
+    const hits: string[] = [];
+    const server = createServer((req, res) => {
+        hits.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    closers.push(
+        () =>
+            new Promise<void>((r) => {
+                server.close(() => r());
+                server.closeAllConnections();
+            })
+    );
+    const a = server.address();
+    return { origin: `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`, hits };
 }
 
 async function rig(): Promise<Rig> {
@@ -74,6 +96,7 @@ async function rig(): Promise<Rig> {
         file,
         stored: () => (existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { access_token: string; refresh_token: string }) : null),
         login: (write = false) => exitOf(() => runLogin({ write, session, openBrowser: (url) => fake.browser(url) })),
+        elsewhere: (api) => cliSession({ issuer: fake.origin, api, store: 'file', configDir: dir }),
     };
 }
 
@@ -94,7 +117,7 @@ describe('oc login, status and logout', () => {
 
         expect(await r.login(true)).toBe(0);
         expect(r.fake.authorizeQueries[1]!.get('scope')).toBe('projects:read projects:write account:read');
-        expect(stdout).toContain('  it may: read your projects and their recent events, create test projects and change them, read your balance');
+        expect(stdout).toContain('  it may: read your projects and their recent events, create test projects and change them, read your balance and your notifications\n');
     });
 
     it('keeps the sign-in in a file only its owner reads, and prints no token', async () => {
@@ -102,7 +125,7 @@ describe('oc login, status and logout', () => {
         expect(await r.login(true)).toBe(0);
         const before = stdout.length;
         expect(await exitOf(() => runStatus({ session: r.session }))).toBe(0);
-        expect(stdout.slice(before)).toContain('\n  it may: read your projects and their recent events, create test projects and change them, read your balance\n');
+        expect(stdout.slice(before)).toContain('\n  it may: read your projects and their recent events, create test projects and change them, read your balance and your notifications\n');
         expect(await exitOf(() => runStatus({ session: r.session, json: true }))).toBe(0);
         const kept = r.stored()!;
         expect(statSync(r.file).mode & 0o777).toBe(0o600);
@@ -124,6 +147,40 @@ describe('oc login, status and logout', () => {
         stdout = '';
         expect(await exitOf(() => runStatus({ session: r.session }))).toBe(1);
         expect(stdout).toMatch(/^not signed in to 127\.0\.0\.1:\d+\. Run: oc login --issuer http:\/\/127\.0\.0\.1:\d+ --api http:\/\/127\.0\.0\.1:\d+\n$/);
+    });
+
+    it('logout exits 1 when ochk.io cannot be told, and still forgets the sign-in here', async () => {
+        const r = await rig();
+        expect(await r.login()).toBe(0);
+        await r.fake.close();
+        stdout = '';
+        expect(await exitOf(() => runLogout({ session: r.session }))).toBe(1);
+        expect(stderr).toMatch(
+            /\nRemoved from this machine, but 127\.0\.0\.1:\d+ could not be told\. Revoke it on ochk\.app under Account, Command-line access\.\n$/
+        );
+        expect(stdout).toBe('');
+        expect(r.stored()).toBeNull();
+    });
+
+    it('a sign-in made for another API: status says so and exits 1', async () => {
+        const r = await rig();
+        expect(await r.login()).toBe(0);
+        const other = 'http://127.0.0.1:9';
+        const elsewhere = r.elsewhere(other);
+        stdout = '';
+        stderr = '';
+        expect(await exitOf(() => runStatus({ session: elsewhere }))).toBe(1);
+        expect(stderr).toBe(
+            `The sign-in kept here was made for ${r.fake.origin}, not ${other}, so project calls are not sent. To use ${other}, run: oc login --issuer ${r.fake.origin} --api ${other}\n`
+        );
+        expect(stdout).not.toContain('project calls go to');
+        stdout = '';
+        expect(await exitOf(() => runStatus({ session: elsewhere, json: true }))).toBe(1);
+        expect(JSON.parse(stdout)).toMatchObject({ signedIn: true, api: other, madeFor: r.fake.origin });
+        stdout = '';
+        expect(await exitOf(() => runStatus({ session: r.session }))).toBe(0);
+        expect(stdout).toMatch(/\n  project calls go to 127\.0\.0\.1:\d+; kept in the file store\n$/);
+        expect(r.fake.apiCalls).toEqual([]);
     });
 
     it('refuses an issuer that is not an https origin before anything is sent', async () => {
@@ -212,6 +269,38 @@ describe('oc me test-fire', () => {
         const r = await rig();
         expect(await exitOf(() => runMeTestFire({ projectKey: KEY, token: 'not-a-jwt', session: r.session }))).toBe(1);
         expect(stderr).toMatch(/^warning: --token is not an ochk.app token, so it was not used\.\nerror: .*Run: oc login --write/);
+    });
+
+    it('a sign-in made for another API sends nothing there, and says how to sign in for it', async () => {
+        const r = await rig();
+        expect(await r.login(true)).toBe(0);
+        const other = await sink();
+        stderr = '';
+        expect(await exitOf(() => runMeTestFire({ projectKey: KEY, session: r.elsewhere(other.origin) }))).toBe(1);
+        expect(stderr).toBe(
+            `error: The sign-in kept here was made for ${r.fake.origin}, not ${other.origin}, so it was not sent. Sign in again for ${other.origin} to use it. Run: oc login --write --issuer ${r.fake.origin} --api ${other.origin}\n`
+        );
+        expect(other.hits).toEqual([]);
+        expect(r.fake.apiCalls).toEqual([]);
+    });
+
+    it('follows no redirect with a sign-in or a pasted token', async () => {
+        const r = await rig();
+        expect(await r.login(true)).toBe(0);
+        const other = await sink();
+        r.fake.answers.set(`POST ${PATH}`, { status: 302, body: {}, headers: { Location: `${other.origin}${PATH}` } });
+        stderr = '';
+        expect(await exitOf(() => runMeTestFire({ projectKey: KEY, session: r.session }))).toBe(1);
+        expect(stderr).toMatch(/^error: 127\.0\.0\.1:\d+ did not answer: /);
+
+        const token = tokenFor('https://ochk.app');
+        r.fake.grants.set('pasted', { gid: 'pasted', counter: 0, ended: null, scope: '', access: new Set([token]) });
+        vi.stubEnv('OC_BEARER_TOKEN', token);
+        stderr = '';
+        expect(await exitOf(() => runMeTestFire({ projectKey: KEY, session: r.session }))).toBe(1);
+        expect(stderr).toMatch(/\nerror: 127\.0\.0\.1:\d+ did not answer: /);
+        expect(r.fake.apiCalls.map((c) => c.auth)).toEqual([`Bearer ${r.stored()!.access_token}`, `Bearer ${token}`]);
+        expect(other.hits).toEqual([]);
     });
 
     it('refuses a project key or event name that is not one, before any request', async () => {

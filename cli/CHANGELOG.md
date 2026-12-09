@@ -17,7 +17,10 @@ this file tracks the package's TS / Node / runtime API surface.
   orangecheck account through ochk.io in the browser, kept by
   `@orangecheck/me-client/cli` and shared with `orangecheck-mcp login` (a new
   sign-in with either ends the one before). `OC_ISSUER` and `OC_API`, or
-  `--issuer` and `--api`, point it elsewhere.
+  `--issuer` and `--api`, point it elsewhere. A sign-in is kept for the API it
+  was made for: pointed at another, `oc status` says so and exits 1 (`--json`
+  names it as `madeFor`), and `oc me test-fire` sends nothing. `oc logout`
+  exits 1 when ochk.io could not be told.
 
 ### Changed
 
