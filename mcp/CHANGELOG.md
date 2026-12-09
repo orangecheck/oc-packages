@@ -12,8 +12,11 @@ and [Semantic Versioning](https://semver.org/).
 - `orangecheck-mcp login [--write]`, `status` and `logout`: a sign-in to your
   orangecheck account through ochk.io in the browser, kept by
   `@orangecheck/me-client/cli` in the keychain (or a `0600` file where there is
-  none). `logout` ends it at ochk.io. `OC_ISSUER` and `OC_API`, or `--issuer`
-  and `--api`, point it elsewhere.
+  none). `logout` ends it at ochk.io, and exits 1 when ochk.io could not be
+  told. `OC_ISSUER` and `OC_API`, or `--issuer` and `--api`, point it
+  elsewhere. A sign-in is kept for the API it was made for: pointed at another,
+  `status` says so and exits 1, `sign_in_status` says so, and no project tool
+  is listed.
 - Project tools, each listed only while the sign-in allows it:
   `list_projects`, `get_project`, `list_project_events`,
   `list_offered_projects` and `get_balance` (`login`); `create_test_project`,

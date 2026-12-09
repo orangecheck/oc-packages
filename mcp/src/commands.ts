@@ -5,7 +5,7 @@
  */
 import { CliAuthError, cliLoginScopes, cliScopeWords, type CliSession, type CliSessionOptions } from '@orangecheck/me-client/cli';
 
-import { loginCommand, mcpSession } from './account.js';
+import { loginCommand, mcpSession, otherApiWords } from './account.js';
 
 export const ACCOUNT_COMMANDS = ['login', 'logout', 'status'] as const;
 export type AccountCommand = (typeof ACCOUNT_COMMANDS)[number];
@@ -91,6 +91,10 @@ export async function runAccountCommand(cmd: AccountCommand, args: readonly stri
         }
         io.out(`Signed in to ${host} as "${s.label}" since ${new Date(s.signedInAt ?? 0).toISOString()}.`);
         io.out(`It may: ${cliScopeWords(s.scopes)}.`);
+        if (s.madeFor && s.madeFor !== session.api) {
+            io.err(otherApiWords(s.madeFor, session));
+            return 1;
+        }
         io.out(`Project calls go to ${new URL(session.api).host}. Kept in the ${s.storedIn === 'keychain' ? 'system keychain' : 'file store'}.`);
         if (s.warning) io.err(s.warning);
         return 0;
