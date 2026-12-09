@@ -61,7 +61,7 @@ describe("DEFAULT_RELAYS", () => {
       "wss://nos.lol",
       "wss://relay.primal.net",
       "wss://nostr.mom",
-      "wss://nostr.oxtr.dev",
+      "wss://nostr-01.yakihonne.com",
       "wss://relay.ochk.io",
     ]);
   });
@@ -72,6 +72,9 @@ describe("DEFAULT_RELAYS", () => {
     // (offchain.pub). Measured 2026-10-21; see RELAY-COVERAGE-DECISIONS.md.
     expect(DEFAULT_RELAYS).not.toContain("wss://relay.snort.social");
     expect(DEFAULT_RELAYS).not.toContain("wss://offchain.pub");
+    // Of 16 family events it did not already hold it took none, 7 of them
+    // refused with its disk full (nostr.oxtr.dev, 2026-12-09).
+    expect(DEFAULT_RELAYS).not.toContain("wss://nostr.oxtr.dev");
   });
 
   it("includes the family first-party relay", () => {

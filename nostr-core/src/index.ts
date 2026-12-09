@@ -63,7 +63,7 @@ const _RELAYS: ValidRelaySet<
     "wss://nos.lol",
     "wss://relay.primal.net",
     "wss://nostr.mom",
-    "wss://nostr.oxtr.dev",
+    "wss://nostr-01.yakihonne.com",
     "wss://relay.ochk.io",
   ]
 > = [
@@ -77,10 +77,14 @@ const _RELAYS: ValidRelaySet<
   // of the family's device-record reads and from 10:45Z on 10-29 none, a 503
   // at the handshake or an open socket that never answers. nostr.mom took its
   // place; it kept all 37 rebroadcast family events on 2026-10-21.
+  // nostr.oxtr.dev left on 2026-12-09: its disk was full, it refused writes
+  // with "No space left on device", and it answered 76% of the family's
+  // lookups over 14 days. nostr-01.yakihonne.com took its place; it served all 40
+  // rebroadcast family events back an hour later, by id and by kind, author and d.
   "wss://nos.lol",
   "wss://relay.primal.net",
   "wss://nostr.mom",
-  "wss://nostr.oxtr.dev",
+  "wss://nostr-01.yakihonne.com",
   // First-party family relay — kind allowlist 30078-30087 + 30110-30114 + canonical
   // OC d-tag prefixes. Always co-published with public relays; never
   // the only copy. See https://github.com/orangecheck/oc-relay-infra.
