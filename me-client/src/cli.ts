@@ -777,6 +777,8 @@ export interface CliStatus {
     signedIn: boolean;
     issuer: string;
     api: string;
+    /** The API the kept sign-in was made for. When it is not `api`, this session sends its token nowhere. */
+    madeFor?: string;
     scopes: CliScope[];
     label?: string;
     signedInAt?: number;
@@ -833,6 +835,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
                   signedIn: true,
                   issuer,
                   api,
+                  madeFor: s.api,
                   scopes: s.scope,
                   label: s.label,
                   signedInAt: s.signed_in_at,
