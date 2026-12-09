@@ -10,6 +10,16 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.8.4] — 2026-12-09
+
+### Changed
+
+- `DEFAULT_RELAYS`: `wss://nostr-01.yakihonne.com` replaces `wss://nostr.oxtr.dev`, which
+  refuses new events with its disk full. `nostr-01.yakihonne.com` took 40 of 40 family
+  events sent from a fresh connection and an hour later served all 40 back, by id and
+  by kind, author and `d` tag. The 1,251 family events relay.ochk.io held at 02:27 UTC
+  on 9 December were sent to it and read back before this release.
+
 ## [0.8.3] — 2026-11-06
 
 ### Fixed
