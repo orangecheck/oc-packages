@@ -27,6 +27,9 @@ const READS_AT_ONCE = 8;
 /** The most passes over one read: each asks for the since blocks the last one could not check. */
 const PASSES = 4;
 
+/** The most since blocks one call reads as a read names them, before a resolver asks for them. */
+export const EARLY_READS = 16;
+
 export interface KeyHolderSource {
     /**
      * The record copies relays served under one `t` tag, `oc-attest-key:<address>` or ISSUER_TAG, each with the proof
@@ -34,9 +37,10 @@ export interface KeyHolderSource {
      * Check a copy's proof only once a signature gives it standing, and leave out every other copy: under ISSUER_TAG a
      * hand-over handoversReached keeps, under an address's tag a copy addressSigned keeps, where the judge passes
      * `issuers`, the keys its walk of the issuer read reaches. Read each tag on its own, so a flood under one cannot
-     * cut another's read. A read that throws is short of the floor.
+     * cut another's read. A read that throws is short of the floor. A read may pass `since` the since height of a copy
+     * with standing as soon as it sees one, before it ends: the judge then reads that block at once, still once a call.
      */
-    read: (tag: string, issuers?: Promise<readonly string[]>) => Promise<RecordLookup>;
+    read: (tag: string, issuers?: Promise<readonly string[]>, since?: (height: number) => void) => Promise<RecordLookup>;
     /** The hash of the block at `height` on the caller's header chain, or undefined where it has none. */
     blockHash: (height: number) => Promise<string | undefined> | string | undefined;
 }
@@ -90,10 +94,10 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             else active--;
         }
     };
-    const read = (tag: string, issuers?: Promise<readonly string[]>): Promise<RecordLookup> =>
+    const read = (tag: string, issuers: Promise<readonly string[]> | undefined, since: (height: number) => void): Promise<RecordLookup> =>
         limited(async () => {
             try {
-                const l = await (issuers ? o.read(tag, issuers) : o.read(tag));
+                const l = await o.read(tag, issuers, since);
                 return l && typeof l.complete === 'boolean' && Array.isArray(l.records) ? l : SHORT;
             } catch {
                 return SHORT;
@@ -107,13 +111,21 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         const unanswered = new Set<number>();
         // Each block's one read, held while in flight: two addresses that ask for one block share it.
         const reading = new Map<number, Promise<void>>();
+        // Since blocks a read named before it ended, each read then; hash takes its read from here, so it is still one.
+        const early = new Map<number, Promise<unknown>>();
+        const since = (h: number): void => {
+            if (!Number.isSafeInteger(h) || h < 0 || reading.has(h) || early.has(h) || early.size >= EARLY_READS) return;
+            const r = Promise.resolve().then(() => o.blockHash(h));
+            r.catch((): void => undefined);
+            early.set(h, r);
+        };
         const hash = (h: number): Promise<void> => {
             let r = reading.get(h);
             if (!r) {
                 r = (async () => {
                     let v: unknown;
                     try {
-                        v = await o.blockHash(h);
+                        v = await (early.get(h) ?? o.blockHash(h));
                     } catch {
                         unanswered.add(h);
                     }
@@ -145,7 +157,7 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
 
         let terms: Promise<{ issuers: IssuerTerm[]; suspects: string[] }> | undefined;
         const issuerTerms = () =>
-            (terms ??= read(ISSUER_TAG).then(async (lookup) => {
+            (terms ??= read(ISSUER_TAG, undefined, since).then(async (lookup) => {
                 // A hand-over whose since block got no answer cannot end a term, so the walk fails; one set aside names a suspect either way.
                 const { out: r } = await withChain((blockHash) => resolveIssuers(o.issuer, reached(o.issuer, lookup), blockHash));
                 return r.ok ? { issuers: r.terms, suspects: r.suspects } : { issuers: [], suspects: [] };
@@ -157,7 +169,7 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             if (!s) {
                 // The address's read starts at once, and checks proofs only once the walk names the issuers.
                 const issuers = issuerTerms().then((t) => t.issuers.map((i) => i.address), (): string[] => []);
-                s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address, issuers)]).then(([ctx, lookup]) =>
+                s = Promise.all([issuerTerms(), read(D_TAG_PREFIX + address, issuers, since)]).then(([ctx, lookup]) =>
                     withChain((blockHash) => resolveKeyHolder(address, lookup, { ...ctx, blockHash }))
                 );
                 states.set(address, s);
@@ -186,15 +198,33 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
 const checked = (a: unknown): boolean =>
     a === null || (!!a && typeof a === 'object' && typeof (a as Anchor).digest === 'string' && typeof (a as Anchor).height === 'number');
 
+/** BIP-322 checks made, by key, text and signature: whoever holds one makes each check once. */
+export type SignatureChecks = Map<string, boolean>;
+
+function checkedBy(checks: SignatureChecks, key: string, text: string, sig: unknown): boolean {
+    if (typeof sig !== 'string') return false;
+    const k = JSON.stringify([key, text, sig]);
+    let ok = checks.get(k);
+    if (ok === undefined) {
+        ok = verifySignature(key, text, sig);
+        checks.set(k, ok);
+    }
+    return ok;
+}
+
 /**
  * The hand-overs out of a key `first` reaches, each signed by both its keys: the only ones resolveIssuers can walk or
  * name a suspect by. Anyone can sign the rest with two keys of their own, so they cost no signature check, ask for no
  * block, and, in @orangecheck/keys/read, have no proof checked. Copies of one record cost one check.
  */
 export function handoversReached<T extends { envelope: unknown }>(first: string, copies: readonly T[]): T[] {
+    return handoversReachedWith(new Map(), first, copies);
+}
+
+/** handoversReached making its checks through `checks`, which the caller may pass again. */
+export function handoversReachedWith<T extends { envelope: unknown }>(checks: SignatureChecks, first: string, copies: readonly T[]): T[] {
     const keep: T[] = [];
     const reach = new Set([first]);
-    const signed = new Map<string, boolean>();
     let rest = copies.flatMap((c) => {
         const e = c.envelope as Record<string, unknown> | null;
         if (!e || typeof e !== 'object' || typeof e.record !== 'string') return [];
@@ -207,13 +237,7 @@ export function handoversReached<T extends { envelope: unknown }>(first: string,
         grew = false;
         rest = rest.filter((x) => {
             if (!reach.has(x.r.old)) return true;
-            const key = JSON.stringify([x.text, x.oldSig, x.newSig]);
-            let ok = signed.get(key);
-            if (ok === undefined) {
-                ok = verifySignature(x.r.old, x.text, x.oldSig) && verifySignature(x.r.new, x.text, x.newSig);
-                signed.set(key, ok);
-            }
-            if (ok) {
+            if (checkedBy(checks, x.r.old, x.text, x.oldSig) && checkedBy(checks, x.r.new, x.text, x.newSig)) {
                 keep.push(x.c);
                 reach.add(x.r.new);
                 grew = true;
@@ -231,18 +255,18 @@ export function handoversReached<T extends { envelope: unknown }>(first: string,
  * counts no copy this leaves out. Copies of one record cost one check of each signature.
  */
 export function addressSigned<T extends { envelope: unknown }>(address: string, issuers: readonly string[], copies: readonly T[]): T[] {
+    return addressSignedWith(new Map(), address, issuers, copies);
+}
+
+/** addressSigned making its checks through `checks`, which the caller may pass again. */
+export function addressSignedWith<T extends { envelope: unknown }>(
+    checks: SignatureChecks,
+    address: string,
+    issuers: readonly string[],
+    copies: readonly T[]
+): T[] {
     const by = new Set(issuers);
-    const signed = new Map<string, boolean>();
-    const verified = (key: string, text: string, sig: unknown) => {
-        if (typeof sig !== 'string') return false;
-        const k = JSON.stringify([key, text, sig]);
-        let ok = signed.get(k);
-        if (ok === undefined) {
-            ok = verifySignature(key, text, sig);
-            signed.set(k, ok);
-        }
-        return ok;
-    };
+    const verified = (key: string, text: string, sig: unknown) => checkedBy(checks, key, text, sig);
     return copies.filter((c) => {
         const e = c.envelope as Record<string, unknown> | null;
         if (!e || typeof e !== 'object' || typeof e.record !== 'string') return false;

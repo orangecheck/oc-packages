@@ -658,7 +658,10 @@ of one verification (a tally's ballots, a delegation chain, a federation's
 guardians) in one call. `read(tag)` returns
 every copy relays served under one `t` tag (`oc-attest-key:<address>`, or
 `ISSUER_TAG`) with each copy's proof checked (`Anchored`), and whether the
-read reached the floor; a read that throws is short of the floor.
+read reached the floor; a read that throws is short of the floor. A read may
+call its third argument, `since(height)`, with the since height of a copy with
+standing as soon as it sees one, before it ends: the judge then reads that
+block at once, up to sixteen a call, and still once a call.
 `blockHash(height)` may be async; one that throws gives no answer, which is
 not a block the chain lacks, so a verdict resting on it is `unread`, and a
 hand-over it would place ends no term, which leaves no terms. Each call,
@@ -697,7 +700,9 @@ under the tag count. A copy's proof is checked on `headers` only once a
 signature gives the copy standing, and the read keeps no other copy: under the
 issuer tag a hand-over the issuer reaches, under an address's tag a binding,
 takeover or retire of that address signed by its own key or by an issuer the
-walk reaches. A since block's hash is read from `headers` too. A proof the
+walk reaches. A since block's hash is read from `headers` too, as soon as a
+copy with standing names it while relays still answer (the read checks at
+most 64 events early for this, and returns the same either way). A proof the
 chain gives no answer for, or one past `TAG_HEADER_READS` new blocks under one
 tag, leaves that tag's read short of the floor. So a copy no such key signed
 costs no proof check. But a signature covers a record's text, not its proof:
