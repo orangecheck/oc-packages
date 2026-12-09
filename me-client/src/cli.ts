@@ -28,6 +28,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { homedir, hostname } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
+import { CLI_SCOPES, type CliScope } from './cli-scopes';
+
 /** The one registered command-line client. Public: it has no secret. */
 export const CLI_CLIENT_ID = 'orangecheck-cli';
 /** Where sign-in happens unless told otherwise. */
@@ -38,20 +40,7 @@ export const DEFAULT_API = 'https://me.ochk.io';
 /** The 401 reason of a change only ochk.app can confirm; `fetch` returns it without renewing. */
 export const REPROOF_REQUIRED = 'identity_reproof_required';
 
-export type CliScope = 'projects:read' | 'projects:write' | 'account:read';
-/** Every scope, in the order ochk.io lists them. */
-export const CLI_SCOPES: readonly CliScope[] = ['projects:read', 'projects:write', 'account:read'];
-/** What each scope lets a sign-in do, short enough to list on one line. */
-export const CLI_SCOPE_WORDS: Readonly<Record<CliScope, string>> = Object.freeze({
-    'projects:read': 'read your projects and their recent events',
-    'projects:write': 'create test projects and change them',
-    'account:read': 'read your balance',
-});
-
-/** A sign-in's scopes in words, joined for one line. */
-export function cliScopeWords(scopes: readonly CliScope[]): string {
-    return scopes.map((s) => CLI_SCOPE_WORDS[s]).join(', ');
-}
+export { CLI_SCOPES, CLI_SCOPE_WORDS, cliScopeWords, type CliScope } from './cli-scopes';
 
 /** What a tool's login asks for: reading by default, and changing test projects too with `write`. */
 export function cliLoginScopes(write: boolean): CliScope[] {

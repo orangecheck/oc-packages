@@ -79,6 +79,8 @@ export type {
 export { family } from './family';
 // The words for an optional Connect consent box, for a site's own sign-up form.
 export { CONNECT_CONSENT_LABEL, CONNECT_CONSENT_BLURB } from './connect-consent';
+// The command line's scopes and their words, for a page that lists command-line sign-ins.
+export { CLI_SCOPES, CLI_SCOPE_WORDS, cliScopeWords, type CliScope } from './cli-scopes';
 export { safeReturnPath } from './return-path';
 export type { FamilyVerb, FamilyScopesOptions, FamilyScopesResult } from './family';
 export {
