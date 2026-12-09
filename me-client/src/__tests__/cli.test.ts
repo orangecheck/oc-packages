@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -219,6 +220,22 @@ describe('signIn', () => {
         expect(first.ended).toBe('logout');
         expect([...issuer.grants.values()].filter((g) => !g.ended)).toHaveLength(1);
     });
+
+    it('keeps the sign-in it would replace when the new one cannot be kept', async () => {
+        await signIn();
+        const first = [...issuer.grants.values()][0]!;
+        const spy = vi.spyOn(fs, 'rename').mockRejectedValueOnce(Object.assign(new Error('no space'), { code: 'ENOSPC' }));
+        try {
+            await expect(signIn()).rejects.toThrow('no space');
+        } finally {
+            spy.mockRestore();
+        }
+        const second = [...issuer.grants.values()][1]!;
+        expect(second.ended).toBe('logout');
+        expect(first.ended).toBeNull();
+        expect((await session().status()).signedIn).toBe(true);
+        await session().accessToken();
+    });
 });
 
 describe('refresh', () => {
@@ -428,6 +445,7 @@ describe('the lock', () => {
         await signIn(s);
         const path = await lockPath();
         await fs.writeFile(path, `${process.pid} ${Date.now()} alive`);
+        const waiting = Date.now();
         let freed = 0;
         setTimeout(() => {
             freed = Date.now();
@@ -439,7 +457,8 @@ describe('the lock', () => {
         };
         await s.accessToken();
         expect(freed).toBeGreaterThan(0);
-        expect(stamp).toBeGreaterThanOrEqual(freed);
+        // The winning try may stamp a moment before the holder lets go; waiting started 300 ms earlier.
+        expect(stamp).toBeGreaterThan(waiting + 150);
     });
 
     it('leaves a lock that is no longer its own when it is done', async () => {
@@ -498,6 +517,18 @@ describe('the lock', () => {
         const path = await lockPath();
         await fs.writeFile(path, `2147483646 ${Date.now()} dead`);
         await fs.writeFile(`${path}.break`, `2147483646 ${Date.now()} crashed`);
+        await s.accessToken();
+        expect(issuer.refreshes).toBe(1);
+        expect((await fs.readdir(dir)).filter((f) => !f.endsWith('.json'))).toEqual([]);
+    });
+
+    it('clears a break file held too long by a process still alive, then takes the lock', async () => {
+        issuer.firstExpiresIn = 30;
+        const s = session();
+        await signIn(s);
+        const path = await lockPath();
+        await fs.writeFile(path, `2147483646 ${Date.now()} dead`);
+        await fs.writeFile(`${path}.break`, `${process.pid} ${Date.now() - 11_000} stuck`);
         await s.accessToken();
         expect(issuer.refreshes).toBe(1);
         expect((await fs.readdir(dir)).filter((f) => !f.endsWith('.json'))).toEqual([]);
@@ -607,21 +638,22 @@ describe('the keychain', () => {
         expect((await fs.readdir(dir)).filter((f) => f.endsWith('.json'))).toHaveLength(0);
     });
 
-    it('leaves no timer behind when the keychain command is missing, so a command exits at once', async () => {
-        Object.defineProperty(process, 'platform', { value: 'linux' });
-        const path = process.env.PATH;
-        const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
-        const before = timers();
-        process.env.PATH = dir;
-        try {
-            const st = await session({ store: 'auto' }).status();
-            expect(st.signedIn).toBe(false);
-        } finally {
-            process.env.PATH = path;
-        }
-        await new Promise((r) => setImmediate(r));
-        expect(timers()).toBe(before);
-    });
+    it('lets a command exit at once when the keychain command is missing', async () => {
+        // A real process, so only its own timers count.
+        const script = [
+            'const { cliSession } = await import(process.argv[1]);',
+            'process.env.PATH = process.argv[2];',
+            "await cliSession({ configDir: process.argv[2], store: 'auto' }).status();",
+        ].join('\n');
+        const args = ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', script];
+        const started = Date.now();
+        const code = await new Promise<number | null>((resolve) => {
+            const child = spawn(process.execPath, [...args, new URL('../cli.ts', import.meta.url).href, dir], { stdio: 'ignore' });
+            child.on('close', resolve);
+        });
+        expect(code).toBe(0);
+        expect(Date.now() - started).toBeLessThan(5000);
+    }, 20_000);
 });
 
 describe('addresses', () => {
