@@ -369,7 +369,8 @@ describe('the API a sign-in was made for', () => {
         }
         expect(issuer.refreshes).toBe(0);
         expect(issuer.apiCalls).toHaveLength(0);
-        expect((await other.status()).signedIn).toBe(true);
+        expect(await other.status()).toMatchObject({ signedIn: true, api: 'http://127.0.0.1:9', madeFor: issuer.origin });
+        expect((await session().status()).madeFor).toBe(issuer.origin);
         expect((await session().fetch('/api/me/projects')).status).toBe(200);
     });
 
@@ -381,6 +382,7 @@ describe('the API a sign-in was made for', () => {
         await fs.writeFile(path, JSON.stringify(kept));
         expect((await refusal(session().fetch('/api/me/projects'))).message).toContain(`made for ${DEFAULT_API}, not ${issuer.origin}`);
         expect(await session({ api: DEFAULT_API }).accessToken()).toBe(kept.access_token);
+        expect((await session().status()).madeFor).toBe(DEFAULT_API);
         expect(issuer.apiCalls).toHaveLength(0);
         for (const api of [42, 'ftp://me.ochk.io', 'https://me.ochk.io/api']) {
             await fs.writeFile(path, JSON.stringify({ ...kept, api }));
