@@ -16,6 +16,7 @@ import {
     cliSession,
     cliShortCode,
     type CommandRunner,
+    DEFAULT_API,
     newPkce,
     pkceChallenge,
     REPROOF_REQUIRED,
@@ -348,6 +349,43 @@ describe('fetch', () => {
         expect(issuer.refreshes).toBe(0);
         expect(issuer.apiCalls).toHaveLength(1);
         expect((await s.status()).signedIn).toBe(true);
+    });
+});
+
+describe('the API a sign-in was made for', () => {
+    const keptFile = async () => join(dir, (await fs.readdir(dir)).find((f) => f.endsWith('.json'))!);
+
+    it('is kept with the sign-in, and a session for another API is refused before anything is sent', async () => {
+        issuer.firstExpiresIn = 30;
+        await signIn();
+        expect(JSON.parse(await fs.readFile(await keptFile(), 'utf8')).api).toBe(issuer.origin);
+        const other = session({ api: 'http://127.0.0.1:9' });
+        for (const call of [other.fetch('/api/me/projects'), other.accessToken()]) {
+            const e = await refusal(call);
+            expect(e.reason).toBe('sign_in_again');
+            expect(e.message).toBe(
+                `The sign-in kept here was made for ${issuer.origin}, not http://127.0.0.1:9, so nothing was sent. Sign in again with --api http://127.0.0.1:9 to use it.`
+            );
+        }
+        expect(issuer.refreshes).toBe(0);
+        expect(issuer.apiCalls).toHaveLength(0);
+        expect((await other.status()).signedIn).toBe(true);
+        expect((await session().fetch('/api/me/projects')).status).toBe(200);
+    });
+
+    it("reads a sign-in kept without one as the default API's, and one it cannot read as no sign-in", async () => {
+        await signIn();
+        const path = await keptFile();
+        const kept = JSON.parse(await fs.readFile(path, 'utf8')) as Record<string, unknown>;
+        delete kept.api;
+        await fs.writeFile(path, JSON.stringify(kept));
+        expect((await refusal(session().fetch('/api/me/projects'))).message).toContain(`made for ${DEFAULT_API}, not ${issuer.origin}`);
+        expect(await session({ api: DEFAULT_API }).accessToken()).toBe(kept.access_token);
+        expect(issuer.apiCalls).toHaveLength(0);
+        for (const api of [42, 'ftp://me.ochk.io', 'https://me.ochk.io/api']) {
+            await fs.writeFile(path, JSON.stringify({ ...kept, api }));
+            expect((await session({ api: DEFAULT_API }).status()).signedIn).toBe(false);
+        }
     });
 });
 

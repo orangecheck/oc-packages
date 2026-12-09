@@ -148,6 +148,8 @@ function parseOrigin(raw: string, what: string): string {
 interface Stored {
     v: 1;
     issuer: string;
+    /** The API the sign-in was made for: its token goes nowhere else. Read as DEFAULT_API when a record has none. */
+    api: string;
     access_token: string;
     refresh_token: string;
     /** When the access token ends, in ms since the epoch. */
@@ -193,7 +195,16 @@ function parseStored(raw: string | null, issuer: string): Stored | null {
         typeof o.signed_in_at !== 'number'
     )
         return null;
-    return { ...(o as unknown as Stored), scope };
+    let api = DEFAULT_API;
+    if (o.api !== undefined) {
+        if (typeof o.api !== 'string') return null;
+        try {
+            api = parseOrigin(o.api, 'The API address');
+        } catch {
+            return null;
+        }
+    }
+    return { ...(o as unknown as Stored), scope, api };
 }
 
 /** Runs a program with no shell and returns its exit code and output. The secret only ever travels on stdin. */
@@ -791,7 +802,7 @@ export interface CliSession {
     signIn(o: CliSignInOptions): Promise<CliStatus>;
     /** What is kept here, without refreshing. */
     status(): Promise<CliStatus>;
-    /** An access token with a minute or more left, refreshed if needed. */
+    /** An access token with a minute or more left, refreshed if needed. Refused with `sign_in_again` when the sign-in kept here was made for another API. */
     accessToken(): Promise<string>;
     /** Call the API at `path` (starting `/api/`) with the access token. A 401 refreshes once and tries again, except `identity_reproof_required`, which only ochk.app can satisfy and is returned as it came. */
     fetch(path: string, init?: CliRequestInit): Promise<Response>;
@@ -874,6 +885,11 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
     async function accessToken(): Promise<string> {
         const s = await read();
         if (!s) throw new CliAuthError('not_signed_in', 'Not signed in. Run login first.');
+        if (s.api !== api)
+            throw new CliAuthError(
+                'sign_in_again',
+                `The sign-in kept here was made for ${s.api}, not ${api}, so nothing was sent. Sign in again with --api ${api} to use it.`
+            );
         return fresh(s) ? s.access_token : refresh();
     }
 
@@ -956,6 +972,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
                 const next: Stored = {
                     v: 1,
                     issuer,
+                    api,
                     access_token: t.access_token,
                     refresh_token: t.refresh_token,
                     expires_at: now + t.expires_in * 1000,
