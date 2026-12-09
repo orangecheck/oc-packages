@@ -1,6 +1,6 @@
 {
     "name": "@orangecheck/me-client",
-    "version": "0.70.0",
+    "version": "0.71.0",
     "description": "Server and browser client for orangecheck sign-in and paying your users: withOcAuth for Next.js, ocAuthExpress and ocAuthHono (no env vars, no JWK handling), signInWithOc() popup, events, webhooks and the price taxonomy. No React.",
     "keywords": [
         "orangecheck",
@@ -66,6 +66,11 @@
             "types": "./dist/react.d.ts",
             "import": "./dist/react.mjs",
             "require": "./dist/react.js"
+        },
+        "./cli": {
+            "types": "./dist/cli.d.ts",
+            "import": "./dist/cli.mjs",
+            "require": "./dist/cli.js"
         }
     },
     "files": [

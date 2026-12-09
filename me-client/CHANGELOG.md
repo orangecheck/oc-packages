@@ -10,6 +10,19 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.71.0] — 2026-12-09
+
+### Added
+
+- `@orangecheck/me-client/cli` (Node only): `cliSession()` signs the account's
+  owner in from a terminal through ochk.io's command-line sign-in (client
+  `orangecheck-cli`, PKCE S256, a `127.0.0.1` listener, the short code to
+  compare on the approval page), keeps the sign-in in the system keychain or a
+  file only the user can read, renews the short-lived access token one renewal
+  at a time across processes, and signs out at ochk.io. `fetch(path)` calls
+  me.ochk.io's `/api/` with the token. `CliAuthError` carries a `reason` for
+  each refusal. No other entry point imports it or any Node module.
+
 ## [0.70.0] — 2026-12-08
 
 ### Added
