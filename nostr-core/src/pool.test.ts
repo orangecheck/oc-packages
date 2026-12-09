@@ -50,6 +50,10 @@ interface Relay {
   refuse: boolean;
   /** Refuse this many handshakes first, then accept. */
   refuseFirst: number;
+  /** Refuse these handshakes by number, the first dial being 1. */
+  refuseAt: number[];
+  /** Refuse this long after the dial instead of at once. */
+  refuseAfterMs: number;
   hold: boolean; // keep subscriptions open until release()
   okReversed: boolean;
   connections: number;
@@ -67,6 +71,8 @@ function relay(url: string, cfg: Partial<Relay> = {}): Relay {
     events: [EV],
     refuse: false,
     refuseFirst: 0,
+    refuseAt: [],
+    refuseAfterMs: 0,
     hold: false,
     okReversed: false,
     connections: 0,
@@ -92,17 +98,20 @@ class FakeSocket {
 
   constructor(readonly url: string) {
     this.r = relays.get(url)!;
-    this.r.connections++;
+    const n = ++this.r.connections;
     this.r.sockets.push(this);
-    queueMicrotask(() => {
-      if (this.r.refuse || this.r.connections <= this.r.refuseFirst) {
+    const refused = this.r.refuse || n <= this.r.refuseFirst || this.r.refuseAt.includes(n);
+    const settle = () => {
+      if (refused) {
         // A 503 or 429 at the handshake: error, then close, never open.
         this.onerror?.({});
         this.onclose?.();
       } else {
         this.onopen?.();
       }
-    });
+    };
+    if (refused && this.r.refuseAfterMs > 0) setTimeout(settle, this.r.refuseAfterMs);
+    else queueMicrotask(settle);
   }
 
   /** A frame from the relay, as it would arrive on this socket. */
@@ -413,6 +422,41 @@ describe("one bounded redial after a refused handshake", () => {
     // And the relay is backing off, not redialled later.
     await vi.advanceTimersByTimeAsync(80);
     expect(r.connections).toBe(1);
+  });
+
+  it("gives a later refusal its own redial once a socket has opened", async () => {
+    // Dial 1 is refused and dial 2 opens. The socket then sits idle past idleMs
+    // by the clock (a process frozen between calls), so the next query dials
+    // again on the same pool entry: dial 3 is refused, and dial 4 opens.
+    const r = relay("wss://r", { refuseAt: [1, 3] });
+    configureRelayPool({ redialMs: REDIAL });
+    const first = await queryEvents({ kinds: [30078] }, ["wss://r"], 1000);
+    expect(first.relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 30_001);
+    const second = await queryEvents({ kinds: [30078] }, ["wss://r"], 1000);
+    expect(second.relayStatus[0]!.eose).toBe(true);
+    expect(second.events.map((e) => e.id)).toEqual([EV.id]);
+    expect(r.connections).toBe(4);
+  });
+
+  it("never redials a late refusal when the deadline leaves less than redialMs", async () => {
+    vi.useFakeTimers();
+    const late = relay("wss://late", { refuseFirst: 1, refuseAfterMs: 960 });
+    relay("wss://ok");
+    configureRelayPool({ redialMs: 50 });
+    let res: QueryResult | undefined;
+    void queryEvents({ kinds: [30078] }, ["wss://late", "wss://ok"], 1000).then((x) => (res = x));
+    // 40 ms are left at the refusal, less than the redial: the query ends there.
+    await vi.advanceTimersByTimeAsync(960);
+    expect(res).toBeDefined();
+    const by = (url: string) => res!.relayStatus.find((s) => s.relay === url)!;
+    expect(by("wss://late").reason).toBe("ws_error");
+    expect(by("wss://ok").eose).toBe(true);
+    expect(late.connections).toBe(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(late.connections).toBe(1);
   });
 
   it("redials at most once, then backs off", async () => {

@@ -642,6 +642,8 @@ class PooledRelay {
     this.ws = ws;
     ws.onopen = () => {
       this.opened = true;
+      // An open socket ends the refusal: a later dial that is refused gets its own redial.
+      this.redialed = false;
       for (const m of [...this.members]) {
         if (!this.ready(m)) continue;
         m.started = true;
@@ -661,8 +663,8 @@ class PooledRelay {
 
   /**
    * The socket is gone: every call on it settles, and a refused handshake
-   * backs the relay off. The first refusal gets one redial instead, if every
-   * waiting call can still wait for it.
+   * backs the relay off. A refusal gets one redial instead, if every waiting
+   * call can still wait for it; a second refusal in a row backs off.
    */
   private fail(kind: "error" | "close", detail?: string): void {
     if (!this.opened) {
