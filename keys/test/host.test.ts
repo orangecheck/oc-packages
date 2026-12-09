@@ -83,13 +83,15 @@ describe('hostKeyHolder', () => {
         }
     });
 
-    it('reads mempool.space for headers when the site gives none', async () => {
+    it('reads blockstream.info for headers when the site gives none', async () => {
         refusing();
         await hostKeyHolder({ ...base, headers: undefined, rule: 'enforce' });
         const { headers } = made.mock.calls[0]![0];
         expect(headers).not.toBe(HEADERS);
         expect(typeof headers.getHeaderAt).toBe('function');
-        expect(vi.mocked(mempoolHeaderSource).mock.calls).toEqual([[{ timeoutMs: HEADER_READ_MS }]]);
+        expect(vi.mocked(mempoolHeaderSource).mock.calls).toEqual([
+            [{ baseUrl: 'https://blockstream.info/api', timeoutMs: HEADER_READ_MS }],
+        ]);
         expect(HEADER_READ_MS).toBe(4_000);
     });
 

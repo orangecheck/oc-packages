@@ -1126,8 +1126,11 @@ judge itself.
   slash, `:443`) count once. An issuer of any other kind, fewer than
   WRITE_QUORUM relays, or one that is not a wss URL leaves the judge
   missing, which is unread under enforce, never a pass.
-- `headers` is mempool.space's, with a 4 s read (`HEADER_READ_MS`), unless the
-  site gives its own.
+- `headers` is blockstream.info's (`https://blockstream.info/api`, the same
+  requests as mempool.space's), with a 4 s read (`HEADER_READ_MS`), unless the
+  site gives its own. From a server function it answers in about 0.3 s, where
+  mempool.space took about 2.9 s a request, so one header, two requests, did
+  not fit a judgment's 5 s.
 - `unknown` hears `rule` with the value cut to 32 characters, or `issuer` or
   `relays` with none, so nothing it hears holds an address. What it throws
   reaches the caller.

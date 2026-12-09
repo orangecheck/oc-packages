@@ -8,6 +8,18 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-09
+
+### Changed
+
+- **`hostKeyHolder` reads block headers from blockstream.info by default**
+  (README §10). Its requests are mempool.space's, so a proof or since block
+  checks the same way. From a server function blockstream.info answers in about
+  0.3 s, where mempool.space took about 2.9 s a request (measured 2026-12-06),
+  and a header is two requests, which did not fit a judgment's 5 s. A site that
+  passes `headers` keeps its own. A page that runs it under a
+  Content-Security-Policy needs `https://blockstream.info` in `connect-src`.
+
 ## [0.9.1] — 2026-12-09
 
 ### Changed
