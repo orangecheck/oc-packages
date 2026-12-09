@@ -35,6 +35,9 @@ export const DEFAULT_ISSUER = 'https://ochk.io';
 /** Where the project routes answer unless told otherwise. */
 export const DEFAULT_API = 'https://me.ochk.io';
 
+/** The 401 reason of a change only ochk.app can confirm; `fetch` returns it without renewing. */
+export const REPROOF_REQUIRED = 'identity_reproof_required';
+
 export type CliScope = 'projects:read' | 'projects:write' | 'account:read';
 /** Every scope, in the order ochk.io lists them. */
 export const CLI_SCOPES: readonly CliScope[] = ['projects:read', 'projects:write', 'account:read'];
@@ -563,7 +566,7 @@ function refusalFrom(
     if (status === 409 && reason === 'cli_grant_limit')
         return new CliAuthError(
             'grant_limit',
-            'This account already has ten command-line sign-ins. Revoke one on ochk.app under Account, Command-line access, then try again.'
+            'This account has as many command-line sign-ins as it can keep. Revoke one on ochk.app under Account, Command-line access, then try again.'
         );
     return new CliAuthError(
         'unavailable',
@@ -753,7 +756,7 @@ export interface CliSession {
     status(): Promise<CliStatus>;
     /** An access token with a minute or more left, refreshed if needed. */
     accessToken(): Promise<string>;
-    /** Call the API at `path` (starting `/api/`) with the access token. A 401 refreshes once and tries again. */
+    /** Call the API at `path` (starting `/api/`) with the access token. A 401 refreshes once and tries again, except `identity_reproof_required`, which only ochk.app can satisfy and is returned as it came. */
     fetch(path: string, init?: CliRequestInit): Promise<Response>;
     /** End the grant at ochk.io and forget it here. `revoked` is false when ochk.io could not be told. */
     signOut(): Promise<{ revoked: boolean }>;
@@ -970,6 +973,12 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
             const token = await accessToken();
             const first = await call(token);
             if (first.status !== 401) return first;
+            // Only ochk.app can ask for this confirmation: a new token would be refused the same way.
+            const body = (await first
+                .clone()
+                .json()
+                .catch(() => null)) as { reason?: unknown } | null;
+            if (body?.reason === REPROOF_REQUIRED) return first;
             return call(await refresh(token));
         },
 

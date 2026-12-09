@@ -27,6 +27,8 @@ export interface FakeIssuer {
     refreshExpiresIn: number;
     /** Access tokens the API refuses once each, as if revoked early. */
     refuseOnce: Set<string>;
+    /** API paths that need a confirmation only ochk.app can ask for. */
+    reproof: Set<string>;
     apiCalls: { path: string; auth: string | null; method: string }[];
     /** Opens the approval page as a browser would: follows its redirect to the loopback listener. */
     browser(url: string): Promise<void>;
@@ -56,6 +58,7 @@ export async function fakeIssuer(): Promise<FakeIssuer> {
         firstExpiresIn: 300,
         refreshExpiresIn: 300,
         refuseOnce: new Set<string>(),
+        reproof: new Set<string>(),
         apiCalls: [] as FakeIssuer['apiCalls'],
     };
     const mint = (g: Grant, expiresIn: number) => {
@@ -125,6 +128,7 @@ export async function fakeIssuer(): Promise<FakeIssuer> {
             fake.apiCalls.push({ path: url.pathname, auth, method: req.method ?? 'GET' });
             const token = auth?.replace(/^Bearer /, '') ?? '';
             if (fake.refuseOnce.delete(token)) return send(401, { ok: false, reason: 'not_authenticated' });
+            if (fake.reproof.has(url.pathname)) return send(401, { ok: false, reason: 'identity_reproof_required', key_reproof: true });
             const live = [...fake.grants.values()].some((g) => !g.ended && g.access.has(token));
             return live ? send(200, { ok: true, projects: [] }) : send(401, { ok: false, reason: 'not_authenticated' });
         }
