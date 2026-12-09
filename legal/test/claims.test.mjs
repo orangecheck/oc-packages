@@ -530,10 +530,10 @@ test('each privacy policy opens with a dated note of what changed, newest first'
         www: {
             first: '9 December',
             updated: '2026-12-09',
-            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 9 December changed one of the relays its records go to and named the block explorers a page reads from when it checks who holds a key\./,
+            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 9 December changed one of the relays its records go to and named the block explorers and relays our pages read from in your browser\./,
             facts: [
                 'ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev',
-                'a page that checks who holds the key behind a signature reads block headers from mempool.space or blockstream.info, and each sees your IP address',
+                'pages on attest, lock, vote, stamp, agent, pledge and cosign.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address',
                 "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open",
                 'our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
@@ -569,8 +569,11 @@ test('each privacy policy opens with a dated note of what changed, newest first'
             ],
         },
         vault: {
-            first: '20 November',
+            first: '9 December',
+            updated: '2026-12-09',
+            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 9 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key\./,
             facts: [
+                'where the web app checks who holds the key behind a signature, your browser reads Nostr relays and mempool.space or blockstream.info; each sees your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
                 'an emailed team invite keeps the invitee',
                 'the email goes through our email provider (Resend)',
@@ -591,6 +594,8 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // policy gets a 7 December note and date.
     // 0.7.39 says ochk.io makes and holds an identity key for each account made without a wallet,
     // which changes what is kept and who sees it, so ochk.io's policy gets a 7 December note and date.
+    // 0.7.40 names a new relay and what the verb sites' and vault's pages read from the browser, which
+    // changes who sees your IP address, so ochk.io's and vault's policies get a 9 December note and date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
     for (const [site, { first, facts, updated = '2026-11-20', lead: heading = NOVEMBER }] of Object.entries(notes)) {
         const doc = buildDoc(site, 'privacy');
@@ -637,7 +642,7 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
         /its secret, sealed to a key held on a separate machine of ours at our hosting provider Fly\.io, a key that is never on ochk\.io's servers;/,
         /Once it ends: why, and the record that retires it, which says why in public\./,
         /identity key records ochk\.io publishes each binding, each takeover record and each record that retires a binding to the Nostr relays relay\.ochk\.io, nos\.lol, relay\.primal\.net, nostr\.mom and nostr-01\.yakihonne\.com/,
-        /checking who holds a key where a page on attest\.ochk\.io, lock\.ochk\.io, vote\.ochk\.io, agent\.ochk\.io or pledge\.ochk\.io checks who holds the key behind a signature, your browser reads that address's identity key records from Nostr relays and the block headers that date them from mempool\.space or blockstream\.info; each sees your IP address and when you asked\./,
+        /Bitcoin data and key checks pages on attest\.ochk\.io, lock\.ochk\.io, vote\.ochk\.io, stamp\.ochk\.io, agent\.ochk\.io, pledge\.ochk\.io and cosign\.ochk\.io check what they show against Bitcoin from your browser: as each needs, your browser reads block headers, the current block height or an address's coins from mempool\.space or blockstream\.info\. Where a page checks who holds the key behind a signature, your browser also reads the identity key records of that address and of orangecheck from the Nostr relays ochk\.io publishes them to \(below\), and each relay sees which address was checked\. Each of these sees your IP address and when you asked\./,
         /never a password, a seed phrase, or a private key we can open without you; an identity key’s secret is kept only sealed, and once you take it over, only in copies locked under your passkeys or recovery phrase, which we cannot open/,
         /your identity key’s binding and either the record that retires it, which says why it ended, or the one that records your takeover, all public and naming your did:oc/,
     ]) {
@@ -664,6 +669,13 @@ test("ochk.io's privacy policy names exactly the calendars its identity key reco
     const list = (text) => text.split(/, | and /).sort();
     assert.ok(list(bullet[1]).length >= 2, 'the relays are named');
     assert.deepEqual(list(bullet[2]), [...calendars].sort());
+    // vault.ochk.io's key checks read the same relays, through keys' hostKeyHolder defaults.
+    const vault = DOCS.find(([n]) => n === 'vault/privacy')[1];
+    const vaultRelays = vault.match(
+        /checking who holds a key \(web app\) Where the web app checks who holds the key behind a signature \(a device on your account, and an import from another vault\), your browser reads the identity key records of that address and of orangecheck from the Nostr relays (.+?), and the block headers that date them from mempool\.space or blockstream\.info\. Each of these sees your IP address and when you asked, and each relay sees which address was checked\./
+    );
+    assert.ok(vaultRelays, "vault's key check paragraph");
+    assert.deepEqual(list(vaultRelays[1]), list(bullet[1]));
 });
 
 test('ochk.io terms, privacy and ochk.app name the takeover in words that hold before it opens', () => {

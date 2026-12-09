@@ -223,15 +223,16 @@ const privacy: DocSpec = {
     metaDescription:
         'OC Vault privacy policy. End-to-end encrypted; OrangeCheck stores ciphertext only and cannot read your vault contents.',
     effective: '2026-05-15',
-    updated: '2026-11-20',
+    updated: '2026-12-09',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 20 November 2026.** We corrected this policy where it did not say what is kept or who sees it. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
+                { k: "9 December", v: "where the web app checks who holds the key behind a signature, your browser reads Nostr relays and mempool.space or blockstream.info; each sees your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "an emailed team invite keeps the invitee's address on the invite and shows it to the team's managers, the email goes through our email provider (Resend), and its link carries the team key only sealed under a one-time code." },
                 { k: "29 October", v: "the browser extension is described. Deleting your account removes the sealed vault key and the rest of your vault data, keeps payment records under a keyed id, and is refused while you own a team that still has other members." },
@@ -321,6 +322,11 @@ const privacy: DocSpec = {
                 {
                     kind: 'para',
                     text: 'The same encrypted vault is reachable from the web app, the browser extension, and the CLI and SDK. The zero-knowledge guarantee — that OrangeCheck only ever holds ciphertext — applies to all of them.',
+                },
+                { kind: 'subhead', text: 'checking who holds a key (web app)' },
+                {
+                    kind: 'para',
+                    text: "Where the web app checks who holds the key behind a signature (a device on your account, and an import from another vault), your browser reads the identity key records of that address and of orangecheck from the Nostr relays relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr-01.yakihonne.com, and the block headers that date them from mempool.space or blockstream.info. Each of these sees your IP address and when you asked, and each relay sees which address was checked. We send them nothing about you ourselves.",
                 },
                 { kind: 'subhead', text: 'browser extension (not in a store yet)' },
                 {
