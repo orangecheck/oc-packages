@@ -8,6 +8,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+### Changed
+
+- **`relayJudge` asks each relay's page size as a read starts** (README §5).
+  The NIP-11 `max_limit` read now runs beside the relay's answer instead of
+  after its first page, so a relay slow to serve its document costs at most
+  that read's own timeout from the start, not that timeout on top of its
+  answer. What the read counts is unchanged: a relay that sent the tag and
+  declares a page under nostr-core's `MIN_PAGE` is still cut off, and a pool
+  of your own (`query`) reads no document unless you pass `maxLimit`.
+
 ## [0.8.0] — 2026-12-08
 
 ### Added

@@ -1,5 +1,5 @@
 // The read behind @orangecheck/keys/read's relayJudge: a KeyHolderSource over relays and the verifier's own header chain.
-import { DEFAULT_RELAYS, matchFilter, readRelays, verifyEvent, type Filter } from '@orangecheck/nostr-core';
+import { DEFAULT_RELAYS, matchFilter, readRelays, relayMaxLimit, verifyEvent, type Filter } from '@orangecheck/nostr-core';
 import { blockHashOf, verifiedAnchor, type BlockHeaderSource } from '@orangecheck/stamp-ots';
 
 import { addressSigned, handoversReached, ISSUER_TAG, type KeyHolderSource } from './judge';
@@ -27,7 +27,7 @@ export interface RelaySourceOptions {
     timeoutMs?: number;
     /** readRelays' `query`, for a relay pool of your own. Each event it returns is checked again here. */
     query?: NonNullable<Parameters<typeof readRelays>[2]>['query'];
-    /** With your own `query`: the page size a relay declares (readRelays' `maxLimit`). */
+    /** The page size a relay declares (readRelays' `maxLimit`; relayMaxLimit unless you give a `query`), asked as each read starts. */
     maxLimit?: (relay: string) => Promise<number | undefined>;
 }
 
@@ -53,10 +53,13 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
     return {
         read: async (tag, issuers) => {
             const filter: Filter = { kinds: [30078], '#t': [tag] };
+            // readRelays' page sizes, each asked as the read starts so it runs beside the relay's answer, not after it.
+            const ask = o.maxLimit ?? (o.query ? undefined : relayMaxLimit);
+            const declared = new Map(ask ? relays.map((u) => [u, ask(u).catch((): undefined => undefined)] as const) : []);
             const r = await readRelays(filter, relays, {
                 ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}),
                 ...(o.query ? { query: o.query } : {}),
-                ...(o.maxLimit ? { maxLimit: o.maxLimit } : {}),
+                ...(ask ? { maxLimit: (u: string) => declared.get(u) ?? ask(u) } : {}),
             });
             let complete = r.relayStatus.filter((s) => s.state === 'complete').length >= readFloor(relays.length);
             // This tag's proofs read each block once, and at most TAG_HEADER_READS blocks.
