@@ -606,6 +606,22 @@ describe('the keychain', () => {
         expect(st.storedIn).toBe('keychain');
         expect((await fs.readdir(dir)).filter((f) => f.endsWith('.json'))).toHaveLength(0);
     });
+
+    it('leaves no timer behind when the keychain command is missing, so a command exits at once', async () => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        const path = process.env.PATH;
+        const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
+        const before = timers();
+        process.env.PATH = dir;
+        try {
+            const st = await session({ store: 'auto' }).status();
+            expect(st.signedIn).toBe(false);
+        } finally {
+            process.env.PATH = path;
+        }
+        await new Promise((r) => setImmediate(r));
+        expect(timers()).toBe(before);
+    });
 });
 
 describe('addresses', () => {
