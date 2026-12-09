@@ -16,10 +16,10 @@
  *      non-negotiable rules (min sat floor, percent ranges,
  *      user_share_pct ≤ 0.8). Reads stdin when <file> is omitted.
  *
- *   oc me test-fire <project_key> <subtype>
- *      Fires a single billable envelope from a terminal. Useful for
- *      smoke-testing webhook receive handlers before wiring the SDK
- *      into your app code. Requires OC_BEARER_TOKEN env or --token.
+ *   oc me test-fire <project_key> [subtype]
+ *      Sends one test event under your project and calls its webhooks,
+ *      as ochk.app's "Send a test event" does, with the sign-in
+ *      `oc login --write` keeps on this machine.
  *
  *   oc me subtypes
  *      Lists every billable event subtype with its class, description,
@@ -34,15 +34,15 @@ import {
     ALL_EVENT_SUBTYPES,
     ARCHETYPE_TEMPLATES,
     configFromTemplate,
-    EVENT_SUBTYPES,
     validateIntegratorConfig,
     type IntegratorArchetype,
     type IntegratorPriceConfig,
 } from '@orangecheck/me-client/integrator';
 
-import { die, exitWithJson, readStdin } from '../util';
+import { CliAuthError, type CliSession } from '@orangecheck/me-client/cli';
 
-const ME_ORIGIN_DEFAULT = 'https://me.ochk.io';
+import { die, exitWithJson, readStdin } from '../util';
+import { loginCommand, sessionFor, type Where } from './account';
 
 interface InitOpts {
     archetype: string;
@@ -163,74 +163,124 @@ export async function runMeValidateConfig(opts: ValidateOpts): Promise<void> {
     process.exit(1);
 }
 
-interface TestFireOpts {
+interface TestFireOpts extends Where {
     projectKey: string;
-    subtype: string;
+    subtype?: string;
+    /** No longer sent: the test event names itself. */
     actionLabel?: string;
+    /** No longer sent: me.ochk.io picks a sample amount for a percent-priced event. */
     paymentAmountSats?: string;
+    /** The old name of `api`. */
     origin?: string;
+    /** An ochk.app token, as OC_BEARER_TOKEN; kept for this minor only. */
     token?: string;
     json?: boolean;
 }
 
+/** A project key as me.ochk.io makes one: its mode, then base64url. */
+const PROJECT_KEY = /^pk_(test|live)_[A-Za-z0-9_-]{1,64}$/;
+/** An event name as a project's catalog holds one (me.ochk.io's custom event rule; built-ins fit it). */
+const EVENT_KEY = /^[a-z0-9](?:[a-z0-9_.:-]{0,62}[a-z0-9])?$/i;
+
+/** Whether a pasted token says it is for ochk.app: only to choose whether to send it, never to trust it. */
+function forOchkApp(token: string): boolean {
+    try {
+        const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { aud?: unknown };
+        const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+        return aud.includes('https://ochk.app');
+    } catch {
+        return false;
+    }
+}
+
+/** Words for a refusal of a test event, from its status and body. */
+function refusalWords(status: number, body: unknown, session: CliSession, pasted: string | null): string {
+    const b = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    const said = [b.reason, b.error].filter((v): v is string => typeof v === 'string' && v.length > 0);
+    const code = said.find((v) => /^[a-z][a-z0-9_]*$/.test(v));
+    const detail = typeof b.detail === 'string' && b.detail ? b.detail : said.find((v) => v !== code);
+    const wait = Number(b.retry_after_seconds);
+    const later = Number.isFinite(wait) && wait > 0 ? `in ${Math.ceil(wait)} seconds` : 'later';
+    const api = new URL(session.api).host;
+    switch (code) {
+        case 'insufficient_scope':
+            return `This sign-in can read projects but not send test events. Run: ${loginCommand(session, true)}`;
+        case 'cli_tokens_off':
+            return `${api} has command-line access switched off right now, so nothing was sent. Use "Send a test event" on ochk.app meanwhile.`;
+        case 'cli_not_allowed':
+            return 'A command-line sign-in cannot do this. Do it on ochk.app.';
+        case 'cli_rate_limited':
+            return `This sign-in has made as many requests as it may this hour. Try again ${later}.`;
+        case 'rate_limit_exceeded':
+            return `Too many test events in a short time. Try again ${later}.`;
+    }
+    if (status === 401) {
+        return pasted
+            ? `${api} did not accept ${pasted}. Run ${loginCommand(session, true)} and unset it.`
+            : `${api} did not accept this sign-in. Run: ${loginCommand(session, true)}`;
+    }
+    if (status === 404) return 'Your account has no project with that key.';
+    if (status >= 500) return `${api} could not answer just now${code ? ` (${code})` : ''}. Try again in a minute.`;
+    return `${api} refused it (${status}${code ? `, ${code}` : ''})${detail ? `: ${detail}` : '.'}`;
+}
+
 export async function runMeTestFire(opts: TestFireOpts): Promise<void> {
     if (!opts.projectKey) die('project_key required');
-    if (!opts.subtype) die('subtype required (run `oc me subtypes` to list)');
-    const meta = Object.hasOwn(EVENT_SUBTYPES, opts.subtype)
-        ? EVENT_SUBTYPES[opts.subtype as keyof typeof EVENT_SUBTYPES]
-        : undefined;
-    if (!meta) {
-        die(`unknown subtype "${opts.subtype}" · run \`oc me subtypes\` to list valid options`);
+    if (!PROJECT_KEY.test(opts.projectKey)) die(`"${opts.projectKey}" is not a project key: pk_test_… or pk_live_…, as ochk.app shows it`);
+    if (opts.subtype !== undefined && (!EVENT_KEY.test(opts.subtype) || opts.subtype in Object.prototype)) {
+        die(`unknown subtype "${opts.subtype}" · run \`oc me subtypes\` for the built-in ones; a custom event must be in the project's catalog`);
     }
-    const token = opts.token ?? process.env.OC_BEARER_TOKEN;
-    if (!token) die('OC_BEARER_TOKEN env var required (or pass --token)');
-    const origin = opts.origin ?? process.env.OC_ORIGIN ?? ME_ORIGIN_DEFAULT;
+    const warn = (line: string) => process.stderr.write(`warning: ${line}\n`);
+    if (opts.actionLabel !== undefined) warn('--action-label is no longer sent: the test event names itself.');
+    if (opts.paymentAmountSats !== undefined) warn('--payment-amount-sats is no longer sent: me.ochk.io picks a sample amount for a percent-priced event.');
 
-    const body = {
-        project_key: opts.projectKey,
-        subtype: opts.subtype,
-        action_label: opts.actionLabel ?? `cli test-fire · ${new Date().toISOString()}`,
-        ...(opts.paymentAmountSats
-            ? { payment_amount_sats: Number(opts.paymentAmountSats) }
-            : {}),
+    const session = sessionFor({ ...opts, api: opts.api ?? opts.origin ?? (process.env.OC_ORIGIN || undefined) });
+
+    // A pasted token still works for this minor, and only an ochk.app one: me.ochk.io takes no other here.
+    const pastedAs = opts.token !== undefined ? '--token' : process.env.OC_BEARER_TOKEN ? 'OC_BEARER_TOKEN' : null;
+    const pasted = opts.token ?? process.env.OC_BEARER_TOKEN ?? '';
+    let bearer: string | null = null;
+    if (pastedAs && forOchkApp(pasted)) {
+        bearer = pasted;
+        warn(`${pastedAs} still works in this version and stops in the next. Run ${loginCommand(session, true)} once instead.`);
+    } else if (pastedAs) {
+        warn(`${pastedAs} is not an ochk.app token, so it was not used.`);
+    }
+
+    const path = `/api/me/projects/${encodeURIComponent(opts.projectKey)}/test-fire`;
+    const init = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(opts.subtype ? { subtype: opts.subtype } : {}),
     };
-
-    const url = `${origin}/api/integrator/event`;
     let res: Response;
     try {
-        res = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify(body),
-        });
+        res = bearer
+            ? await fetch(`${session.api}${path}`, {
+                  ...init,
+                  headers: { ...init.headers, Authorization: `Bearer ${bearer}` },
+                  redirect: 'error',
+              })
+            : await session.fetch(path, init);
     } catch (err) {
-        die(`network error reaching ${url}: ${(err as Error).message}`);
+        if (err instanceof CliAuthError) {
+            const fix = err.reason === 'not_signed_in' || err.reason === 'sign_in_again' ? ` Run: ${loginCommand(session, true)}` : '';
+            if (opts.json) exitWithJson({ ok: false, error: err.reason, message: `${err.message}${fix}` }, 1);
+            die(`${err.message}${fix}`);
+        }
+        die(`${new URL(session.api).host} did not answer: ${(err as Error).message}`);
     }
-    const text = await res.text();
-    let json: unknown;
-    try {
-        json = JSON.parse(text);
-    } catch {
-        die(`response was not JSON (${res.status}): ${text.slice(0, 200)}`);
-    }
+    const json: unknown = await res.json().catch(() => null);
 
     if (opts.json) {
         exitWithJson({ ok: res.ok, status: res.status, response: json }, res.ok ? 0 : 1);
     }
     if (!res.ok) {
-        process.stderr.write(`✗ ${res.status} · ${JSON.stringify(json)}\n`);
+        process.stderr.write(`✗ ${refusalWords(res.status, json, session, bearer ? pastedAs : null)}\n`);
         process.exit(1);
     }
-    const envelope = (json as { envelope?: { id: string; verify_url?: string } }).envelope;
-    if (envelope) {
-        process.stdout.write(`✓ envelope ${envelope.id}\n`);
-        if (envelope.verify_url) {
-            process.stdout.write(`  verify: ${envelope.verify_url}\n`);
-        }
-    } else {
-        process.stdout.write(`✓ ${res.status}\n  ${JSON.stringify(json)}\n`);
-    }
+    const r = (json ?? {}) as { event?: { id?: string; subtype?: string; class?: string; verify_url?: string }; webhooks_queued?: number };
+    process.stdout.write(`✓ test event ${r.event?.id ?? '?'} (${r.event?.subtype ?? '?'}, class ${r.event?.class ?? '?'})\n`);
+    process.stdout.write(`  webhooks called: ${r.webhooks_queued ?? 0}\n`);
+    if (r.event?.verify_url) process.stdout.write(`  verify: ${r.event.verify_url}\n`);
 }

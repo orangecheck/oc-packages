@@ -9,6 +9,32 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-09
+
+### Added
+
+- `oc login [--write]`, `oc status` and `oc logout`: a sign-in to your
+  orangecheck account through ochk.io in the browser, kept by
+  `@orangecheck/me-client/cli` and shared with `orangecheck-mcp login` (a new
+  sign-in with either ends the one before). `OC_ISSUER` and `OC_API`, or
+  `--issuer` and `--api`, point it elsewhere.
+
+### Changed
+
+- `oc me test-fire <project_key> [subtype]` sends a test event through
+  `POST /api/me/projects/<key>/test-fire`, the route ochk.app's "Send a test
+  event" uses, with the sign-in from `oc login --write`. It no longer posts to
+  `/api/integrator/event`. The subtype is optional (default
+  `session_creation`) and may be a custom event in the project's catalog.
+- Depends on `@orangecheck/me-client` `^0.71.0`.
+
+### Deprecated
+
+- `OC_BEARER_TOKEN` and `--token`: an ochk.app token still works for this
+  minor, with a warning; any other token is named as not used. Removed in
+  0.9.0, with `--origin` (now `--api`), `--action-label` and
+  `--payment-amount-sats` (no longer sent).
+
 ## [0.7.0] — 2026-12-05
 
 ### Changed
