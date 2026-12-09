@@ -105,7 +105,8 @@ class FakeSocket {
     });
   }
 
-  private emit(frame: unknown[]) {
+  /** A frame from the relay, as it would arrive on this socket. */
+  emit(frame: unknown[]) {
     if (!this.closed) this.onmessage?.({ data: JSON.stringify(frame) });
   }
 
@@ -642,6 +643,67 @@ describe("a socket that answers nothing until a query times out", () => {
     r.hold = false;
     expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
     expect(r.connections).toBe(1);
+  });
+
+  it("stays in the pool after a publish, which ends its call without a timeout", async () => {
+    const r = relay("wss://r");
+    expect((await publishEvent(EV, ["wss://r"], 1000))[0]!.ok).toBe(true);
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(1);
+  });
+
+  it("stays in the pool when the query heard an EVENT but no EOSE before its timeout", async () => {
+    const r = relay("wss://r", { hold: true });
+    const partial = queryEvents(Q, ["wss://r"], 80);
+    await tick(10);
+    r.sockets[0]!.emit(["EVENT", r.reqs[0], EV]);
+    expect((await partial).relayStatus[0]).toMatchObject({ ok: true, eose: false, reason: "timeout", events: 1 });
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(1);
+  });
+
+  it("stays in the pool when the relay ended another query with CLOSED while this one waited", async () => {
+    const r = relay("wss://r", { hold: true });
+    const quiet = queryEvents(Q, ["wss://r"], 80);
+    const other = queryEvents(Q, ["wss://r"], 1000);
+    await tick(10);
+    r.sockets[0]!.emit(["CLOSED", r.reqs[1], "error: too many subscriptions"]);
+    expect((await other).relayStatus[0]).toMatchObject({ eose: false, reason: "error: too many subscriptions" });
+    expect((await quiet).relayStatus[0]!.reason).toBe("timeout");
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(1);
+  });
+
+  it("leaves the pool when all the relay sent was a NOTICE", async () => {
+    const r = relay("wss://r");
+    await queryEvents(Q, ["wss://r"], 1000);
+    r.hold = true;
+    const noticed = queryEvents(Q, ["wss://r"], 80);
+    await tick(10);
+    r.sockets[0]!.emit(["NOTICE", "rate-limited"]);
+    expect((await noticed).relayStatus[0]).toMatchObject({ eose: false, reason: "rate-limited" });
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+  });
+
+  it("keeps the socket that replaced it in the pool when a later query times out on the old one", async () => {
+    const r = relay("wss://r", { hold: true });
+    const later = queryEvents(Q, ["wss://r"], 150);
+    expect((await queryEvents(Q, ["wss://r"], 50)).relayStatus[0]!.reason).toBe("timeout");
+    r.hold = false;
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+    // The second silent timeout on the old socket closes it and leaves the new one where it is.
+    expect((await later).relayStatus[0]!.reason).toBe("timeout");
+    expect(r.sockets[0]!.closed).toBe(true);
+    expect((await queryEvents(Q, ["wss://r"], 1000)).relayStatus[0]!.eose).toBe(true);
+    expect(r.connections).toBe(2);
+    expect(r.sockets[1]!.closed).toBe(false);
+    closeRelayPool();
+    expect(r.sockets[1]!.closed).toBe(true);
   });
 
   it("leaves a pool of the caller's own too, whose close() still closes it", async () => {
