@@ -151,9 +151,9 @@ What no sign-in from here can do, whatever it allows: take a project live, delet
 - `https://cloudflare-dns.com/dns-query`: the TXT lookup, as me.ochk.io makes it.
 - The site you name, for `check_setup` and `check_domain_verification`. It refuses IP addresses, and any host that resolves to a private or local address, and connects only to the addresses it checked. It follows a redirect only to the same domain or its www twin.
 
-Each request carries `User-Agent: orangecheck-mcp/<version>`. Nothing else is sent anywhere: no telemetry, no account, no key.
+Each request carries `User-Agent: orangecheck-mcp/<version>`. Nothing else is sent anywhere: no telemetry, and signed out, no account and no key.
 
-Signed in, it also reaches `https://ochk.io/api/auth/cli/*` (to sign in, renew and sign out) and `https://me.ochk.io/api/me/*` (your projects and balance), with the sign-in's token as a Bearer header and nowhere else.
+Signed in, it also reaches `https://ochk.io/api/auth/cli/*` (to sign in, renew and sign out) and `https://me.ochk.io/api/me/*` (your projects and balance), with the sign-in's token as a Bearer header and nowhere else. A sign-in is kept for the API it was made for: when `OC_API` or `--api` names another, the token is not sent and the tools say to sign in again with that `--api`.
 
 ---
 

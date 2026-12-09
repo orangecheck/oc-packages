@@ -46,6 +46,11 @@ export function loginCommand(session: Pick<CliSession, 'issuer' | 'api'>, write 
     return `npx -y @orangecheck/mcp login${flags}`;
 }
 
+/** Words for a kept sign-in made for another API than this session's: its token is not sent there. */
+export function otherApiWords(madeFor: string, session: Pick<CliSession, 'issuer' | 'api'>): string {
+    return `The sign-in kept here was made for ${madeFor}, not ${session.api}, so project calls are not sent. To use ${session.api}, run in a terminal: ${loginCommand(session)}`;
+}
+
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
 
 /** Words for a refusal from me.ochk.io, from its status and body. Never echoes a header or a token. */
@@ -171,7 +176,8 @@ export function formatProject(p: Json, offer?: unknown): string {
 /** Registers the account tools: always the sign-in status, and each other tool only when the kept sign-in has its scope. */
 export function registerAccountTools(server: McpServer, account: Account): void {
     const { session, status } = account;
-    const has = (s: CliScope) => status.signedIn && status.scopes.includes(s);
+    const usable = status.signedIn && (status.madeFor === undefined || status.madeFor === session.api);
+    const has = (s: CliScope) => usable && status.scopes.includes(s);
     const host = new URL(session.api).host;
 
     server.registerTool(
@@ -193,7 +199,8 @@ export function registerAccountTools(server: McpServer, account: Account): void 
             } else {
                 lines.push(`Signed in to ${new URL(session.issuer).host} as "${now.label ?? 'this device'}" since ${new Date(now.signedInAt ?? 0).toISOString()}.`);
                 lines.push(`It may: ${cliScopeWords(now.scopes)}.`);
-                lines.push(`Project calls go to ${host}.`);
+                if (now.madeFor !== undefined && now.madeFor !== session.api) lines.push(otherApiWords(now.madeFor, session));
+                else lines.push(`Project calls go to ${host}.`);
                 if (!now.scopes.includes('projects:write')) lines.push(`To let it change test projects: ${loginCommand(session, true)}`);
                 if (now.warning) lines.push(now.warning);
                 lines.push('To sign out and end the sign-in at ochk.io: npx -y @orangecheck/mcp logout. Every sign-in is also listed on ochk.app under Account, where Revoke ends it.');
