@@ -27,7 +27,10 @@ this file tracks the package's TS / Node / runtime API surface.
   that cannot be kept is ended at ochk.io. `CliAuthError` carries a `reason`
   for each refusal. `cliLoginScopes(write)`, `CLI_SCOPE_WORDS` and
   `cliScopeWords(scopes)` give every tool the same scopes to ask for and the
-  same words for them. No other entry point imports it or any Node module.
+  same words for them. A sign-in is kept with the API it was made for (`api`,
+  read as `https://me.ochk.io` when a record has none), and a session for
+  another API refuses `accessToken()` and `fetch()` with `sign_in_again`
+  before anything is sent. No other entry point imports it or any Node module.
 - `CLI_SCOPES`, `CLI_SCOPE_WORDS`, `cliScopeWords` and the `CliScope` type
   from the main entry too, which a browser can load: a page that lists
   command-line sign-ins says what each may do in the words the terminal prints.
