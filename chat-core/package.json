@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/chat-core",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Verify OC Chat's public artifacts: channel descriptors and posts, directory listings and did:oc session devices. See https://github.com/orangecheck/oc-chat-protocol.",
   "keywords": [
     "bitcoin",
@@ -60,7 +60,7 @@
     "@orangecheck/lock-core": "^1.4.0",
     "@orangecheck/lock-crypto": "^0.1.0",
     "@orangecheck/lock-device": "^0.10.0",
-    "@orangecheck/nostr-core": "^0.8.2",
+    "@orangecheck/nostr-core": "^0.9.1",
     "@orangecheck/stamp-ots": "^0.7.0"
   },
   "devDependencies": {
