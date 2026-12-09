@@ -35,6 +35,9 @@ import { CONNECT_CONSENT_LABEL } from '@orangecheck/me-client/connect-consent';
 
 // After a sign-in: the token starts one session, then ends at ochk.io.
 import { spendOnce, revokeToken } from '@orangecheck/me-client/server';
+
+// A command-line tool that manages your own account's projects (Node only).
+import { cliSession } from '@orangecheck/me-client/cli';
 ```
 
 ## Install
@@ -313,6 +316,26 @@ if (out.status === 'valid' && (await spendOnce(out.session.jti, out.session.exp 
 Start a session only from `valid`. It means what a request through `withOcAuth` means: the token is the popup's, verified for your `audience`, with `azp: "native"`; the person has not ended it everywhere; and the account meets your project's "who can sign in" rule. The key decides whose rule and list of ended sessions apply, so it comes from your config (`projectKey`, default `OC_PROJECT_KEY`), and a `projectKey` in the input throws. The list of ended sessions is read with your project key and `OC_SIGNING_SECRET`, as the adapters read it, or pass `revocation`; the trade counts as a write, so a list that can't be read answers `unavailable`.
 
 `invalid` names why: `invalid_grant` (start again), `session_ended`, or `bond_required` with `need`, `have` and `back_url`, as the adapters' 403 carries them. `unavailable` is an outage (`revocations_unavailable` and `bond_policy_unavailable` among them), so answer it 503. Each code works once, whatever the answer. Turn native sign-in on for your project on ochk.app, under **Sign-in → Sign in from apps**; the app's half, with a Godot example, is at ochk.io/docs/integration/native-sign-in.
+
+### Manage your own projects from a command line
+
+`@orangecheck/me-client/cli` (Node only, 0.71.0) signs **you** in from a terminal, so a script or an AI tool can read and change your own projects on me.ochk.io. It is not for your users: they sign in with the popup or from an app, as above. `@orangecheck/mcp` and `@orangecheck/cli` (`oc login`) are built on it.
+
+```ts
+import { cliSession } from '@orangecheck/me-client/cli';
+
+const oc = cliSession(); // ochk.io and me.ochk.io by default
+await oc.signIn({ scopes: ['projects:read'], app: 'my-tool' });
+const res = await oc.fetch('/api/me/projects');
+console.log(await res.json());
+await oc.signOut(); // ends the sign-in at ochk.io too
+```
+
+`signIn` prints a short code, opens your browser at ochk.io and listens on `127.0.0.1` for the answer. Approve only if the page shows the same code. The sign-in is kept in the system keychain (macOS Keychain, or the Secret Service on Linux); where there is none, in a file under `~/.config/orangecheck/` that only your user can read, and `status().warning` says so. An access token lasts a few minutes. `accessToken()` and `fetch()` renew it when it is about to run out, one renewal at a time even across processes, because a renewal token works once and using one twice ends the sign-in. `fetch` takes only a path under `/api/`, sends it to me.ochk.io with your token, and renews and retries once on a 401.
+
+Three scopes: `projects:read`, `projects:write` (create test projects and change them) and `account:read` (balance and notifications). No scope reveals a signing secret, takes a project live, deletes one or moves money: those stay on ochk.app. Each sign-in is listed on ochk.app under **Account → Command-line access**, where Revoke ends it.
+
+A refusal throws `CliAuthError` with a `reason`: `not_signed_in`, `sign_in_again`, `cancelled`, `timed_out`, `aborted`, `expired`, `grant_limit`, `rate_limited` (with `retryAt`), `busy`, `not_on`, `unavailable`, `bad_answer` or `bad_option`. Its message is written for the person at the terminal and never holds a token.
 
 ## Check a balance statement
 

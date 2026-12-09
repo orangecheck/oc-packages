@@ -1,0 +1,8 @@
+{
+    "$schema": "https://typedoc.org/schema.json",
+    "extends": ["../typedoc.base.json"],
+    "entryPoints": ["src/cli.ts"],
+    "tsconfig": "tsconfig.docs.json",
+    "name": "@orangecheck/me-client/cli",
+    "out": "../../oc-docs/src/pages/sdk/me-client/cli"
+}

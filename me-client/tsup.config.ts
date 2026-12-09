@@ -10,6 +10,7 @@ export default defineConfig({
         button: 'src/button.ts',
         'button-auto': 'src/button-auto.ts',
         react: 'src/react.tsx',
+        cli: 'src/cli.ts',
     },
     format: ['cjs', 'esm'],
     // Its types too: mark is a devDependency, so an import of it in a .d.ts would reach nothing once installed.
