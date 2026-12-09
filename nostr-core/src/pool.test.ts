@@ -401,6 +401,25 @@ describe("one bounded redial after a refused handshake", () => {
     expect(r.connections).toBe(2);
   });
 
+  it("dials again redialMs after the refusal, not sooner", async () => {
+    // Fake timers: the redial is a timer of redialMs, and the fake socket refuses on a real microtask.
+    vi.useFakeTimers();
+    const r = relay("wss://r", { refuseFirst: 1 });
+    configureRelayPool({ redialMs: 50 });
+    let res: QueryResult | undefined;
+    void queryEvents({ kinds: [30078] }, ["wss://r"], 1000).then((x) => (res = x));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.connections).toBe(1);
+    await vi.advanceTimersByTimeAsync(49);
+    expect(r.connections).toBe(1);
+    expect(res).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.connections).toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(res!.relayStatus[0]!.eose).toBe(true);
+    expect(res!.events.map((e) => e.id)).toEqual([EV.id]);
+  });
+
   it("never redials when the earliest waiting call would expire first", async () => {
     // Fake timers, not a wall-clock bound of 40 ms, which a loaded runner can
     // pass. The fake socket refuses on a microtask, which stays real.
@@ -609,6 +628,27 @@ describe("a pool of the caller's own", () => {
     } finally {
       own.close();
       other.close();
+    }
+  });
+
+  it("gives a later refusal its own redial once a socket has opened, with backoff off and overflow direct, as keys passes", async () => {
+    // The redial block's twin, through a pool of the caller's own. The page's pool has the redial off here.
+    const own = createRelayPool({ idleMs: 30_000, redialMs: 50, backoffMs: 0, overflow: "direct" });
+    try {
+      const r = relay("wss://r", { refuseAt: [1, 3] });
+      const first = await own.query(Q, ["wss://r"], 1000);
+      expect(first.relayStatus[0]!.eose).toBe(true);
+      expect(r.connections).toBe(2);
+      // The socket sits idle past idleMs by the clock, so the next query dials again on the same entry.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 30_001);
+      const second = await own.query(Q, ["wss://r"], 1000);
+      expect(second.relayStatus[0]!.eose).toBe(true);
+      expect(second.events.map((e) => e.id)).toEqual([EV.id]);
+      expect(r.connections).toBe(4);
+    } finally {
+      vi.useRealTimers();
+      own.close();
     }
   });
 
