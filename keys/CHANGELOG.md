@@ -8,6 +8,23 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-09
+
+### Changed
+
+- **`relayJudge`'s process pool dials a relay that refused the handshake once
+  more** (README §5). With no `query` of your own on a server, a relay that
+  answers the WebSocket upgrade with an error is dialled again half a second
+  later, as nostr-core's page pool already does, while the read's deadline
+  leaves room for it; a second refusal in a row is not retried. A public relay
+  can answer an upgrade with a 429 when one host dials it often, and the second
+  try often gets through. A relay whose socket opened gets the same redial the
+  next time it refuses, including after the socket sat idle in a frozen
+  process; this needs `@orangecheck/nostr-core` ^0.9.3. What a read counts is
+  unchanged: an answer on the redial is that relay's own answer, the read still
+  ends by nostr-core's deadline, and no relay that refused is skipped in a
+  later read.
+
 ## [0.9.0] — 2026-12-09
 
 ### Changed
