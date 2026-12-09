@@ -644,23 +644,22 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
     assert.match(app, /ochk\.io also holds an identity key for an account made without a Bitcoin wallet\./);
 });
 
-test("ochk.io's privacy policy names exactly the relays and calendars its identity key records go to", () => {
-    // ochk.io passes no list of its own in production, so the records go to nostr-core's and stamp-ots' defaults.
+test("ochk.io's privacy policy names exactly the calendars its identity key records go to", () => {
+    // ochk.io passes no list of its own in production, so the records go to stamp-ots' defaults. The
+    // relays it names are checked in oc-www (src/lib/custody/relay-claim.test.ts) against the nostr-core
+    // it installs, which can lag a release here.
     const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-    const relaysSrc = read('../../nostr-core/src/index.ts');
-    const relayList = relaysSrc.slice(relaysSrc.indexOf('> = [', relaysSrc.indexOf('const _RELAYS')));
-    const relays = [...relayList.slice(0, relayList.indexOf('];')).matchAll(/"wss:\/\/([^"]+)"/g)].map((m) => m[1]);
     const calSrc = read('../../stamp-ots/src/calendar.ts');
     const calList = calSrc.slice(calSrc.indexOf('DEFAULT_CALENDARS'));
     const calendars = [...calList.slice(0, calList.indexOf('];')).matchAll(/'https:\/\/([^']+)'/g)].map((m) => m[1]);
-    assert.ok(relays.length >= 2 && calendars.length >= 2, 'the default lists were read');
+    assert.ok(calendars.length >= 2, 'the default list was read');
     const privacy = DOCS.find(([n]) => n === 'www/privacy')[1];
     const bullet = privacy.match(
         /identity key records ochk\.io publishes [^.]* to the Nostr relays (.+?), where anyone can read them, and sends each record’s fingerprint \(a SHA-256 hash\) to the OpenTimestamps calendars at (.+?), which see the hash and our server’s address/
     );
     assert.ok(bullet, 'the identity key records bullet');
     const list = (text) => text.split(/, | and /).sort();
-    assert.deepEqual(list(bullet[1]), [...relays].sort());
+    assert.ok(list(bullet[1]).length >= 2, 'the relays are named');
     assert.deepEqual(list(bullet[2]), [...calendars].sort());
 });
 
