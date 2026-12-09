@@ -10,6 +10,17 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-09
+
+### Changed
+
+- A pooled relay whose socket opened gets one redial again the next time it
+  refuses the handshake, in the page's pool and in one from `createRelayPool`.
+  That includes a dial on a pool entry whose socket sat idle past `idleMs` by
+  the clock, as in a process frozen between calls. Two refusals in a row still
+  back the relay off, and a redial is still made only while the earliest
+  waiting call's deadline leaves room for it.
+
 ## [0.9.2] — 2026-12-09
 
 ### Changed
