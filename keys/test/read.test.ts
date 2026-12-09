@@ -3,6 +3,17 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+// Every event and signature check a read makes, counted through the real checks.
+const counts = vi.hoisted(() => ({ events: 0, signatures: 0 }));
+vi.mock('@orangecheck/nostr-core', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@orangecheck/nostr-core')>();
+    return { ...real, verifyEvent: (...a: Parameters<typeof real.verifyEvent>) => (counts.events++, real.verifyEvent(...a)) };
+});
+vi.mock('@orangecheck/bip322', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@orangecheck/bip322')>();
+    return { ...real, verifySignature: (...a: Parameters<typeof real.verifySignature>) => (counts.signatures++, real.verifySignature(...a)) };
+});
+
 import { schnorr } from '@noble/curves/secp256k1';
 import { addressFromPrivateKey } from '@orangecheck/bip322';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
@@ -11,7 +22,7 @@ import { base64Encode, blockHashOf, serializeTimestamp, type BlockHeaderSource }
 
 import { ISSUER_TAG, keyHolderJudge } from '../src/judge';
 import { readFloor, relayJudge, TAG_HEADER_READS } from '../src/read';
-import { relaySource as source, type RelaySourceOptions } from '../src/relay-source';
+import { EARLY_LOOKS, relaySource as source, type RelaySourceOptions } from '../src/relay-source';
 import { identityKeys } from '../src/derive';
 import { issueCustodialBinding } from '../src/issue';
 import { anchorDigest, D_TAG_PREFIX, issuerRecord, namedIssuer, rotationSign } from '../src/records';
@@ -409,5 +420,152 @@ describe('relaySource page sizes', () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+});
+
+describe('relaySource since', () => {
+    const ks02 = byId('ks02');
+    const taken = ks02.input ?? ks02.cases[0].input;
+    const ks04 = byId('ks04');
+    const retired = ks04.input ?? ks04.cases[0].input;
+    const sinceOf = (r: Any) => Number(/^since_height: (\d+)$/m.exec(r.envelope.record)![1]);
+    const tick = () => new Promise((go) => setTimeout(go, 5));
+    /** relaysHolding, but every relay after the first waits for the gate. */
+    function gated(held: NostrEvent[]) {
+        let open!: () => void;
+        const shut = new Promise<void>((go) => (open = go));
+        const all = relaysHolding(held);
+        return {
+            open,
+            query: async (f: Filter, relays: readonly string[]) => {
+                if (relays[0] !== RELAYS[0]) await shut;
+                return all(f, relays);
+            },
+        };
+    }
+    /** What a read returns, with the since heights it named and when. */
+    async function readWith(tag: string, records: Any[], o: { issuers?: Promise<readonly string[]>; since?: (h: number) => void } = {}) {
+        const { events, roots } = served(tag, records);
+        const { headers } = chainOf(roots);
+        return relaySource({ headers, relays: RELAYS, query: relaysHolding(events) }).read(tag, o.issuers, o.since);
+    }
+
+    it("names each since block of a copy its address signed while relays still answer, once, and returns what it would without", async () => {
+        const tag = D_TAG_PREFIX + taken.address;
+        const { events, roots } = served(tag, taken.lookup.records);
+        const { headers } = chainOf(roots);
+        const g = gated(events);
+        const named: number[] = [];
+        const read = relaySource({ headers, relays: RELAYS, query: g.query }).read(tag, undefined, (h) => named.push(h));
+        await tick();
+        const heights = taken.lookup.records.filter((r: Any) => 'address_sig' in r.envelope).map(sinceOf);
+        expect(heights).toEqual([977000, 977100]);
+        expect([...named].sort()).toEqual(heights);
+        g.open();
+        const lookup = await read;
+        expect(named.sort()).toEqual(heights);
+        expect(lookup).toEqual(await readWith(tag, taken.lookup.records));
+    });
+
+    it('names the since block of a copy only an issuer signed once the issuers arrive, and of a copy no key signed never', async () => {
+        const tag = D_TAG_PREFIX + retired.address;
+        const issuer = /^issuer: (\S+)$/m.exec(retired.lookup.records[1].envelope.record)![1]!;
+        const [binding, retire] = retired.lookup.records.map(sinceOf);
+        expect([binding, retire]).toEqual([977000, 977100]);
+        const { events, roots } = served(tag, retired.lookup.records);
+        const g = gated(events);
+        let give!: (k: readonly string[]) => void;
+        const issuers = new Promise<readonly string[]>((go) => (give = go));
+        const named: number[] = [];
+        const read = relaySource({ headers: chainOf(roots).headers, relays: RELAYS, query: g.query }).read(tag, issuers, (h) => named.push(h));
+        await tick();
+        expect(named).toEqual([binding]);
+        give([issuer]);
+        await tick();
+        expect(named).toEqual([binding, retire]);
+        g.open();
+        expect((await read).records).toHaveLength(2);
+
+        // The binding with its address line changed: neither signature covers the new text.
+        const plain = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+        const moved = { envelope: { ...taken.lookup.records[0].envelope, record: taken.lookup.records[0].envelope.record.replace(taken.address, plain) } };
+        const none: number[] = [];
+        const lookup = await readWith(D_TAG_PREFIX + plain, [moved], { issuers: Promise.resolve([issuer]), since: (h) => none.push(h) });
+        expect(none).toEqual([]);
+        expect(lookup.records).toEqual([]);
+    });
+
+    it('names nothing after the read ends, though the issuers arrive after it', async () => {
+        const tag = D_TAG_PREFIX + retired.address;
+        const issuer = /^issuer: (\S+)$/m.exec(retired.lookup.records[1].envelope.record)![1]!;
+        let give!: (k: readonly string[]) => void;
+        const issuers = new Promise<readonly string[]>((go) => (give = go));
+        const named: number[] = [];
+        const read = readWith(tag, retired.lookup.records, { issuers, since: (h) => named.push(h) });
+        // Every relay has answered: the read waits on the issuers alone.
+        await tick();
+        give([issuer]);
+        expect((await read).records).toHaveLength(2);
+        await tick();
+        expect(named).toEqual([977000]);
+    });
+
+    it("looks only at the tag's own pages, not at the page-size probe's, which reads every tag", async () => {
+        const tag = D_TAG_PREFIX + taken.address;
+        const { events, roots } = served(tag, taken.lookup.records);
+        // A full page at one second, then nothing below it: readPages asks the probe whether that second held more.
+        const junk = event(tag, { note: 'a stranger' }, 1_790_000_500);
+        const asked: Filter[] = [];
+        const query = async (f: Filter, relays: readonly string[]) => {
+            asked.push(f);
+            const sent = !f['#t'] ? events : f.until === undefined ? Array<NostrEvent>(MIN_PAGE).fill(junk) : [];
+            return { events: sent, relayStatus: [{ relay: relays[0]!, eose: true, events: sent.length, rejected: 0 }] };
+        };
+        const named: number[] = [];
+        await relaySource({ headers: chainOf(roots).headers, relays: RELAYS, query }).read(tag, undefined, (h) => named.push(h));
+        expect(asked.some((f) => !f['#t'])).toBe(true);
+        expect(named).toEqual([]);
+    });
+
+    it(`checks at most ${EARLY_LOOKS} events early, and the read itself is left whole`, async () => {
+        const tag = D_TAG_PREFIX + taken.address;
+        const [binding] = taken.lookup.records;
+        // Newest first, as relays send them: the strangers' events, then the binding.
+        const junk = Array.from({ length: EARLY_LOOKS }, (_, i) => event(tag, { note: i }, 1_790_000_100 - i));
+        const real = served(tag, [binding]);
+        const named: number[] = [];
+        const lookup = await relaySource({ headers: chainOf(real.roots).headers, relays: RELAYS, query: relaysHolding([...junk, ...real.events]) }).read(
+            tag,
+            undefined,
+            (h) => named.push(h)
+        );
+        expect(named).toEqual([]);
+        expect(lookup.records.map((r) => r.envelope)).toEqual([real.events.map((e) => JSON.parse(e.content))[0]]);
+    });
+
+    it('leaves the read as it is when since throws', async () => {
+        const tag = D_TAG_PREFIX + taken.address;
+        const thrown = await readWith(tag, taken.lookup.records, {
+            since: () => {
+                throw new Error('a caller of its own');
+            },
+        });
+        expect(thrown).toEqual(await readWith(tag, taken.lookup.records));
+        expect(thrown.complete).toBe(true);
+    });
+
+    it('checks each event and each signature once, whether it looked early or not', async () => {
+        const tag = D_TAG_PREFIX + retired.address;
+        const issuer = /^issuer: (\S+)$/m.exec(retired.lookup.records[1].envelope.record)![1]!;
+        const counted = async (since?: (h: number) => void) => {
+            counts.events = 0;
+            counts.signatures = 0;
+            const lookup = await readWith(tag, retired.lookup.records, { issuers: Promise.resolve([issuer]), ...(since ? { since } : {}) });
+            return { lookup, events: counts.events, signatures: counts.signatures };
+        };
+        const without = await counted();
+        expect(without.events).toBeGreaterThan(0);
+        expect(without.signatures).toBeGreaterThan(0);
+        expect(await counted(() => undefined)).toEqual(without);
     });
 });

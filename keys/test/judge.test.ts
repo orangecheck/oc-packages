@@ -7,7 +7,7 @@ import { sha256 } from '@noble/hashes/sha2';
 import { addressFromPrivateKey } from '@orangecheck/bip322';
 
 import { utf8 } from '../src/bytes';
-import { ISSUER_TAG, keyHolderJudge, type KeyHolderSource } from '../src/judge';
+import { EARLY_READS, ISSUER_TAG, keyHolderJudge, type KeyHolderSource } from '../src/judge';
 import { D_TAG_PREFIX, issuerRecord, resolveIssuers, rotationSign, type RecordLookup } from '../src/records';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -311,5 +311,104 @@ describe('keyHolderJudge', () => {
                 tag === ISSUER_TAG ? ({ complete: true, records: [hand, unchecked] } as unknown as RecordLookup) : held.lookup,
         });
         expect(await judges.judge(held.address)).toEqual({ accept: false, reason: 'unread' });
+    });
+});
+
+describe('keyHolderJudge since blocks a read names early', () => {
+    const taken = ks('ks02');
+    const tick = () => new Promise((go) => setTimeout(go, 5));
+    /** A gate a read waits on, opened by the test. */
+    const gate = () => {
+        let open!: () => void;
+        const shut = new Promise<void>((go) => (open = go));
+        return { shut, open };
+    };
+
+    it('reads a since block a read names while it is still reading, and only once in the call, with the verdict it gives without', async () => {
+        const g = gate();
+        const asked: number[] = [];
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async (tag, _issuers, since) => {
+                if (tag === ISSUER_TAG) return file.issuer.lookup;
+                since?.(977100);
+                await g.shut;
+                return taken.lookup;
+            },
+            blockHash: (h) => (asked.push(h), chain(h)),
+        });
+        const verdict = judges.judge(taken.address, { anchoredAt: 977100 });
+        await tick();
+        expect(asked).toContain(977100);
+        g.open();
+        expect(await verdict).toEqual({ accept: false, reason: 'before_takeover' });
+        expect(asked).toEqual([...new Set(asked)]);
+        // The control: the same call with a read that names nothing early.
+        const { judges: plain } = source(taken.address, taken.lookup);
+        expect(await plain.judge(taken.address, { anchoredAt: 977100 })).toEqual({ accept: false, reason: 'before_takeover' });
+    });
+
+    it(`reads at most ${EARLY_READS} since blocks early in one call, and no height that is not one`, async () => {
+        const asked: unknown[] = [];
+        let early: unknown[] = [];
+        const named = Array.from({ length: EARLY_READS + 5 }, (_, i) => 800_000 + i);
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async (tag, _issuers, since) => {
+                if (tag === ISSUER_TAG) return file.issuer.lookup;
+                for (const h of [Number.NaN, -1, 1.5, 2 ** 60, Infinity]) since?.(h);
+                for (const h of named) since?.(h);
+                await tick();
+                early = [...asked];
+                return taken.lookup;
+            },
+            blockHash: (h) => (asked.push(h), chain(h)),
+        });
+        expect(await judges.judge(taken.address, { anchoredAt: 977100 })).toEqual({ accept: false, reason: 'before_takeover' });
+        expect(early.filter((h) => typeof h !== 'number' || !Number.isSafeInteger(h) || h < 0)).toEqual([]);
+        expect(early.filter((h) => named.includes(h as number))).toEqual(named.slice(0, EARLY_READS));
+        expect(asked.filter((h) => named.includes(h as number))).toEqual(named.slice(0, EARLY_READS));
+    });
+
+    it('reads once a block named twice, or named after the walk asked for it', async () => {
+        const asked: number[] = [];
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async (tag, issuers, since) => {
+                if (tag === ISSUER_TAG) return file.issuer.lookup;
+                // The walk has asked for the hand-over's since block, 977000, by the time it names the issuers.
+                await issuers;
+                since?.(977000);
+                since?.(977100);
+                since?.(977100);
+                return taken.lookup;
+            },
+            blockHash: (h) => (asked.push(h), chain(h)),
+        });
+        expect(await judges.judge(taken.address, { anchoredAt: 977100 })).toEqual({ accept: false, reason: 'before_takeover' });
+        expect(asked.filter((h) => h === 977000)).toHaveLength(1);
+        expect(asked.filter((h) => h === 977100)).toHaveLength(1);
+    });
+
+    it('leaves no rejection unheard from an early read of a block no resolver asks for', async () => {
+        const unheard: unknown[] = [];
+        const listen = (e: unknown) => unheard.push(e);
+        process.on('unhandledRejection', listen);
+        try {
+            const judges = keyHolderJudge({
+                issuer: file.issuer.named,
+                read: async (tag, _issuers, since) => {
+                    if (tag === ISSUER_TAG) return file.issuer.lookup;
+                    since?.(800_000);
+                    return taken.lookup;
+                },
+                blockHash: (h) => (h === 800_000 ? Promise.reject(new Error('explorer down')) : chain(h)),
+            });
+            expect(await judges.judge(taken.address, { anchoredAt: 977100 })).toEqual({ accept: false, reason: 'before_takeover' });
+            await tick();
+            expect(unheard).toEqual([]);
+        } finally {
+            process.off('unhandledRejection', listen);
+        }
     });
 });

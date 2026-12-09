@@ -1,9 +1,18 @@
 // The read behind @orangecheck/keys/read's relayJudge: a KeyHolderSource over relays and the verifier's own header chain.
-import { DEFAULT_RELAYS, matchFilter, readRelays, relayMaxLimit, verifyEvent, type Filter } from '@orangecheck/nostr-core';
+import {
+    DEFAULT_RELAYS,
+    matchFilter,
+    queryEvents,
+    readRelays,
+    relayMaxLimit,
+    verifyEvent,
+    type Filter,
+    type NostrEvent,
+} from '@orangecheck/nostr-core';
 import { blockHashOf, verifiedAnchor, type BlockHeaderSource } from '@orangecheck/stamp-ots';
 
-import { addressSigned, handoversReached, ISSUER_TAG, type KeyHolderSource } from './judge';
-import { anchorDigest, D_TAG_PREFIX, type Anchored } from './records';
+import { addressSignedWith, handoversReachedWith, ISSUER_TAG, type KeyHolderSource, type SignatureChecks } from './judge';
+import { anchorDigest, D_TAG_PREFIX, parseRecord, type Anchored } from './records';
 
 /** Relays that serve a record back before ochk.io counts it published (README §4). */
 export const WRITE_QUORUM = 2;
@@ -15,6 +24,12 @@ export function readFloor(asked: number): number {
 
 /** The most blocks one tag's proofs may read: proofs anyone can publish under a tag cannot read the chain without end. */
 export const TAG_HEADER_READS = 16;
+
+/** The most events one read checks as its pages come in, for since blocks the judge can read before the read ends. */
+export const EARLY_LOOKS = 64;
+
+type Copy = { envelope: Record<string, unknown> };
+type Query = NonNullable<RelaySourceOptions['query']>;
 
 export interface RelaySourceOptions {
     /** The first issuer, the address KEY-HOLDER §5 names: the judge's. */
@@ -46,21 +61,51 @@ export interface RelaySourceOptions {
  * record with a proof of their own: one such event, or a flood of events, can
  * leave a tag unread, never with a verdict. Nothing is kept between reads: a
  * tag's read reads each of its blocks once, and `blockHash` reads its header
- * each time, which the judge asks once per block per call.
+ * each time, which the judge asks once per block per call. Given `since`, a
+ * read passes it the since height of each copy with standing as its pages come
+ * in, up to EARLY_LOOKS events checked, so the judge can read that block while
+ * relays still answer; what the read returns is the same with or without it.
  */
 export function relaySource(o: RelaySourceOptions): KeyHolderSource {
     const relays = distinctRelays(o.relays ?? DEFAULT_RELAYS);
     return {
-        read: async (tag, issuers) => {
+        read: async (tag, issuers, since) => {
             const filter: Filter = { kinds: [30078], '#t': [tag] };
+            // This read's signature checks and checked events, so a copy the early look checked costs nothing again.
+            const checks: SignatureChecks = new Map();
+            const events = new WeakMap<object, Copy | null>();
+            const copyOf = (e: NostrEvent): Copy | null => {
+                if (!e || typeof e !== 'object') return null;
+                let c = events.get(e);
+                if (c === undefined) {
+                    const envelope = verifyEvent(e) && matchFilter(e, filter) ? parsed(e.content) : null;
+                    c = envelope === null ? null : { envelope };
+                    events.set(e, c);
+                }
+                return c;
+            };
+            const standingOf = (copies: readonly Copy[], keys: readonly string[]): Copy[] => {
+                if (tag === ISSUER_TAG) return handoversReachedWith(checks, o.issuer, copies);
+                if (!tag.startsWith(D_TAG_PREFIX)) return [];
+                return addressSignedWith(checks, tag.slice(D_TAG_PREFIX.length), keys, copies);
+            };
+            const look = since ? earlyLook(copyOf, standingOf, since, issuers) : null;
+            const query: Query | undefined = look
+                ? async (f, rs, ms) => {
+                      const res = await (o.query ?? queryEvents)(f, rs, ms);
+                      // The tag's own pages only: the probe for page sizes reads every tag.
+                      if (f['#t']) look.page(res?.events);
+                      return res;
+                  }
+                : o.query;
             // readRelays' page sizes, each asked as the read starts so it runs beside the relay's answer, not after it.
             const ask = o.maxLimit ?? (o.query ? undefined : relayMaxLimit);
             const declared = new Map(ask ? relays.map((u) => [u, ask(u).catch((): undefined => undefined)] as const) : []);
             const r = await readRelays(filter, relays, {
                 ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}),
-                ...(o.query ? { query: o.query } : {}),
+                ...(query ? { query } : {}),
                 ...(ask ? { maxLimit: (u: string) => declared.get(u) ?? ask(u) } : {}),
-            });
+            }).finally(() => look?.end());
             let complete = r.relayStatus.filter((s) => s.state === 'complete').length >= readFloor(relays.length);
             // This tag's proofs read each block once, and at most TAG_HEADER_READS blocks.
             const blocks = new Map<number, Promise<Uint8Array | null>>();
@@ -76,17 +121,11 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
                 },
             };
             const served = r.events.flatMap((e) => {
-                const envelope = verifyEvent(e) && matchFilter(e, filter) ? parsed(e.content) : null;
-                return envelope === null ? [] : [{ envelope }];
+                const c = copyOf(e);
+                return c ? [c] : [];
             });
-            let standing = served;
-            if (tag === ISSUER_TAG) standing = handoversReached(o.issuer, served);
-            else if (!tag.startsWith(D_TAG_PREFIX)) standing = [];
-            else {
-                const keys = issuers ? await issuers.catch((): readonly string[] => []) : [];
-                standing = addressSigned(tag.slice(D_TAG_PREFIX.length), keys, served);
-            }
-            const copies = standing.map((c) => c.envelope);
+            const keys = issuers && tag !== ISSUER_TAG && tag.startsWith(D_TAG_PREFIX) ? await issuers.catch((): readonly string[] => []) : [];
+            const copies = standingOf(served, keys).map((c) => c.envelope);
             const records: Anchored[] = await Promise.all(
                 copies.map(async (envelope) => {
                     const digest = anchorDigest(envelope);
@@ -106,6 +145,66 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
         blockHash: async (height) => {
             const h = await o.headers.getHeaderAt(height);
             return h && h.byteLength === 80 ? blockHashOf(h) : undefined;
+        },
+    };
+}
+
+/**
+ * A read's look at its pages as they come in: each event checked once, at most EARLY_LOOKS of them, and `since` told
+ * each since height a copy with standing names, once; the issuers, once known, give issuer-signed copies standing too.
+ * It never throws into the read and stops at the read's end.
+ */
+function earlyLook(
+    copyOf: (e: NostrEvent) => Copy | null,
+    standingOf: (copies: readonly Copy[], keys: readonly string[]) => Copy[],
+    since: (height: number) => void,
+    issuers: Promise<readonly string[]> | undefined
+) {
+    const ids = new Set<string>();
+    const copies: Copy[] = [];
+    const named = new Set<number>();
+    let keys: readonly string[] = [];
+    let done = false;
+    const scan = () => {
+        try {
+            for (const c of standingOf(copies, keys)) {
+                const r = parseRecord(c.envelope.record as string);
+                if (!r || named.has(r.since.height)) continue;
+                named.add(r.since.height);
+                since(r.since.height);
+            }
+        } catch {
+            // A look that fails reads nothing early; the read itself is untouched.
+        }
+    };
+    issuers?.then(
+        (k) => {
+            if (done) return;
+            keys = k;
+            scan();
+        },
+        (): void => undefined
+    );
+    return {
+        page(events: unknown) {
+            if (done || !Array.isArray(events)) return;
+            const before = copies.length;
+            try {
+                for (const e of events as NostrEvent[]) {
+                    if (ids.size >= EARLY_LOOKS) break;
+                    const id = e && typeof e === 'object' ? e.id : undefined;
+                    if (typeof id !== 'string' || ids.has(id)) continue;
+                    ids.add(id);
+                    const c = copyOf(e);
+                    if (c) copies.push(c);
+                }
+            } catch {
+                // As above.
+            }
+            if (copies.length > before) scan();
+        },
+        end() {
+            done = true;
         },
     };
 }

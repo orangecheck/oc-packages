@@ -32,7 +32,8 @@ describe('handoversReached', () => {
         const forged = { envelope: { ...handover.envelope, new_sig: handover.envelope.old_sig } };
         checks.n = 0;
         expect(handoversReached(file.issuer.named, [{ envelope: handover.envelope }, forged])).toEqual([{ envelope: handover.envelope }]);
-        expect(checks.n).toBe(4);
+        // Both of the true copy's signatures, then the forged copy's new_sig: its old_sig is the true copy's, checked already.
+        expect(checks.n).toBe(3);
     });
 
     it('checks a copy whose old_sig alone differs on its own, and keeps it only if it verifies', () => {

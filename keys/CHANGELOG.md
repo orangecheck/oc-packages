@@ -17,6 +17,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   answer. What the read counts is unchanged: a relay that sent the tag and
   declares a page under nostr-core's `MIN_PAGE` is still cut off, and a pool
   of your own (`query`) reads no document unless you pass `maxLimit`.
+- **The judge reads a since block as soon as a read names it** (README §5).
+  `KeyHolderSource.read` takes a third argument, `since(height)`, which a read
+  may call with the since height of a copy with standing before it ends;
+  `keyHolderJudge` then reads that block at once, up to sixteen a call, and
+  still once a call. `relayJudge`'s read calls it as relay pages come in,
+  checking at most 64 events early, so the header read runs beside the
+  relays' answers instead of after them. What a read returns, and every
+  verdict, is unchanged, and a source of your own that ignores `since` works
+  as before. One read checks each event and each signature once across its
+  early look and its result.
 
 ## [0.8.0] — 2026-12-08
 
