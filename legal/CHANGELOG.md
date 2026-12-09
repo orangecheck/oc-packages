@@ -19,8 +19,8 @@ The `protocol` and `vault` profiles' Privacy policies.
   now names nostr-01.yakihonne.com in place of nostr.oxtr.dev; the other four are unchanged. The
   dated note at its top says so, and the policy's updated date is 9 December 2026.
 - **Privacy.** Its list of what your browser sends to others named no block explorer or relay
-  for the verb sites' pages. It now says that pages on attest, lock, vote, stamp, agent, pledge and
-  cosign.ochk.io read block headers, the block height or an address's coins from mempool.space or
+  for the verb sites' pages. It now says that pages on attest, lock, vote, stamp, agent and
+  pledge.ochk.io read block headers, the block height or an address's coins from mempool.space or
   blockstream.info in your browser, and, where they check who holds a key, the identity key
   records of that address and of orangecheck from the relays above, each of which sees your IP
   address and a relay which address was checked. The dated note says so too.
