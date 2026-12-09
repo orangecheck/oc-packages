@@ -28,6 +28,9 @@ this file tracks the package's TS / Node / runtime API surface.
   for each refusal. `cliLoginScopes(write)`, `CLI_SCOPE_WORDS` and
   `cliScopeWords(scopes)` give every tool the same scopes to ask for and the
   same words for them. No other entry point imports it or any Node module.
+- `CLI_SCOPES`, `CLI_SCOPE_WORDS`, `cliScopeWords` and the `CliScope` type
+  from the main entry too, which a browser can load: a page that lists
+  command-line sign-ins says what each may do in the words the terminal prints.
 
 ## [0.70.0] — 2026-12-08
 

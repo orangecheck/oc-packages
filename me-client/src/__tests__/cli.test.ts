@@ -90,12 +90,12 @@ describe('scopes', () => {
         expect(CLI_SCOPE_WORDS).toEqual({
             'projects:read': 'read your projects and their recent events',
             'projects:write': 'create test projects and change them',
-            'account:read': 'read your balance',
+            'account:read': 'read your balance and your notifications',
         });
         expect(Object.keys(CLI_SCOPE_WORDS)).toEqual([...CLI_SCOPES]);
         expect(Object.isFrozen(CLI_SCOPE_WORDS)).toBe(true);
         expect(cliScopeWords(['projects:read', 'account:read'])).toBe(
-            'read your projects and their recent events, read your balance'
+            'read your projects and their recent events, read your balance and your notifications'
         );
         expect(cliLoginScopes(false)).toEqual(['projects:read', 'account:read']);
         expect(cliLoginScopes(true)).toEqual(['projects:read', 'projects:write', 'account:read']);
@@ -660,8 +660,10 @@ describe('the keychain', () => {
     });
 
     it('lets a command exit at once when the keychain command is missing', async () => {
-        // A real process, so only its own timers count.
+        // A real process, so only its own timers count; the hook adds the .ts a bundler would resolve.
         const script = [
+            "const { registerHooks } = await import('node:module');",
+            "registerHooks({ resolve: (s, c, next) => next(s.startsWith('.') && !s.endsWith('.ts') ? s + '.ts' : s, c) });",
             'const { cliSession } = await import(process.argv[1]);',
             'process.env.PATH = process.argv[2];',
             "await cliSession({ configDir: process.argv[2], store: 'auto' }).status();",

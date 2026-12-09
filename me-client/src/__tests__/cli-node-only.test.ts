@@ -49,6 +49,13 @@ describe('the cli subpath stays out of every other entry', () => {
         expect([...modules].filter((m) => m.startsWith('node:'))).toEqual([]);
     });
 
+    it('shares only cli-scopes.ts with the main entry, a file that imports nothing', () => {
+        expect([...reach('index.ts').files].some((f) => f.endsWith('/cli-scopes.ts'))).toBe(true);
+        const scopes = reach('cli-scopes.ts');
+        expect(scopes.files.size).toBe(1);
+        expect([...scopes.modules]).toEqual([]);
+    });
+
     it('is its own export, built from cli.ts', () => {
         expect(PKG.exports['./cli']).toEqual({
             types: './dist/cli.d.ts',
