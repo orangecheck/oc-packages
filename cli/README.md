@@ -84,10 +84,25 @@ oc me subtypes                         # billable event subtypes, with price hin
 oc me init --archetype saas-paywall --project-key pk_test_yours \
   --domain yoursite.com --name "Your site"   # writes oc-config.json
 oc me validate-config oc-config.json   # or pipe it on stdin
-oc me test-fire pk_test_yours session_creation   # needs OC_BEARER_TOKEN or --token
+oc login --write                       # once: sign this machine in through ochk.io
+oc me test-fire pk_test_yours          # one test event; its webhooks are called
+oc me test-fire pk_test_yours note.published
 ```
 
-`init` writes a price config to review and submit from your project at ochk.app/me/projects. `test-fire` posts one event to me.ochk.io's `/api/integrator/event` with your session as a Bearer token and no `X-OC-Signature`, to smoke-test your webhook handler; me.ochk.io takes an unsigned event only from the project owner's own session, on a test project that does not require signed events.
+`init` writes a price config to review and submit from your project at ochk.app/me/projects. `test-fire` sends one test event under your project and calls its webhooks, to smoke-test your webhook handler: the same route and limits as "Send a test event" on ochk.app. It moves no money.
+
+### `oc login` — sign this machine in
+
+```bash
+oc login             # read your projects and balance
+oc login --write     # also create test projects, change them and send test events
+oc status            # what the sign-in may do; exit 1 when signed out
+oc logout            # ends the sign-in at ochk.io and removes it here
+```
+
+`login` opens ochk.io, where you confirm it is you and approve the code the terminal prints (`--no-browser` prints the address instead). The sign-in is kept in the system keychain, or a `0600` file under `~/.config/orangecheck/` where there is none, and is shared with `orangecheck-mcp login`: signing in with either ends the other's. Every sign-in is listed on ochk.app, where Revoke ends it. `OC_ISSUER` and `OC_API` (or `--issuer` and `--api`) point it somewhere other than `https://ochk.io` and `https://me.ochk.io`.
+
+`OC_BEARER_TOKEN` and `--token` still work in 0.8 for an ochk.app token, with a warning, and go in 0.9.
 
 ### `oc chat verify` — check an OC Chat artifact
 

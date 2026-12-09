@@ -8,12 +8,15 @@
  *   oc challenge issue --addr bc1q... --audience https://example.com
  *   oc challenge verify < signed.json
  *   oc chat verify event.json | --channel <id> | --handle <h> [--offline]
+ *   oc login [--write] · oc status · oc logout
+ *   oc me test-fire <project_key> [subtype]
  */
 
 import { createRequire } from 'node:module';
 
 import { Command } from 'commander';
 
+import { runLogin, runLogout, runStatus } from './commands/account';
 import { runChallengeIssue, runChallengeVerify } from './commands/challenge';
 import { runChatVerify } from './commands/chat';
 import { runCheck } from './commands/check';
@@ -143,6 +146,35 @@ challenge
 
 // ── integrator commands (the me.ochk.io API) ──────────────────────────────
 
+program
+    .command('login')
+    .description('Sign this machine in to your orangecheck account through ochk.io in your browser (shared with orangecheck-mcp; a new sign-in ends the one before)')
+    .option('--write', 'Also let it create test projects, change them and send test events')
+    .option('--no-browser', 'Print the address to open instead of opening a browser')
+    .option('--issuer <origin>', 'Where sign-in happens (default https://ochk.io, or OC_ISSUER)')
+    .option('--api <origin>', 'Where the project routes answer (default https://me.ochk.io, or OC_API)')
+    .action(async (opts) => {
+        await runLogin({ write: Boolean(opts.write), browser: opts.browser, issuer: opts.issuer, api: opts.api });
+    });
+
+program
+    .command('logout')
+    .description('End the sign-in at ochk.io and remove it from this machine')
+    .option('--issuer <origin>', 'Where you signed in (default https://ochk.io, or OC_ISSUER)')
+    .action(async (opts) => {
+        await runLogout({ issuer: opts.issuer });
+    });
+
+program
+    .command('status')
+    .description('Whether this machine is signed in to orangecheck, and what the sign-in may do')
+    .option('--issuer <origin>', 'Where you signed in (default https://ochk.io, or OC_ISSUER)')
+    .option('--api <origin>', 'Where the project routes answer (default https://me.ochk.io, or OC_API)')
+    .option('--json', 'Emit JSON instead of human-readable output')
+    .action(async (opts) => {
+        await runStatus({ issuer: opts.issuer, api: opts.api, json: Boolean(opts.json) });
+    });
+
 const me = program
     .command('me')
     .description('integrator commands for the me.ochk.io API · scaffold, validate, smoke-fire');
@@ -195,22 +227,26 @@ me.command('validate-config')
     });
 
 me.command('test-fire')
-    .description('Fire a billable envelope from the terminal · smoke-test webhook handlers')
-    .argument('<project_key>', 'Your project_key')
-    .argument('<subtype>', 'Subtype to fire (run `oc me subtypes` to list)')
-    .option('--action-label <label>', 'Custom action label (default: cli timestamp)')
-    .option('--payment-amount-sats <n>', 'Required for percent_of_amount-priced subtypes')
-    .option('--origin <url>', 'Override OC origin (default https://me.ochk.io)')
-    .option('--token <token>', 'Bearer token (or set OC_BEARER_TOKEN env var)')
+    .description('Send a test event under your project and call its webhooks (sign in first: oc login --write)')
+    .argument('<project_key>', 'Your project key, pk_test_… or pk_live_…')
+    .argument('[subtype]', 'An event the project bills (default session_creation; `oc me subtypes` lists the built-in ones)')
+    .option('--issuer <origin>', 'Where you signed in (default https://ochk.io, or OC_ISSUER)')
+    .option('--api <origin>', 'Where the project routes answer (default https://me.ochk.io, or OC_API)')
+    .option('--origin <url>', 'Old name of --api; goes in the next minor')
+    .option('--token <token>', 'An ochk.app token instead of the sign-in (or OC_BEARER_TOKEN); goes in the next minor')
+    .option('--action-label <label>', 'No longer sent; goes in the next minor')
+    .option('--payment-amount-sats <n>', 'No longer sent; goes in the next minor')
     .option('--json', 'Emit JSON instead of human-readable output')
     .action(async (projectKey, subtype, opts) => {
         await runMeTestFire({
             projectKey,
             subtype,
-            actionLabel: opts.actionLabel,
-            paymentAmountSats: opts.paymentAmountSats,
+            issuer: opts.issuer,
+            api: opts.api,
             origin: opts.origin,
             token: opts.token,
+            actionLabel: opts.actionLabel,
+            paymentAmountSats: opts.paymentAmountSats,
             json: Boolean(opts.json),
         });
     });
