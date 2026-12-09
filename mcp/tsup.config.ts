@@ -15,5 +15,5 @@ export default defineConfig({
     clean: true,
     treeshake: true,
     minify: false,
-    external: ['@modelcontextprotocol/server', 'undici', 'zod'],
+    external: ['@modelcontextprotocol/server', '@orangecheck/me-client', 'undici', 'zod'],
 });

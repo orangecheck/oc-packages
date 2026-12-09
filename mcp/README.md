@@ -2,7 +2,7 @@
 
 **The orangecheck MCP server.** Your coding agent reads the orangecheck docs, checks a deployed site against the sign-in checklist, reads a project's public config, and assembles the integration steps for your stack, with every code block copied from the docs page it cites.
 
-It runs on your machine over stdio. It needs no credential and changes nothing in any account.
+It runs on your machine over stdio. Without a sign-in it needs no credential and changes nothing in any account. Signed in (`orangecheck-mcp login`), it also lists and manages your own projects.
 
 ```bash
 claude mcp add orangecheck -- npx -y @orangecheck/mcp
@@ -88,7 +88,7 @@ npx @modelcontextprotocol/inspector npx -y @orangecheck/mcp
 
 ## Tools
 
-All seven are read-only.
+The seven docs and site tools are read-only and need no sign-in.
 
 | Tool | What it does |
 | --- | --- |
@@ -99,6 +99,38 @@ All seven are read-only.
 | `check_domain_verification` | Reads what me.ochk.io's domain check reads: the TXT record `oc-verify=<token>` and the `<meta name="oc-domain-verify">` tag on `https://<domain>/`. With the token, says whether it is published; without, lists what is. |
 | `check_setup` | Runs the quickstart's "check it before real people sign in" against a deployed site, as far as it can be seen from outside: HTTPS, `http://` redirecting, www and the apex ending on one origin (your audience), the Cross-Origin-Opener-Policy the popup needs, domain verification, and with a project key, that the site is on the project's domain. Then lists, verbatim, the checklist items only your code can show. |
 | `integration_guide` | The steps for a stack, assembled from the docs as they read now: `nextjs-pages`, `nextjs-app`, `express`, `hono`, `python`, `godot`. Every code block is copied from the page cited above it, never generated. Where the docs have no example (the App Router, a Python cookie route), a "Note" says so instead of inventing one. If the docs change and an excerpt is gone, the guide says which and where to read. |
+
+### Your projects, signed in
+
+Sign this machine in once, in a terminal. It opens ochk.io, where you confirm it is you and approve the code the terminal prints:
+
+```bash
+npx -y @orangecheck/mcp login            # read your projects and balance
+npx -y @orangecheck/mcp login --write    # also create test projects and change them
+npx -y @orangecheck/mcp status
+npx -y @orangecheck/mcp logout           # ends the sign-in at ochk.io and removes it here
+```
+
+Then restart your MCP client (or reconnect its orangecheck server). A tool is listed only while the sign-in allows it. The token stays in the server: no tool takes it and no answer holds it. It is kept in the system keychain, or a `0600` file under `~/.config/orangecheck/` where there is none (the server says so). `oc login` from `@orangecheck/cli` keeps the same sign-in, so signing in with either ends the other's. Every sign-in is listed on ochk.app, where Revoke ends it.
+
+| Tool | Needs | What it does |
+| --- | --- | --- |
+| `sign_in_status` | nothing | Whether this server holds a sign-in, what it allows, and how to sign in or out. |
+| `list_projects` | `login` | Your projects: name, key, test or live, domain and whether it is verified. |
+| `get_project` | `login` | One project: how to verify its domain, its sign-in methods, who can sign in, the events it bills, whether it is offered to someone. Never a signing secret. |
+| `list_project_events` | `login` | The project's newest events: what each cost and earned, and where to verify it. |
+| `list_offered_projects` | `login` | Projects another account offered to hand over to yours. |
+| `get_balance` | `login` | Your balance as its records show it. |
+| `create_test_project` | `login --write` | A test project with a domain to verify. A project goes live only on ochk.app. |
+| `set_project_domain` | `login --write` | Replaces an unverified test project's domain. |
+| `verify_project_domain` | `login --write` | Has me.ochk.io check the domain's token now. |
+| `set_who_can_sign_in` | `login --write` | Anyone with an orangecheck account, or accounts backed by a minimum of sats for a minimum of days. |
+| `set_sign_in_methods` | `login --write` | orangecheck sign-in and Connect, each on or off. |
+| `send_test_event` | `login --write` | One test event under the project, and its webhooks called, as ochk.app's "Send a test event". |
+
+What no sign-in from here can do, whatever it allows: take a project live, delete it, move a verified domain, read or rotate a signing secret, add a webhook or a key, hand a project over or accept one, or move any money. Those are on ochk.app. A live project takes only `verify_project_domain` and `send_test_event`.
+
+`OC_ISSUER` and `OC_API` (or `--issuer` and `--api` on `login`, `status` and `logout`) point the sign-in and the project calls somewhere other than `https://ochk.io` and `https://me.ochk.io`. `login --no-browser` prints the address instead of opening it.
 
 ## Resources
 
@@ -121,7 +153,7 @@ All seven are read-only.
 
 Each request carries `User-Agent: orangecheck-mcp/<version>`. Nothing else is sent anywhere: no telemetry, no account, no key.
 
-Managing your account and projects from the agent (a scoped, revocable token you approve in the browser) is planned, not in this version.
+Signed in, it also reaches `https://ochk.io/api/auth/cli/*` (to sign in, renew and sign out) and `https://me.ochk.io/api/me/*` (your projects and balance), with the sign-in's token as a Bearer header and nowhere else.
 
 ---
 

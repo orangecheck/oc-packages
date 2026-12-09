@@ -1,7 +1,16 @@
 /** The one way this server reads the network: a timeout, a size cap and errors that say what failed. */
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const USER_AGENT = `orangecheck-mcp/${VERSION} (+https://ochk.io/docs/integration/mcp)`;
+
+/** A fetch that names this server in User-Agent and keeps every other header the caller set. */
+export function withUserAgent(f: typeof fetch): typeof fetch {
+    return (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set('User-Agent', USER_AGENT);
+        return f(input, { ...init, headers });
+    };
+}
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

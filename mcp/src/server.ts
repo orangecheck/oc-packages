@@ -1,6 +1,7 @@
 import { McpServer, ResourceTemplate, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
+import { registerAccountTools, type Account } from './account.js';
 import { checkDomain, defaultLookup, formatDomainCheck, type Lookup, type Pin } from './domain.js';
 import { Docs, DOCS_URL, LLMS_URL, mdUrl, pageUrl, parsePageRef, readPart, search } from './docs.js';
 import { buildGuide, STACKS } from './guide.js';
@@ -16,6 +17,8 @@ export interface ServerOptions {
     pin?: Pin;
     /** Shared across servers in tests; one per process otherwise. */
     docs?: Docs;
+    /** The sign-in kept on this machine, for the tools that act as you. Without it, only the docs tools. */
+    account?: Account;
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -50,7 +53,9 @@ export function createServer(opts: ServerOptions = {}): McpServer {
                 'Tools for integrating orangecheck sign-in (ochk.app, me.ochk.io) and reading its docs at ochk.io/docs. ' +
                 'Write orangecheck code only from what search_docs, read_doc and integration_guide return, and cite the page. ' +
                 'Use check_setup and check_domain_verification on a deployed site, and get_project_config to read a project by its key. ' +
-                'Nothing here needs a credential, and nothing here changes an account.',
+                (opts.account
+                    ? 'The project tools act as you at me.ochk.io through the sign-in `orangecheck-mcp login` keeps on this machine, and are listed only when it allows them; sign_in_status says what it allows. Change a project only when the user named it.'
+                    : 'Nothing here needs a credential, and nothing here changes an account.'),
         }
     );
 
@@ -328,6 +333,8 @@ export function createServer(opts: ServerOptions = {}): McpServer {
             ],
         })
     );
+
+    if (opts.account) registerAccountTools(server, opts.account);
 
     return server;
 }
