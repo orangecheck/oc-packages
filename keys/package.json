@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/keys",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Reference implementation of orangecheck account keys: two secrets per account, the passkey PRF lock, and the binding, takeover, retire and issuer records with their key-holder rule.",
   "keywords": [
     "bitcoin",
@@ -70,7 +70,7 @@
     "@noble/hashes": "^1.8.0",
     "@orangecheck/auth-core": "^2.35.0",
     "@orangecheck/bip322": "^1.2.0",
-    "@orangecheck/nostr-core": "^0.8.3",
+    "@orangecheck/nostr-core": "^0.9.0",
     "@orangecheck/stamp-ots": "^0.7.0",
     "@scure/base": "^1.2.6",
     "@scure/bip32": "^1.7.0",

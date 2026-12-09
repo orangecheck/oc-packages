@@ -8,6 +8,8 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-09
+
 ### Changed
 
 - **`relayJudge` asks each relay's page size as a read starts** (README §5).
@@ -27,6 +29,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   verdict, is unchanged, and a source of your own that ignores `since` works
   as before. One read checks each event and each signature once across its
   early look and its result.
+- **`relayJudge`'s reads share one socket per relay in a process** (README
+  §5). With no `query` of your own and nostr-core's page pool off (a server),
+  reads go through one pool for the process (nostr-core 0.9.0
+  `createRelayPool`): a socket stays open ten seconds after its last use
+  (`PROCESS_POOL_IDLE_MS`, well under the 55 s a default relay waited after
+  an unanswered ping before it dropped a socket), adds no redial and skips no relay that refused,
+  and a read that finds every subscription on a socket taken gets a socket of
+  its own. Every record is still read again each call; what is read and
+  counted is unchanged. In a page with nostr-core's pool on, reads use that
+  pool. Needs `@orangecheck/nostr-core` ^0.9.0.
 
 ## [0.8.0] — 2026-12-08
 

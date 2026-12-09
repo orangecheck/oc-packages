@@ -151,7 +151,7 @@ describe('the package root', () => {
 
     it('keeps the relay read off the root: @orangecheck/keys/read exports exactly this list', () => {
         expect(root).not.toHaveProperty('relayJudge');
-        expect(Object.keys(read).sort()).toEqual(['TAG_HEADER_READS', 'WRITE_QUORUM', 'readFloor', 'relayJudge']);
+        expect(Object.keys(read).sort()).toEqual(['PROCESS_POOL_IDLE_MS', 'TAG_HEADER_READS', 'WRITE_QUORUM', 'readFloor', 'relayJudge']);
     });
 
     it('keeps the host rule off the root: @orangecheck/keys/rule exports exactly this list', () => {

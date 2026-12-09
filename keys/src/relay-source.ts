@@ -1,13 +1,16 @@
 // The read behind @orangecheck/keys/read's relayJudge: a KeyHolderSource over relays and the verifier's own header chain.
 import {
+    createRelayPool,
     DEFAULT_RELAYS,
     matchFilter,
     queryEvents,
     readRelays,
     relayMaxLimit,
+    relayPoolEnabled,
     verifyEvent,
     type Filter,
     type NostrEvent,
+    type RelayPool,
 } from '@orangecheck/nostr-core';
 import { blockHashOf, verifiedAnchor, type BlockHeaderSource } from '@orangecheck/stamp-ots';
 
@@ -30,6 +33,27 @@ export const EARLY_LOOKS = 64;
 
 type Copy = { envelope: Record<string, unknown> };
 type Query = NonNullable<RelaySourceOptions['query']>;
+
+/**
+ * How long the process's own relay sockets stay open with nothing on them: well under the 55 s a default relay waited
+ * after a ping went unanswered before it dropped the socket (relay.primal.net, 2026-12-09), so a socket a frozen process
+ * kept for less than this is still open.
+ */
+export const PROCESS_POOL_IDLE_MS = 10_000;
+
+let processPool: RelayPool | undefined;
+
+/**
+ * The query a read makes when given none: in a page that shares nostr-core's pool, readRelays' own, through that pool;
+ * elsewhere one pool for the process, so calls share one socket per relay while it stays open. It adds no redial, skips
+ * no relay that refused, and gives a read that finds every subscription taken a socket of its own: what is read and
+ * counted is what fresh sockets read, and each record is still read again each call.
+ */
+function defaultQuery(): Query | undefined {
+    if (relayPoolEnabled()) return undefined;
+    processPool ??= createRelayPool({ idleMs: PROCESS_POOL_IDLE_MS, redialMs: 0, backoffMs: 0, overflow: 'direct' });
+    return processPool.query;
+}
 
 export interface RelaySourceOptions {
     /** The first issuer, the address KEY-HOLDER §5 names: the judge's. */
@@ -90,14 +114,15 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
                 return addressSignedWith(checks, tag.slice(D_TAG_PREFIX.length), keys, copies);
             };
             const look = since ? earlyLook(copyOf, standingOf, since, issuers) : null;
+            const base = o.query ?? defaultQuery();
             const query: Query | undefined = look
                 ? async (f, rs, ms) => {
-                      const res = await (o.query ?? queryEvents)(f, rs, ms);
+                      const res = await (base ?? queryEvents)(f, rs, ms);
                       // The tag's own pages only: the probe for page sizes reads every tag.
                       if (f['#t']) look.page(res?.events);
                       return res;
                   }
-                : o.query;
+                : base;
             // readRelays' page sizes, each asked as the read starts so it runs beside the relay's answer, not after it.
             const ask = o.maxLimit ?? (o.query ? undefined : relayMaxLimit);
             const declared = new Map(ask ? relays.map((u) => [u, ask(u).catch((): undefined => undefined)] as const) : []);
