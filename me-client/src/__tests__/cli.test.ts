@@ -8,7 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     CLI_CLIENT_ID,
+    CLI_SCOPE_WORDS,
+    CLI_SCOPES,
     CliAuthError,
+    cliLoginScopes,
+    cliScopeWords,
     cliSession,
     cliShortCode,
     type CommandRunner,
@@ -78,6 +82,23 @@ describe('PKCE and the short code', () => {
         expect(cliShortCode('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')).toBe('46FS-9VXW');
         expect(cliShortCode('A'.repeat(43))).toBe('GCZR-TAYH');
         expect(cliShortCode('_'.repeat(43))).toBe('EA84-CNAZ');
+    });
+});
+
+describe('scopes', () => {
+    it('names each scope in the words every tool prints, and asks to write only when told', () => {
+        expect(CLI_SCOPE_WORDS).toEqual({
+            'projects:read': 'read your projects and their recent events',
+            'projects:write': 'create test projects and change them',
+            'account:read': 'read your balance',
+        });
+        expect(Object.keys(CLI_SCOPE_WORDS)).toEqual([...CLI_SCOPES]);
+        expect(Object.isFrozen(CLI_SCOPE_WORDS)).toBe(true);
+        expect(cliScopeWords(['projects:read', 'account:read'])).toBe(
+            'read your projects and their recent events, read your balance'
+        );
+        expect(cliLoginScopes(false)).toEqual(['projects:read', 'account:read']);
+        expect(cliLoginScopes(true)).toEqual(['projects:read', 'projects:write', 'account:read']);
     });
 });
 

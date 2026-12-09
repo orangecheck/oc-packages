@@ -25,7 +25,9 @@ this file tracks the package's TS / Node / runtime API surface.
   back as it is: only ochk.app can ask for that confirmation. `store:
   'keychain'` refuses where there is no keychain, Windows included. A sign-in
   that cannot be kept is ended at ochk.io. `CliAuthError` carries a `reason`
-  for each refusal. No other entry point imports it or any Node module.
+  for each refusal. `cliLoginScopes(write)`, `CLI_SCOPE_WORDS` and
+  `cliScopeWords(scopes)` give every tool the same scopes to ask for and the
+  same words for them. No other entry point imports it or any Node module.
 
 ## [0.70.0] — 2026-12-08
 
