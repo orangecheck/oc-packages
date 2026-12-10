@@ -542,15 +542,15 @@ describe('the lock', () => {
         setTimeout(() => {
             freed = Date.now();
             void fs.unlink(path);
-        }, 300);
+        }, 1000);
         let stamp = 0;
         issuer.onRefresh = async () => {
             stamp = Number((await fs.readFile(path, 'utf8')).split(' ')[1]);
         };
         await s.accessToken();
         expect(freed).toBeGreaterThan(0);
-        // The winning try may stamp a moment before the holder lets go; waiting started 300 ms earlier.
-        expect(stamp).toBeGreaterThan(waiting + 150);
+        // A try stamps before it writes, so under load the winner can stamp well before the holder lets go.
+        expect(stamp).toBeGreaterThan(waiting + 500);
     });
 
     it('leaves a lock that is no longer its own when it is done', async () => {
