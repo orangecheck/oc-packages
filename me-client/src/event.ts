@@ -15,8 +15,8 @@
  *   if (res.earned) {
  *     // res.event.id, res.event.gross_fee_sats, res.event.user_earned_sats
  *   } else if (res.reason === 'not_billed') {
- *     // Recorded and charged nothing, so it paid nobody: res.event is the
- *     // record, res.detail says why.
+ *     // Recorded, and it paid nobody (a test project's, or charged nothing):
+ *     // res.event is the record, res.detail says why.
  *   } else {
  *     // Not paying now (res.reason === 'not_paying'): no event recorded or
  *     // charged. res.next_pay_period says when paying starts, if scheduled.
@@ -136,9 +136,10 @@ export interface FireEventOptions {
 export type FireEventResult =
     | {
           ok: true;
-          /** The event was charged: the project paid its fee and the person
-           *  earned their share. In preview (`escrow_mode: 'simulation'`) both
-           *  are a preview, and no sats moved. */
+          /** The event pays the person: the project paid its fee and the
+           *  person earned their share. In preview (`escrow_mode: 'simulation'`)
+           *  both are a preview, answered as the live event would be, and no
+           *  sats moved. A test project's event never earns. */
           earned: true;
           event: BillableEvent;
           /** Subscribed webhooks queued to be sent after the answer, 0 on a replay. */
@@ -157,9 +158,9 @@ export type FireEventResult =
       }
     | {
           ok: true;
-          /** The event was recorded and charged nothing, so it paid nobody: a
-           *  test project's event while orangecheck is live, or one in preview
-           *  from a project with no preview credit yet. */
+          /** The event was recorded and paid nobody: a test project's event,
+           *  however it was billed, or one in preview from a project with no
+           *  preview credit yet. */
           earned: false;
           reason: 'not_billed';
           /** `reason` in words. */
