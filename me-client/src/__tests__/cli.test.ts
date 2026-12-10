@@ -360,8 +360,8 @@ describe('the API a sign-in was made for', () => {
         await signIn();
         expect(JSON.parse(await fs.readFile(await keptFile(), 'utf8')).api).toBe(issuer.origin);
         const other = session({ api: 'http://127.0.0.1:9' });
-        for (const call of [other.fetch('/api/me/projects'), other.accessToken()]) {
-            const e = await refusal(call);
+        for (const call of [() => other.fetch('/api/me/projects'), () => other.accessToken()]) {
+            const e = await refusal(call());
             expect(e.reason).toBe('sign_in_again');
             expect(e.message).toBe(
                 `The sign-in kept here was made for ${issuer.origin}, not http://127.0.0.1:9, so it was not sent. Sign in again for http://127.0.0.1:9 to use it.`
