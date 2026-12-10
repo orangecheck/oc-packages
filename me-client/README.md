@@ -136,7 +136,7 @@ if (!res.earned && res.reason === 'not_paying') {
 }
 ```
 
-An event that pays nobody answers `earned: false, reason: 'not_billed'` with its `event`: a test project's event, however it was billed, or one in preview from a project with no preview credit yet. A test project's event never earns. A preview answers as the live event would.
+An event that pays nobody, other than a preview, answers `earned: false, reason: 'not_billed'` with its `event`: a test project's event, however it was billed, or one in preview from a project with no preview credit yet. A test project's event never earns. A live project's event billed from its preview credit is a preview: it answers as its live event would (`escrow_mode: 'simulation'`).
 
 `fireBatch` answers `not_paying` per event. `GET /api/integrator/config` publishes the project's `pay_periods`, past ones included, and `payingAt(periods, date)` tells you whether a project pays at a moment. Pass them to `oc.event.verify(envelope, config, amount, { payPeriods })` to flag a receipt billed outside every period.
 
