@@ -40,6 +40,9 @@ const DEFAULT_POPUP_PATH = '/popup/signin';
 const DEFAULT_FEATURES = 'width=480,height=720,resizable=yes,scrollbars=yes';
 /** The popup's challenge nonce: base64url, 16 to 128 characters. */
 const CHALLENGE_NONCE = /^[A-Za-z0-9_-]{16,128}$/;
+/** A window that reads closed this soon was cut off by the page's opener policy: browsers do it in well under a second, a person takes longer. */
+const CUT_OFF_WITHIN_MS = 3000;
+const OPENER_POLICY_DOCS = 'https://ochk.io/docs/me/quickstart#2--add-the-sign-in-popup';
 
 /** The account the sign-in popup hands your page, the same on every way of
  *  signing in: who signed in, and nothing more. An email or a Bitcoin address
@@ -90,7 +93,10 @@ export interface SignInWithOcOptions {
  *   - `signed_in` · the person signed in; `account` and `token` as from signInWithOc.
  *   - `blocked`   · the browser refused to open the window. Ask the person to
  *                   allow pop-ups for your site, then try again from a click.
- *   - `closed`    · the person closed the window without signing in.
+ *   - `closed`    · the person closed the window without signing in. Also what a
+ *                   page served with `Cross-Origin-Opener-Policy: same-origin` sees
+ *                   at once, since that header cuts it off from the window it opened
+ *                   (the console says so).
  *   - `aborted`   · your AbortSignal fired.
  *   - `failed`    · not in a browser, or the popup's answer was malformed.
  */
@@ -129,6 +135,10 @@ function checkPopupOptions(options: SignInWithOcOptions): void {
  *
  * MUST be called inside a user-gesture handler (e.g. a button onClick).
  * Browsers block `window.open` outside of user gestures.
+ *
+ * The page that calls it must not send `Cross-Origin-Opener-Policy: same-origin`:
+ * that header cuts the page off from the window it opens, so the sign-in can never
+ * reach it. Send `same-origin-allow-popups`, or no such header.
  */
 export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Promise<OcPopupOutcome> {
     checkPopupOptions(options);
@@ -150,6 +160,7 @@ export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Pr
             return;
         }
         popup.focus();
+        const openedAt = Date.now();
 
         let settled = false;
         const cleanup = () => {
@@ -218,7 +229,15 @@ export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Pr
 
         // Detect the person closing the popup without completing signin.
         const closedTimer = setInterval(() => {
-            if (popup && popup.closed) settle({ status: 'closed' });
+            if (!popup || !popup.closed) return;
+            if (Date.now() - openedAt < CUT_OFF_WITHIN_MS) {
+                console.warn(
+                    `@orangecheck/me-client: the sign-in window read as closed ${Date.now() - openedAt} ms after it opened. ` +
+                        'If no one closed it, this page is served with Cross-Origin-Opener-Policy: same-origin, which cuts it off ' +
+                        `from every window it opens; send same-origin-allow-popups instead. ${OPENER_POLICY_DOCS}`
+                );
+            }
+            settle({ status: 'closed' });
         }, 500);
     });
 }
