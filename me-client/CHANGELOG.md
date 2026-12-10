@@ -10,6 +10,16 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added
+
+- `signInWithOcOutcome` names the opener policy when the sign-in window reads
+  closed within 3 s of opening: a page served with
+  `Cross-Origin-Opener-Policy: same-origin` is cut off from the window it opens
+  (Chromium in about 130 ms, Firefox in about 310), so it resolves `closed` while
+  the window is still open. The console now says to send
+  `same-origin-allow-popups`, with a link to the quickstart's popup step. The
+  outcome is unchanged. The function's comment says the same.
+
 ## [0.71.0] — 2026-12-09
 
 ### Added

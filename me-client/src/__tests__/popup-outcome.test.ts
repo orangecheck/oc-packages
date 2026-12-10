@@ -43,6 +43,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 describe('signInWithOcOutcome', () => {
@@ -59,13 +60,55 @@ describe('signInWithOcOutcome', () => {
         expect(await signInWithOc()).toBeNull();
     });
 
-    it('says "closed" when the person closes the window without signing in', async () => {
+    it('says "closed" when the person closes the window without signing in, and warns nothing', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const popup = popupWindow();
         fakeWindow(popup);
         const pending = signInWithOcOutcome();
+        await vi.advanceTimersByTimeAsync(3000);
         popup.closed = true;
         await vi.advanceTimersByTimeAsync(600);
         expect(await pending).toEqual({ status: 'closed' });
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('a window that reads closed at once says "closed" and names the opener policy to the console', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const popup = popupWindow();
+        fakeWindow(popup);
+        const pending = signInWithOcOutcome();
+        // Chromium cuts a COOP same-origin opener off in about 130 ms, Firefox in about 310.
+        await vi.advanceTimersByTimeAsync(300);
+        popup.closed = true;
+        await vi.advanceTimersByTimeAsync(2600);
+        expect(await pending).toEqual({ status: 'closed' });
+        expect(warn).toHaveBeenCalledTimes(1);
+        const said = String(warn.mock.calls[0]?.[0]);
+        expect(said).toMatch(/^@orangecheck\/me-client: the sign-in window read as closed 500 ms after it opened\./);
+        expect(said).toContain('Cross-Origin-Opener-Policy: same-origin');
+        expect(said).toContain('same-origin-allow-popups');
+        expect(said.endsWith(' https://ochk.io/docs/me/quickstart#2--add-the-sign-in-popup')).toBe(true);
+    });
+
+    it('a window that reads closed just under three seconds still warns; at three seconds it does not', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const early = popupWindow();
+        fakeWindow(early);
+        const first = signInWithOcOutcome();
+        await vi.advanceTimersByTimeAsync(2400);
+        early.closed = true;
+        await vi.advanceTimersByTimeAsync(500);
+        expect(await first).toEqual({ status: 'closed' });
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockClear();
+        const late = popupWindow();
+        fakeWindow(late);
+        const second = signInWithOcOutcome();
+        await vi.advanceTimersByTimeAsync(2600);
+        late.closed = true;
+        await vi.advanceTimersByTimeAsync(500);
+        expect(await second).toEqual({ status: 'closed' });
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it('says "aborted" when the caller\'s signal fires', async () => {
