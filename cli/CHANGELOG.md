@@ -11,8 +11,9 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ### Changed
 
-- Depends on `@orangecheck/nostr-core` `^0.9.1`, the range `chat-core` 0.4.2
-  and `sdk` 1.30.0 declare, so an install resolves one copy instead of two.
+- Depends on `@orangecheck/nostr-core` `^0.9.1`, and on `chat-core` `^0.4.2` and
+  `sdk` `^1.30.0`, the first releases that declare that range, so every install
+  resolves one copy instead of two.
 
 ## [0.8.0] — 2026-12-09
 

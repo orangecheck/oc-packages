@@ -246,7 +246,7 @@
     "@noble/hashes" "^1.8.0"
     "@scure/base" "^1.2.6"
 
-"@orangecheck/chat-core@^0.4.0":
+"@orangecheck/chat-core@^0.4.2":
   version "0.4.2"
   resolved "https://registry.yarnpkg.com/@orangecheck/chat-core/-/chat-core-0.4.2.tgz#76e542d2aacb04653789fd28c4158635ef485873"
   integrity sha512-IlUeDmsnwCo9KEHOQvV+Ung6DP7coNYpJHl4QsVr5d+C/dAU8lO40SF9WYXKtYi/4j9BCuycWo4B68LT2zS39A==
@@ -301,7 +301,7 @@
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"
 
-"@orangecheck/sdk@^1.28.0":
+"@orangecheck/sdk@^1.30.0":
   version "1.30.0"
   resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.30.0.tgz#cb724fcea8562c50a11e72709b9b8425e69fe4b4"
   integrity sha512-InHFW+urA5FzV7khsAGqJIL9fBLLAIYLARBUEIK2vx3CgtW6dCOsESXFHFR0e9cGqoQfqZmU2zyxgmieoGE5Rg==
