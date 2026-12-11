@@ -32,9 +32,10 @@ import type {
  * The lookup receives `pledge.bond.min_sats` and must return the age of the
  * coins that cover it (SPEC §8), not the age of the oldest coin.
  *
- * A `lookup` or `linkedNow` that throws is not caught: the returned promise
- * rejects with its error, and the caller decides what an unread chain or
- * link means.
+ * A `lookup` that throws is not caught: the returned promise rejects with its
+ * error, and the caller decides what an unread chain means. A `linkedNow`
+ * that throws counts as no link, as in agent-core: a verifier whose read of
+ * wallet links failed has not read them, and SPEC §8 takes that as false.
  *
  * Note that bond verification is a *live* check — the result depends on
  * chain state at `now`, not at the moment the pledge was sworn. SPEC §8
@@ -70,7 +71,7 @@ export async function verifyBond(input: VerifyBondInput): Promise<VerifyBondResu
 
     if (
         attestation.address !== pledge.swearer.address &&
-        !(input.linkedNow !== undefined && (await input.linkedNow(attestation.address, pledge.swearer.address)) === true)
+        !(input.linkedNow !== undefined && (await isLinked(input.linkedNow, attestation.address, pledge.swearer.address)))
     ) {
         return {
             ok: false,
@@ -131,4 +132,16 @@ export function bondConstraints(pledge: PledgeEnvelope): {
 
 function isCount(v: unknown): v is number {
     return typeof v === 'number' && Number.isInteger(v) && v >= 0;
+}
+
+async function isLinked(
+    linkedNow: NonNullable<VerifyBondInput['linkedNow']>,
+    wallet: string,
+    swearer: string
+): Promise<boolean> {
+    try {
+        return (await linkedNow(wallet, swearer)) === true;
+    } catch {
+        return false;
+    }
 }
