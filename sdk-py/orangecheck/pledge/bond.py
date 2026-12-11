@@ -53,6 +53,9 @@ class VerifyBondErr:
 
 VerifyBondResult = Union[VerifyBondOk, VerifyBondErr]
 
+# SPEC §8 ``linkedNow(wallet, swearer)``: only a return of ``True`` counts as a link.
+LinkedNow = Callable[[str, str], bool]
+
 
 def _err(code: Any, message: str) -> VerifyBondErr:
     return VerifyBondErr(ok=False, code=code, message=message)
@@ -63,6 +66,7 @@ def verify_bond(
     pledge: dict[str, Any],
     now: str,
     attestation: Optional[AttestationLookupResult],
+    linked_now: Optional[LinkedNow] = None,
 ) -> VerifyBondResult:
     """Synchronous bond verification.
 
@@ -70,6 +74,14 @@ def verify_bond(
     Python flavour takes a pre-resolved ``attestation`` (or ``None``) so
     callers can keep their lookup synchronous OR pre-resolve it. The
     decision tree (§8) is identical.
+
+    ``linked_now(wallet, swearer)`` is SPEC §8's optional step, asked only
+    when the attestation's address is not the swearer's. Return ``True`` only
+    when OC Attest KEY-HOLDER.md §8.1 accepts the wallet's link to the swearer
+    as of your own clock, not ``now``; any other answer is no link. A
+    ``linked_now`` that raises is not caught. Without it, any address other
+    than the swearer's fails with ``E_BOND_ADDRESS_MISMATCH``, which is
+    conformant.
     """
     bond = pledge["bond"]
     # A floor that is not a whole number cannot be shown to be met (int() would read "5" or Arabic-Indic digits).
@@ -84,10 +96,13 @@ def verify_bond(
         return _err("E_BOND_NOT_FOUND", f"attestation {bond['attestation_id']} not found")
 
     swearer_address: str = pledge["swearer"]["address"]
-    if attestation.address != swearer_address:
+    if attestation.address != swearer_address and not (
+        linked_now is not None and linked_now(attestation.address, swearer_address) is True
+    ):
         return _err(
             "E_BOND_ADDRESS_MISMATCH",
-            f"attestation.address ({attestation.address}) != pledge.swearer.address ({swearer_address})",
+            f"attestation.address ({attestation.address}) != pledge.swearer.address ({swearer_address})"
+            + ("" if linked_now is None else ", and is not a wallet linked to it now"),
         )
 
     if attestation.utxo_spent_at_or_before_now:

@@ -6,6 +6,20 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ## [Unreleased]
 
+### Added
+
+- `orangecheck.pledge.verify_bond` takes `linked_now(wallet, swearer)`,
+  optional, as pledge-core's `verifyBond` takes `linkedNow` (SPEC §8). When
+  the attestation's address is not the swearer's, the bond counts only if it
+  returns `True`: the wallet's link to the swearer under OC Attest
+  KEY-HOLDER.md §8.1 is accepted as of the verifier's clock. Any other answer
+  is no link, and the result stays `E_BOND_ADDRESS_MISMATCH`. It is not asked
+  when the address is the swearer's, and an exception it raises is not caught.
+  Without it, nothing changes.
+- The pledge conformance tests read each vector's `wallet_link_check` block
+  (v65, v66) and check its `expected` with `linked_now` answering from the
+  block's verdict.
+
 ## [3.25.0] — 2026-12-04
 
 ### Added

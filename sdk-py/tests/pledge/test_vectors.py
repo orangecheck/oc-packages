@@ -299,7 +299,21 @@ def _run_bond(vec: dict[str, Any]) -> None:
         utxo_spent_at_or_before_now=spent,
     )
 
-    r = verify_bond(pledge=pledge, now=now, attestation=attestation)
+    _expect_bond(verify_bond(pledge=pledge, now=now, attestation=attestation), expected)
+
+    # SPEC §8 linkedNow for a verifier that reads wallet links, answering from the vector's verdict (v65, v66).
+    wlc = vec.get("wallet_link_check")
+    if wlc is not None:
+        link = wlc["wallet_link"]
+
+        def linked_now(wallet: str, swearer: str) -> bool:
+            return wallet == link["wallet"] and swearer == link["swearer"] and link["verdict"]["accept"] is True
+
+        r = verify_bond(pledge=pledge, now=now, attestation=attestation, linked_now=linked_now)
+        _expect_bond(r, wlc["expected"])
+
+
+def _expect_bond(r: Any, expected: dict[str, Any]) -> None:
     expected_ok = bool(expected["ok"])
     expected_code = expected.get("code")
     assert r.ok is expected_ok
@@ -307,6 +321,17 @@ def _run_bond(vec: dict[str, Any]) -> None:
         assert r.code == expected_code
     if r.ok and "days_unspent" in expected:
         assert r.days_unspent == expected["days_unspent"]
+
+
+def test_wallet_link_vectors_accept_a_linked_wallet_and_refuse_one_linked_elsewhere() -> None:
+    ws = [data["wallet_link_check"] for (_, data) in VECTORS if data.get("wallet_link_check")]
+    assert any(w["wallet_link"]["verdict"]["accept"] and w["expected"]["ok"] for w in ws)
+    assert any(
+        not w["wallet_link"]["verdict"]["accept"]
+        and not w["expected"]["ok"]
+        and w["expected"]["code"] == "E_BOND_ADDRESS_MISMATCH"
+        for w in ws
+    )
 
 
 def _days_covering(utxos: list[dict[str, Any]], cover: int, now_iso: str) -> int:
