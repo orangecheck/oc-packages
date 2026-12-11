@@ -252,9 +252,9 @@
     "@orangecheck/lock-crypto" "^0.1.0"
 
 "@orangecheck/nostr-core@^0.9.1":
-  version "0.9.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.1.tgz#2093303c98d8bfd981522b4793b7ba211cae107b"
-  integrity sha512-GYCISnIzITMHBzoTZq/tpjxW3/d9ss7lbIj8FHMPfFtwtUnW2cC/pF/cUIUcyb1YMjljz8C0hMu7193vioIz2Q==
+  version "0.9.3"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
+  integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
   dependencies:
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"

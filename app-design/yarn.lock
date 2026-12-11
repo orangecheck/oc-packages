@@ -939,10 +939,10 @@
     "@noble/hashes" "^1.8.0"
     "@scure/base" "^1.2.6"
 
-"@orangecheck/keys@^0.5.0":
-  version "0.5.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.5.0.tgz#c49f743417b0769fe2e5a05809b7d2791dcecc9e"
-  integrity sha512-dtlqTNtVSpKnS6XYQ6hrIGSw3h+H54FlQxzdw7ypct+747nzseutdzDEa/aIbhloVACJCD8bsMkS6a9DHPE6oQ==
+"@orangecheck/keys@^0.9.0":
+  version "0.9.2"
+  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.9.2.tgz#d17c5252e6f33227ad6f92b9fd14c65091f09b02"
+  integrity sha512-VwGZJ46Eo0BVqg153vuAl9hMqckfHSOuOOeAqC/vja9YhBO5i+R6oGCuzfbh3GygRJ7UZcUivFRJjg3PjnCXIA==
   dependencies:
     "@hpke/core" "1.10.1"
     "@hpke/dhkem-x25519" "1.8.1"
@@ -951,7 +951,7 @@
     "@noble/hashes" "^1.8.0"
     "@orangecheck/auth-core" "^2.35.0"
     "@orangecheck/bip322" "^1.2.0"
-    "@orangecheck/nostr-core" "^0.8.3"
+    "@orangecheck/nostr-core" "^0.9.3"
     "@orangecheck/stamp-ots" "^0.7.0"
     "@scure/base" "^1.2.6"
     "@scure/bip32" "^1.7.0"
@@ -969,10 +969,10 @@
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
-"@orangecheck/nostr-core@^0.8.3":
-  version "0.8.3"
-  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.8.3.tgz#75415fc70794ae42948731be3823d147dce1e977"
-  integrity sha512-YSqOiL8iLkgwFWQ7yL16d1iO7yYAM1QpNgoSB9q3ZuBP80yppKI/E8zCXQurjf1DhGdgv3TscxXZY8W6b5WLUA==
+"@orangecheck/nostr-core@^0.9.3":
+  version "0.9.3"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
+  integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
   dependencies:
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"
@@ -993,12 +993,12 @@
     "@orangecheck/stamp-core" "^1.0.0"
 
 "@orangecheck/wallet-adapter@^0.9.0":
-  version "0.9.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/wallet-adapter/-/wallet-adapter-0.9.1.tgz#3215cc9a285528850f8e85cd87d4addf0072957d"
-  integrity sha512-RQu38ERhyXKeo5umCyaspGWtuK9ql8NJ7TG3U9M27ORZBu8Wd4Ojpr0FCr+fSI0B6r3W2hHC+4cHmLscJwVbBQ==
+  version "0.9.2"
+  resolved "https://registry.yarnpkg.com/@orangecheck/wallet-adapter/-/wallet-adapter-0.9.2.tgz#05d2f0e611e44f72701cf40a60aaf9c9bb2a2021"
+  integrity sha512-c1SlMwjwzW1JqiXij35rrHtPQ31QBVZUrzHocF4h+mXlD5qt8dtYmS0WLF83S2c7JqNhQ6RDmCNnnWrggHxvhA==
   dependencies:
     "@orangecheck/bip322" "^1.2.0"
-    "@orangecheck/keys" "^0.5.0"
+    "@orangecheck/keys" "^0.9.0"
 
 "@oxc-parser/binding-android-arm-eabi@0.127.0":
   version "0.127.0"
@@ -3354,9 +3354,9 @@ jiti@^2.7.0:
   integrity sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==
 
 jose@^6.2.2:
-  version "6.3.0"
-  resolved "https://registry.yarnpkg.com/jose/-/jose-6.3.0.tgz#2dfa63a74d88131f4a0ff1db641422e7fd733d74"
-  integrity sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==
+  version "6.3.1"
+  resolved "https://registry.yarnpkg.com/jose/-/jose-6.3.1.tgz#3c46d409ff86f98dd90a33e0c33976f1199df2ef"
+  integrity sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==
 
 joycon@^3.1.1:
   version "3.1.1"

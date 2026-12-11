@@ -200,21 +200,26 @@
     "@noble/hashes" "1.8.0"
 
 "@noble/curves@^2.2.0":
-  version "2.4.0"
-  resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-2.4.0.tgz#367c869bfd790c3a2248152562f255b5f8898b74"
-  integrity sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-2.5.0.tgz#ce6cc6fb66e846f7093632fac8428e692004c33f"
+  integrity sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==
   dependencies:
-    "@noble/hashes" "2.4.0"
+    "@noble/hashes" "2.5.0"
 
-"@noble/hashes@1.8.0", "@noble/hashes@^1.5.0", "@noble/hashes@^1.8.0":
+"@noble/hashes@1.8.0":
   version "1.8.0"
   resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-1.8.0.tgz#cee43d801fcef9644b11b8194857695acd5f815a"
   integrity sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==
 
-"@noble/hashes@2.4.0":
-  version "2.4.0"
-  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.4.0.tgz#e6a3e98edbed3c8659b28bb8f9b18ca02ec8ea4b"
-  integrity sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==
+"@noble/hashes@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.5.0.tgz#c427384e9fd0a766ae8861c7576efeb565dc75a2"
+  integrity sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==
+
+"@noble/hashes@^1.5.0", "@noble/hashes@^1.8.0":
+  version "1.8.2"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-1.8.2.tgz#70f1db669b395da9ecec989d080dcca2dedd3f7c"
+  integrity sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==
 
 "@orangecheck/auth-core@^2.27.0":
   version "2.37.0"
@@ -242,9 +247,9 @@
     "@scure/base" "^1.2.6"
 
 "@orangecheck/chat-core@^0.4.0":
-  version "0.4.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/chat-core/-/chat-core-0.4.1.tgz#7290de7bc9b6f97ca1af17347390b72471f3e380"
-  integrity sha512-95wRBq7jleV6f1Z91rs7SpApsWK2tUe0bZwQWzzTqgsd+xQ3ONhbO3bGgzXwxajo3m/ik47HsfsptNkbV2dhWA==
+  version "0.4.2"
+  resolved "https://registry.yarnpkg.com/@orangecheck/chat-core/-/chat-core-0.4.2.tgz#76e542d2aacb04653789fd28c4158635ef485873"
+  integrity sha512-IlUeDmsnwCo9KEHOQvV+Ung6DP7coNYpJHl4QsVr5d+C/dAU8lO40SF9WYXKtYi/4j9BCuycWo4B68LT2zS39A==
   dependencies:
     "@noble/curves" "^1.9.7"
     "@noble/hashes" "^1.8.0"
@@ -253,7 +258,7 @@
     "@orangecheck/lock-core" "^1.4.0"
     "@orangecheck/lock-crypto" "^0.1.0"
     "@orangecheck/lock-device" "^0.10.0"
-    "@orangecheck/nostr-core" "^0.8.2"
+    "@orangecheck/nostr-core" "^0.9.1"
     "@orangecheck/stamp-ots" "^0.7.0"
 
 "@orangecheck/lock-core@^1.4.0":
@@ -296,15 +301,23 @@
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"
 
+"@orangecheck/nostr-core@^0.9.1":
+  version "0.9.3"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
+  integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
+  dependencies:
+    "@noble/curves" "^1.9.0"
+    "@noble/hashes" "^1.8.0"
+
 "@orangecheck/sdk@^1.28.0":
-  version "1.29.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.29.0.tgz#5e9ffe00c4f52c23d3e1aab1b5f42bdbcd5d428f"
-  integrity sha512-YG5C2qpXGUDksKXawv3Jm9JRzpBeVACmSqF9XNnQYaIx2I/nd0PvduS9B6hZPbEUExpPcZD8ELg6XDiGoDp9Fg==
+  version "1.30.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/sdk/-/sdk-1.30.0.tgz#cb724fcea8562c50a11e72709b9b8425e69fe4b4"
+  integrity sha512-InHFW+urA5FzV7khsAGqJIL9fBLLAIYLARBUEIK2vx3CgtW6dCOsESXFHFR0e9cGqoQfqZmU2zyxgmieoGE5Rg==
   dependencies:
     "@noble/curves" "^2.2.0"
     "@noble/hashes" "^1.5.0"
     "@orangecheck/bip322" "^1.2.0"
-    "@orangecheck/nostr-core" "^0.8.2"
+    "@orangecheck/nostr-core" "^0.9.1"
     "@scure/base" "^1.1.9"
     buffer "^6.0.3"
 
@@ -814,9 +827,9 @@ ieee754@^1.2.1:
   integrity sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==
 
 jose@^6.2.2:
-  version "6.3.0"
-  resolved "https://registry.yarnpkg.com/jose/-/jose-6.3.0.tgz#2dfa63a74d88131f4a0ff1db641422e7fd733d74"
-  integrity sha512-LlJZRLi7aBKfJWPFaikQ28HrxWWDU6a0j6zW0L/N+4rpZ5zdTWuf6QlBwGlsJufZuh/rajqt1Hx4JIZ6LaSqFg==
+  version "6.3.1"
+  resolved "https://registry.yarnpkg.com/jose/-/jose-6.3.1.tgz#3c46d409ff86f98dd90a33e0c33976f1199df2ef"
+  integrity sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==
 
 joycon@^3.1.1:
   version "3.1.1"
