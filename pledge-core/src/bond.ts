@@ -19,7 +19,9 @@ import type {
  *
  *   { ok: false, code, message } with one of:
  *     - E_BOND_NOT_FOUND          attestation lookup returned null
- *     - E_BOND_ADDRESS_MISMATCH   attestation.address != pledge.swearer
+ *     - E_BOND_ADDRESS_MISMATCH   attestation.address != pledge.swearer, and
+ *                                 `linkedNow` (when given) does not say it is
+ *                                 a wallet linked to the swearer now
  *     - E_BOND_SPENT              utxo spent at or before `now`
  *     - E_BOND_INSUFFICIENT_SATS  sats_bonded < pledge.bond.min_sats
  *     - E_BOND_INSUFFICIENT_DAYS  days_unspent < pledge.bond.min_days
@@ -62,11 +64,16 @@ export async function verifyBond(input: VerifyBondInput): Promise<VerifyBondResu
         };
     }
 
-    if (attestation.address !== pledge.swearer.address) {
+    if (
+        attestation.address !== pledge.swearer.address &&
+        !(input.linkedNow !== undefined && (await input.linkedNow(attestation.address, pledge.swearer.address)) === true)
+    ) {
         return {
             ok: false,
             code: 'E_BOND_ADDRESS_MISMATCH',
-            message: `attestation.address (${attestation.address}) != pledge.swearer.address (${pledge.swearer.address})`,
+            message: `attestation.address (${attestation.address}) != pledge.swearer.address (${pledge.swearer.address})${
+                input.linkedNow === undefined ? '' : ', and is not a wallet linked to it now'
+            }`,
         };
     }
 

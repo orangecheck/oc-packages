@@ -638,6 +638,17 @@ export interface VerifyBondInput {
     /** ISO 8601 UTC. */
     now: string;
     lookup: AttestationLookup;
+    /**
+     * Optional (SPEC §8 `linkedNow`): whether `wallet`, the attestation's
+     * address, is linked to `swearer` now, under OC Attest KEY-HOLDER.md §8.1.
+     * Return true only for an accept verdict, such as `@orangecheck/keys`
+     * `judgeWalletLink(...)`'s, asked about the verifier's own clock, not this
+     * call's `now`: a link is judged as of now in the `sworn_at` check too.
+     * Anything short of accept, a read short of the floor included, is false.
+     * Without it, an attestation at any address other than the swearer's fails
+     * with E_BOND_ADDRESS_MISMATCH, which is conformant.
+     */
+    linkedNow?: (wallet: string, swearer: string) => Promise<boolean> | boolean;
 }
 
 export interface VerifyBondOk {

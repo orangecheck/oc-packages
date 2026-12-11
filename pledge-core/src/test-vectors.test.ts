@@ -82,6 +82,12 @@ interface AnyVector {
         abandonment?: KeyHolderBlock;
         expected: { state: JudgedPledgeState } | { error: string };
     };
+    // v65-v66: the verdict OC Attest KEY-HOLDER.md §8.1 gives the wallet's link, and
+    // the result for a verifier that reads wallet links (SPEC §8 linkedNow).
+    wallet_link_check?: {
+        wallet_link: { wallet: string; swearer: string; verdict: { accept: boolean; reason: string } };
+        expected: { ok: boolean; code: string | null };
+    };
 }
 
 interface KeyHolderBlock {
@@ -146,6 +152,23 @@ describe('oc-pledge-protocol test vectors', () => {
             await runKeyHolderVector(data);
         });
     }
+
+    for (const { name, data } of vectors.filter(({ data }) => data.wallet_link_check)) {
+        it(`${name} — with wallet links read`, async () => {
+            const wl = data.wallet_link_check!;
+            const linkedNow = (wallet: string, swearer: string) =>
+                wallet === wl.wallet_link.wallet && swearer === wl.wallet_link.swearer && wl.wallet_link.verdict.accept;
+            await runBondVector(data, { linkedNow, expected: wl.expected });
+        });
+    }
+
+    it('wallet-link vectors accept a linked wallet and refuse one linked elsewhere', () => {
+        const ws = vectors.flatMap(({ data }) => (data.wallet_link_check ? [data.wallet_link_check] : []));
+        expect(ws.some((w) => w.wallet_link.verdict.accept && w.expected.ok)).toBe(true);
+        expect(
+            ws.some((w) => !w.wallet_link.verdict.accept && !w.expected.ok && w.expected.code === 'E_BOND_ADDRESS_MISMATCH'),
+        ).toBe(true);
+    });
 
     it('key-holder vectors refuse a pledge, ignore a refused outcome, and leave unread pledges and outcomes unchecked', () => {
         const ks = vectors.flatMap(({ data }) => (data.key_holder_check ? [data.key_holder_check] : []));
@@ -339,9 +362,12 @@ async function runAbandonmentVector(vec: AnyVector) {
 // a simulated AttestationLookup that returns the vector's attestation_resolved
 // (with utxo_spent_at_or_before_now derived from spent_at_block).
 
-async function runBondVector(vec: AnyVector) {
+async function runBondVector(
+    vec: AnyVector,
+    opts: { linkedNow?: (wallet: string, swearer: string) => boolean; expected?: Record<string, unknown> } = {},
+) {
     const i = vec.inputs;
-    const expected = vec.expected;
+    const expected = opts.expected ?? vec.expected;
     const bond = i['bond'] as PledgeBond;
     const resolvesAtBlock = i['resolves_at_block'] as number;
     const attest = i['attestation_resolved'] as
@@ -395,6 +421,7 @@ async function runBondVector(vec: AnyVector) {
         pledge,
         now: (i['now'] as string | undefined) ?? '2026-12-31T00:00:00Z',
         lookup,
+        ...(opts.linkedNow ? { linkedNow: opts.linkedNow } : {}),
     });
 
     const expectedOk = expected['ok'] as boolean;

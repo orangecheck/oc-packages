@@ -8,6 +8,19 @@ changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
 
+## [Unreleased]
+
+### Added — linked wallets in bond verification (SPEC §8 `linkedNow`)
+
+- `verifyBond` takes `linkedNow(wallet, swearer)`, optional. When the
+  attestation's address is not the swearer's, the bond counts only if it
+  returns true: the wallet's link to the swearer under OC Attest KEY-HOLDER.md
+  §8.1 is accepted as of the verifier's clock. Any other answer is no link,
+  and the result stays `E_BOND_ADDRESS_MISMATCH`. Without it, nothing changes.
+- The conformance harness reads each vector's `wallet_link_check` block
+  (v65, v66) and checks its `expected` with `linkedNow` answering from the
+  block's verdict.
+
 ## [3.9.0] — 2026-11-30
 
 ### Added — an optional key-holder check (OC Pledge 3.1.0, SPEC §9.1 steps 4, 6, 7; §11 item 16)

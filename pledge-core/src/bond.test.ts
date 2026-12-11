@@ -163,3 +163,54 @@ describe('verifyBond', () => {
         if (!r.ok) expect(r.code).toBe('E_BOND_SPENT');
     });
 });
+
+describe('verifyBond: a wallet linked to the swearer (SPEC §8 linkedNow)', () => {
+    const atWallet = (spent = false): AttestationLookupResult => ({
+        address: 'bc1qwallet',
+        sats_bonded: 200,
+        days_unspent: 30,
+        utxo_spent_at_or_before_now: spent,
+    });
+
+    it('carries the bond when linkedNow says the wallet is linked to the swearer, and the later checks still apply', async () => {
+        const calls: [string, string][] = [];
+        const linkedNow = async (wallet: string, swearer: string) => {
+            calls.push([wallet, swearer]);
+            return wallet === 'bc1qwallet' && swearer === 'bc1qalice';
+        };
+        const base = { pledge: pledge({ swearer: 'bc1qalice', min_sats: 100, min_days: 10 }), now: '2026-12-31T00:00:00Z', linkedNow };
+        expect(await verifyBond({ ...base, lookup: lookup(atWallet()) })).toMatchObject({ ok: true, sats_bonded: 200 });
+        expect(await verifyBond({ ...base, lookup: lookup(atWallet(true)) })).toMatchObject({ ok: false, code: 'E_BOND_SPENT' });
+        expect(calls).toEqual([
+            ['bc1qwallet', 'bc1qalice'],
+            ['bc1qwallet', 'bc1qalice'],
+        ]);
+    });
+
+    it('takes anything but true as no link', async () => {
+        for (const answer of [false, { accept: false }, 'linked', 1]) {
+            const r = await verifyBond({
+                pledge: pledge({ swearer: 'bc1qalice', min_sats: 100, min_days: 10 }),
+                now: '2026-12-31T00:00:00Z',
+                lookup: lookup(atWallet()),
+                linkedNow: (() => answer) as unknown as () => boolean,
+            });
+            expect(r).toMatchObject({ ok: false, code: 'E_BOND_ADDRESS_MISMATCH' });
+        }
+    });
+
+    it('is not asked when the attestation is the swearer\'s own', async () => {
+        let asked = 0;
+        const r = await verifyBond({
+            pledge: pledge({ swearer: 'bc1qalice', min_sats: 100, min_days: 10 }),
+            now: '2026-12-31T00:00:00Z',
+            lookup: lookup({ ...atWallet(), address: 'bc1qalice' }),
+            linkedNow: () => {
+                asked++;
+                return false;
+            },
+        });
+        expect(r.ok).toBe(true);
+        expect(asked).toBe(0);
+    });
+});
