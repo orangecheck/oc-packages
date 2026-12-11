@@ -179,7 +179,7 @@ The `src/test-vectors.test.ts` suite loads `oc-agent-protocol/test-vectors/*.jso
 1. Canonical message reconstructs byte-identical.
 2. SHA-256 of canonical message equals declared `id`.
 3. Declared envelope passes `verifyDelegation` / `verifyAction` / `verifyRevocation` with `skipSignatureVerification: true`.
-4. Each `bond_check` block (v77-v80) gives its outcome through `verifyBond` without `linkedNow`, and each `wallet_link_check` block (v79, v80) through `verifyBond` with `linkedNow` answering the block's verdict for its wallet and principal.
+4. Each `bond_check` block (v77-v80, v103, v104) gives its outcome through `verifyBond` without `linkedNow`, and each `wallet_link_check` block (v79, v80) through `verifyBond` with `linkedNow` answering the block's verdict for its wallet and principal.
 
 New language implementations should mirror this harness.
 
