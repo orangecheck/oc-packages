@@ -191,6 +191,8 @@ const r = await verifyBond({
 });
 ```
 
+An attestation signed by a wallet linked to the swearer (an orangecheck account keeps no money at its identity address) carries the bond only when you pass `linkedNow(wallet, swearer)`, SPEC §8's optional step. Return true only when OC Attest KEY-HOLDER.md §8.1 accepts the wallet's link to the swearer as of your own clock, for example from `@orangecheck/keys` `judgeWalletLink(...)`; anything short of accept, a read short of the floor included, is false. Judge the link as of now even when `now` here is `sworn_at`. Without `linkedNow`, any address other than the swearer's fails with `E_BOND_ADDRESS_MISMATCH`, which is conformant.
+
 ## Resolution-grammar validation
 
 ```ts
@@ -213,10 +215,10 @@ The validator catches malformed queries and refused mechanisms per SPEC §3.4: `
 - ids equal `sha256(canonical_message_bytes)` as 64 lowercase hex
 - envelopes round-trip through RFC 8785 canonicalization
 - state-transition fixtures produce the named `expected.state`
-- bond-verification fixtures produce the named `expected.code`
+- bond-verification fixtures produce the named `expected.code`, and with `linkedNow` answering from a fixture's `wallet_link_check` verdict, that block's `expected`
 - malformed-input fixtures raise the named SPEC error code
 
-The conformance harness lives in `src/test-vectors.test.ts` and runs against every vector committed to `oc-pledge-protocol/test-vectors/`: 63 at spec commit `9095ac14`. Set `OC_PLEDGE_VECTORS_DIR` to point at the vectors directory in CI, or check out `oc-pledge-protocol` as a sibling for local dev. Every vector passes on both this SDK and the Python `orangecheck.pledge` sub-module; oc-packages CI runs both against spec main and fails when either SDK misses a vector the spec adds.
+The conformance harness lives in `src/test-vectors.test.ts` and runs against every vector committed to `oc-pledge-protocol/test-vectors/`: 78 at spec commit `27564813`. Set `OC_PLEDGE_VECTORS_DIR` to point at the vectors directory in CI, or check out `oc-pledge-protocol` as a sibling for local dev. Every vector passes on both this SDK and the Python `orangecheck.pledge` sub-module; oc-packages CI runs both against spec main and fails when either SDK misses a vector the spec adds.
 
 ## License
 
