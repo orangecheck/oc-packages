@@ -101,3 +101,6 @@ export type { AuthoredReasonProblem } from './reason.js';
 
 export { assertScopeGranted, ScopeNotGrantedError } from './assert-scope.js';
 export type { ScopeBearingDelegation } from './assert-scope.js';
+
+export { verifyBond } from './bond.js';
+export type { BondPolicy, ResolvedBondAttestation, VerifyBondInput, VerifyBondResult } from './bond.js';

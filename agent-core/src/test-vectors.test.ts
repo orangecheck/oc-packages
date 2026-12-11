@@ -3,6 +3,8 @@
 // verification skipped; a vector with a signature_check (v67-v75) carries a real
 // one and is also verified with the real BIP-322 verifier. A vector with an
 // anchor_check (v81-v93) fixes SPEC §5.6's anchor digest and §9.3's audit order.
+// A vector with a bond_check (v77-v80) or a wallet_link_check (v79, v80) runs
+// through verifyBond (SPEC §8.4).
 
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -26,6 +28,7 @@ import {
     revocationCanonicalMessage,
     subdelegationCanonicalMessage,
 } from './canonical.js';
+import { verifyBond } from './bond.js';
 import { parseScope, ScopeParseError } from './scope.js';
 import {
     verifyAction,
@@ -1095,6 +1098,62 @@ describe('oc-agent-protocol private-scope vectors (v1.2)', () => {
                     ]).toContain(r.code);
                 }
             }
+        });
+    }
+});
+
+interface BondCheckBlock {
+    resolved_attestation: { attestation_id: string; address: string; sats: number; days: number };
+    policy: { min_sats: number; min_days?: number };
+    expected: { outcome: 'ACCEPT' } | { outcome: 'REJECT'; error_code: AgentErrorCode };
+}
+
+interface WalletLinkCheckBlock extends BondCheckBlock {
+    wallet_link: { wallet: string; principal: string; verdict: { accept: boolean; reason: string } };
+}
+
+describe('oc-agent-protocol bond vectors (SPEC §8.4)', () => {
+    const blocks = vectors.flatMap(({ name, data }) => {
+        const d = data as { bond_check?: BondCheckBlock; wallet_link_check?: WalletLinkCheckBlock };
+        return [
+            ...(d.bond_check ? [{ name, data, block: d.bond_check, link: undefined }] : []),
+            ...(d.wallet_link_check ? [{ name, data, block: d.wallet_link_check, link: d.wallet_link_check.wallet_link }] : []),
+        ];
+    });
+
+    it("cover the principal's own bond accepted, another address refused, and a linked wallet accepted and refused", () => {
+        if (vectors.length === 0) return;
+        const seen = new Set(blocks.map((b) => `${b.link ? 'wallet_link_check' : 'bond_check'} ${b.block.expected.outcome}`));
+        expect(seen).toEqual(
+            new Set(['bond_check ACCEPT', 'bond_check REJECT', 'wallet_link_check ACCEPT', 'wallet_link_check REJECT'])
+        );
+    });
+
+    for (const { name, data, block, link } of blocks) {
+        it(`${name} — ${link ? 'wallet_link_check' : 'bond_check'} gives ${block.expected.outcome}`, async () => {
+            if (data.kind !== 'delegation' || isNegative(data)) throw new Error(`${name}: a bond block needs a delegation`);
+            const r = block.resolved_attestation;
+            const calls: [string, string][] = [];
+            const result = await verifyBond({
+                delegation: data.expected.envelope,
+                policy: block.policy,
+                attestation: { attestation_id: r.attestation_id, address: r.address, sats_bonded: r.sats, days_unspent: r.days },
+                // The vector's verdict, for the wallet and principal it names and no other pair.
+                ...(link
+                    ? {
+                          linkedNow: (wallet: string, principal: string) => (
+                              calls.push([wallet, principal]),
+                              wallet === link.wallet && principal === link.principal && link.verdict.accept === true
+                          ),
+                      }
+                    : {}),
+            });
+            const e = block.expected;
+            if (e.outcome === 'ACCEPT') expect(result).toMatchObject({ ok: true, address: r.address });
+            else expect(result).toMatchObject({ ok: false, code: e.error_code });
+            // Asked once, about this pair, only when the attestation is not the principal's own.
+            const own = r.address === data.expected.envelope.principal.address;
+            expect(calls).toEqual(link && !own ? [[link.wallet, link.principal]] : []);
         });
     }
 });
