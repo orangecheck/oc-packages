@@ -7,6 +7,19 @@ and [Semantic Versioning](https://semver.org/). Wire-format / canonical-message
 changes are coordinated via the relevant `oc-*-protocol` spec repo's CHANGELOG;
 this file tracks the package's TS / Node / runtime API surface.
 
+## [Unreleased]
+
+### Added — bond verification (SPEC §8.4)
+
+- `verifyBond({ delegation, policy, attestation, linkedNow? })` runs steps 13
+  to 15: `E_NO_BOND`, `E_BOND_UNMET` against `policy.min_sats`, and
+  `E_BOND_UNVERIFIED` unless the resolved attestation is `D.bond.attestation_id`,
+  is the principal's or a wallet `linkedNow` says is linked to it now (15b),
+  still bonds at least `D.bond.sats`, and has `policy.min_days` days when given.
+  The caller resolves the attestation. `verifyDelegation` does not run it.
+- The conformance harness runs each vector's `bond_check` (v77-v80) and
+  `wallet_link_check` (v79, v80) block through `verifyBond`.
+
 ## [3.1.0] — 2026-11-30
 
 ### Added — an optional key-holder check (oc-agent-protocol 2.1.0)
