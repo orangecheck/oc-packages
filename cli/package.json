@@ -45,7 +45,7 @@
     "@orangecheck/chat-core": "^0.4.0",
     "@orangecheck/lock-core": "^1.4.0",
     "@orangecheck/me-client": "^0.71.0",
-    "@orangecheck/nostr-core": "^0.9.0",
+    "@orangecheck/nostr-core": "^0.9.1",
     "@orangecheck/sdk": "^1.28.0",
     "@orangecheck/stamp-ots": "^0.7.0",
     "commander": "^12.1.0"
