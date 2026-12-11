@@ -17,8 +17,8 @@ this file tracks the package's TS / Node / runtime API surface.
   is the principal's or a wallet `linkedNow` says is linked to it now (15b),
   still bonds at least `D.bond.sats`, and has `policy.min_days` days when given.
   The caller resolves the attestation. `verifyDelegation` does not run it.
-- The conformance harness runs each vector's `bond_check` (v77-v80) and
-  `wallet_link_check` (v79, v80) block through `verifyBond`.
+- The conformance harness runs each vector's `bond_check` (v77-v80, v103,
+  v104) and `wallet_link_check` (v79, v80) block through `verifyBond`.
 
 ## [3.1.0] — 2026-11-30
 

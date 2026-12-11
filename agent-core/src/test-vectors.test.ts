@@ -3,7 +3,7 @@
 // verification skipped; a vector with a signature_check (v67-v75) carries a real
 // one and is also verified with the real BIP-322 verifier. A vector with an
 // anchor_check (v81-v93) fixes SPEC §5.6's anchor digest and §9.3's audit order.
-// A vector with a bond_check (v77-v80) or a wallet_link_check (v79, v80) runs
+// A vector with a bond_check (v77-v80, v103, v104) or a wallet_link_check (v79, v80) runs
 // through verifyBond (SPEC §8.4).
 
 import { readdir, readFile } from 'node:fs/promises';
@@ -1103,7 +1103,8 @@ describe('oc-agent-protocol private-scope vectors (v1.2)', () => {
 });
 
 interface BondCheckBlock {
-    resolved_attestation: { attestation_id: string; address: string; sats: number; days: number };
+    /** null when there is nothing to resolve (v103: no bond). */
+    resolved_attestation: { attestation_id: string; address: string; sats: number; days: number } | null;
     policy: { min_sats: number; min_days?: number };
     expected: { outcome: 'ACCEPT' } | { outcome: 'REJECT'; error_code: AgentErrorCode };
 }
@@ -1121,12 +1122,25 @@ describe('oc-agent-protocol bond vectors (SPEC §8.4)', () => {
         ];
     });
 
-    it("cover the principal's own bond accepted, another address refused, and a linked wallet accepted and refused", () => {
+    it('cover an accepted bond, a step 15 refusal, and a linked wallet accepted and refused, with codes of steps 13 to 15 only', () => {
         if (vectors.length === 0) return;
-        const seen = new Set(blocks.map((b) => `${b.link ? 'wallet_link_check' : 'bond_check'} ${b.block.expected.outcome}`));
-        expect(seen).toEqual(
-            new Set(['bond_check ACCEPT', 'bond_check REJECT', 'wallet_link_check ACCEPT', 'wallet_link_check REJECT'])
+        const seen = new Set(
+            blocks.map((b) => {
+                const e = b.block.expected;
+                return `${b.link ? 'wallet_link_check' : 'bond_check'} ${e.outcome === 'ACCEPT' ? 'ACCEPT' : e.error_code}`;
+            })
         );
+        for (const required of [
+            'bond_check ACCEPT',
+            'bond_check E_BOND_UNVERIFIED',
+            'wallet_link_check ACCEPT',
+            'wallet_link_check E_BOND_UNVERIFIED',
+        ]) {
+            expect(seen).toContain(required);
+        }
+        // Steps 13 and 14 (v103, v104) run below wherever the spec carries them.
+        const known = ['ACCEPT', 'E_NO_BOND', 'E_BOND_UNMET', 'E_BOND_UNVERIFIED'];
+        for (const s of seen) expect(known).toContain(s.split(' ')[1]);
     });
 
     for (const { name, data, block, link } of blocks) {
@@ -1137,7 +1151,10 @@ describe('oc-agent-protocol bond vectors (SPEC §8.4)', () => {
             const result = await verifyBond({
                 delegation: data.expected.envelope,
                 policy: block.policy,
-                attestation: { attestation_id: r.attestation_id, address: r.address, sats_bonded: r.sats, days_unspent: r.days },
+                attestation:
+                    r === null
+                        ? null
+                        : { attestation_id: r.attestation_id, address: r.address, sats_bonded: r.sats, days_unspent: r.days },
                 // The vector's verdict, for the wallet and principal it names and no other pair.
                 ...(link
                     ? {
@@ -1149,10 +1166,10 @@ describe('oc-agent-protocol bond vectors (SPEC §8.4)', () => {
                     : {}),
             });
             const e = block.expected;
-            if (e.outcome === 'ACCEPT') expect(result).toMatchObject({ ok: true, address: r.address });
+            if (e.outcome === 'ACCEPT') expect(result).toMatchObject({ ok: true, address: r?.address });
             else expect(result).toMatchObject({ ok: false, code: e.error_code });
             // Asked once, about this pair, only when the attestation is not the principal's own.
-            const own = r.address === data.expected.envelope.principal.address;
+            const own = r?.address === data.expected.envelope.principal.address;
             expect(calls).toEqual(link && !own ? [[link.wallet, link.principal]] : []);
         });
     }
