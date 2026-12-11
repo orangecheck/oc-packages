@@ -54,6 +54,14 @@ describe('readProject', () => {
         expect(text).toContain('- Domain: oc-onboarding-examples.vercel.app');
     });
 
+    it('says what waits on an unverified domain, and where verifying it is described', async () => {
+        const { fetch } = replay({ [`https://me.ochk.io/api/integrator/${FIXTURE_KEY}/identity`]: respond(200, '{"ok":true,"display_name":"x","domain":"oc-onboarding-examples.vercel.app","verified":false,"frozen":false,"moved_from":null}') });
+        const text = formatProject(await readProject(fetch, FIXTURE_KEY));
+        expect(text).toContain(
+            '- Domain verified: no. Until it is, writes from signed-in people answer 503 revocations_unavailable once your server holds OC_PROJECT_KEY and OC_SIGNING_SECRET; sign-in and reads work (https://ochk.io/docs/me/quickstart#5--verify-your-domain).'
+        );
+    });
+
     it('describes a bitcoin floor', async () => {
         const { fetch } = replay({
             [`https://me.ochk.io/api/integrator/${FIXTURE_KEY}/sign-in`]: respond(200, '{"ok":true,"require_bond":{"min_sats":100000,"min_days":30}}'),

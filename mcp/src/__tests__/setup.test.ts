@@ -33,11 +33,25 @@ describe('checkSetup on a real, working site', () => {
         expect(byCheck(r.findings, 'Domain verification')[0]!.detail).toBe(
             'me.ochk.io records oc-onboarding-examples.vercel.app as verified for this project.'
         );
-        expect(r.byHand).toContain('- [ ] No script ever holds it: not in `localStorage`, not in `sessionStorage`.');
+        expect(r.byHand).toContain('- [ ] No script ever holds the token: not in `localStorage`, not in\n      `sessionStorage`.');
+        expect(r.byHand).toContain('**If your own session replaces the token**');
         const text = formatSetup(r);
         expect(text).toContain('Nothing to fix among the checks that can be made from outside.');
         expect(text).toContain('## By hand');
-        expect(text).toContain('https://ochk.io/docs/me/quickstart#5--check-it-before-real-people-sign-in');
+        expect(text).toContain('From https://ochk.io/docs/me/quickstart#check-it-before-real-people-sign-in, verbatim:');
+    });
+});
+
+describe('checkSetup on a project whose domain is not verified yet', () => {
+    it('fails it, says what waits on it, and links the step that verifies it', async () => {
+        const { deps: d } = deps({ [`https://me.ochk.io/api/integrator/${FIXTURE_KEY}/identity`]: respond(200, '{"ok":true,"display_name":"x","domain":"oc-onboarding-examples.vercel.app","verified":false,"frozen":false,"moved_from":null}') });
+        const r = await checkSetup(d, { site: EXAMPLES, projectKey: FIXTURE_KEY });
+        const f = byCheck(r.findings, 'Domain verification')[0]!;
+        expect(f.verdict).toBe('fail');
+        expect(f.detail).toMatch(
+            /^me\.ochk\.io has not verified oc-onboarding-examples\.vercel\.app for this project\. Until it does, writes from signed-in people answer 503 revocations_unavailable once your server holds OC_PROJECT_KEY and OC_SIGNING_SECRET; sign-in and reads work\. Published: /
+        );
+        expect(f.docs).toBe('https://ochk.io/docs/me/quickstart#5--verify-your-domain');
     });
 });
 
@@ -56,7 +70,7 @@ describe('checkSetup on sites that go wrong', () => {
         const coop = byCheck(r.findings, 'Cross-Origin-Opener-Policy')[0]!;
         expect(coop.verdict).toBe('fail');
         expect(coop.detail).toMatch(/never gets the popup's token back: send same-origin-allow-popups, or no such header/);
-        expect(coop.docs).toBe('https://ochk.io/docs/me/quickstart#2--add-the-sign-in-popup');
+        expect(coop.docs).toBe('https://ochk.io/docs/me/quickstart#2--add-the-sign-in-button');
     });
 
     it('warns when www and the apex serve the site separately, and names both audiences', async () => {
@@ -122,7 +136,7 @@ describe('checkSetup on sites that go wrong', () => {
         const { deps: d } = deps({ 'https://ochk.io/docs/me/quickstart.md': respond(503, 'down') });
         const r = await checkSetup(d, { site: EXAMPLES });
         expect(r.byHand).toBeUndefined();
-        expect(formatSetup(r)).toContain('(The checklist could not be read just now: open https://ochk.io/docs/me/quickstart#5--check-it-before-real-people-sign-in.)');
+        expect(formatSetup(r)).toContain('(The checklist could not be read just now: open https://ochk.io/docs/me/quickstart#check-it-before-real-people-sign-in.)');
         expect(byCheck(r.findings, 'HTTPS')[0]!.verdict).toBe('pass');
     });
 });

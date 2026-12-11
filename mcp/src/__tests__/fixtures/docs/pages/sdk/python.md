@@ -211,6 +211,8 @@ another `issuer=`, 3.2 or later), is fetched and cached for an hour, and kept
 through an outage; pass `jwks=` to check offline. A token for any other
 origin, or one with no `aud`, is refused. The token carries no email address.
 What each claim means is in [verify without the SDK](https://ochk.io/docs/me/sdk#verify-without-the-sdk).
+A whole sign-in, with the cookie and the route that reads it, is in
+[Sign-in (FastAPI)](https://ochk.io/docs/sdk/python#sign-in-fastapi).
 
 Who may sign in (`SignInPolicy`, `BondRequired`), the HTTP answer for a request
 (`check_oc_session`), sessions ended everywhere (`RevocationList`,
@@ -259,15 +261,106 @@ from orangecheck import InvalidWebhook, verify_webhook
 
 headers: Mapping[str, Any]  # the request's headers
 raw_body: bytes  # the request body, unparsed
+project_key: str  # your project key
 
-event = verify_webhook(headers, raw_body)  # raises InvalidWebhook
+event = verify_webhook(headers, raw_body, project=project_key)  # raises InvalidWebhook
+event["id"]  # the delivery's signed id: deduplicate on it
 ```
 
-Pass the raw body, before any JSON parsing. The key set is
+Pass the raw body, before any JSON parsing, and your project key (3.21.0 or
+later): a delivery signed for another project is refused as `project`, one
+signed more than `max_age` seconds ago (a day) or more than five minutes ahead as
+`stale`, and one without its signed `id`, `project_key` and `issued_at` as
+`incomplete`. Without `project` it accepts any project's delivery and warns
+once. The key set is
 `https://me.ochk.io/api/dev-jwks`. A full receiver is on
 [Webhooks](https://ochk.io/docs/me/webhooks#reception--python).
 
 ## Framework integration
+
+### Sign-in (FastAPI)
+
+The routes a site needs when people sign in through the
+[ochk.app popup](https://ochk.io/docs/me/quickstart): one takes the token the popup returned, from
+the `Authorization` header only, checks it and keeps it in an httpOnly cookie;
+one reads that cookie on later requests; and a `DELETE` signs the person out,
+ending the token at orangecheck too. With `orangecheck` 3.2 or later:
+
+```python
+import os
+import time
+from typing import Optional
+
+from fastapi import Cookie, FastAPI, Header, Request, Response
+from fastapi.responses import JSONResponse
+from orangecheck import (InvalidSession, RevocationList, SignInPolicy, check_oc_session,
+                         revoke_token, verify_session)
+
+AUDIENCE = 'https://your-site.example'
+POLICY = SignInPolicy(os.environ['OC_PROJECT_KEY'])  # who can sign in, from your project
+REVOCATIONS = RevocationList(os.environ['OC_PROJECT_KEY'], os.environ['OC_SIGNING_SECRET'])
+NO_STORE = {'Cache-Control': 'no-store, private', 'Vary': 'Cookie'}
+
+app = FastAPI()
+
+
+@app.post('/api/auth/session')
+def session(authorization: str = Header(default='')):
+    scheme, _, token = authorization.partition(' ')
+    token = token.strip() if scheme.lower() == 'bearer' else ''
+    try:
+        s = verify_session(token, AUDIENCE)
+    except InvalidSession as err:
+        # ochk.io's keys can't be read right now: the page can try again.
+        status = 503 if err.reason == 'key_set_unavailable' else 401
+        return JSONResponse({'ok': False, 'reason': err.reason}, status_code=status)
+    res = JSONResponse({'ok': True})
+    res.set_cookie('oc_session', token, max_age=s.exp - int(time.time()),
+                   httponly=True, secure=True, samesite='lax', path='/')
+    return res
+
+
+@app.delete('/api/auth/session')
+def sign_out(oc_session: Optional[str] = Cookie(default=None)):
+    res = Response(status_code=204)
+    res.delete_cookie('oc_session', path='/', secure=True, httponly=True, samesite='lax')
+    if oc_session:
+        try:
+            revoke_token(oc_session)  # an outage is a result, never an error
+        except ValueError:
+            pass  # a cookie that is no token: signed out here either way
+    return res
+
+
+@app.get('/api/auth/me')
+def me(request: Request, oc_session: Optional[str] = Cookie(default=None)):
+    checked = check_oc_session(oc_session, AUDIENCE, policy=POLICY,
+                               revocations=REVOCATIONS, method=request.method)
+    session = checked.session
+    if not checked.ok or session is None:
+        return JSONResponse(checked.body, status_code=checked.status, headers=NO_STORE)
+    account = {'id': session.sub, 'did_oc': session.did_oc}
+    return JSONResponse({'ok': True, 'account': account}, headers=NO_STORE)
+```
+
+The first route checks the token alone, as `checkOcToken` does in Node. It reads
+the token only from the `Authorization` header: another site can't send that
+header to your route without a CORS grant you never give.
+`check_oc_session` does the rest on every later request: it applies who can sign
+in (`policy`), refuses a session the person ended everywhere (`revocations`),
+and answers as me-client's `withOcAuth` does, with a status and a body. A 503
+from either route is an outage, never a sign-out. Both handlers are plain `def`,
+not `async def`: each call can wait on a network read, and FastAPI runs a plain
+`def` on a worker thread instead of blocking its event loop. In Flask or Django,
+the same two calls go in the same two views.
+
+### Stake, not sign-in: `check()`
+
+`check()` does not sign anyone in. It asks the hosted API whether an address's
+OC Attest stake meets `min_sats` and `min_days`, and it knows nothing about who
+sent the request: the views below take the address from the request or your own
+session. Use it to gate a route on stake once you know whose address it is; use
+the sign-in route above to know who someone is.
 
 ### Django
 

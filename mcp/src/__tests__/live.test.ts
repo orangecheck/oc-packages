@@ -30,7 +30,7 @@ describe.skipIf(!live)('live: every tool against the real endpoints', () => {
         try {
             expect(await call('search_docs', { query: 'oc-domain-verify' })).toContain('https://ochk.io/docs/me/quickstart');
             expect(await call('list_docs', {})).toContain('## /docs/me');
-            expect(await call('read_doc', { page: '/me/quickstart', section: '5 · go live' })).toContain('oc-verify=<token>');
+            expect(await call('read_doc', { page: '/me/quickstart', section: '5 · verify your domain' })).toContain('oc-verify=<token>');
             // Every guide resolves against the docs as they are today: this is the drift alarm.
             for (const stack of STACKS) {
                 const g = await call('integration_guide', { stack });

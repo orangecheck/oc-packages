@@ -285,11 +285,19 @@ export interface ReadPart {
     total: number;
 }
 
+/** Ids a page keeps above a renamed heading so links already shipped still land; the .md copies carry no ids. */
+const KEPT_IDS: Record<string, Record<string, string>> = {
+    '/me/quickstart': {
+        '2--add-the-sign-in-popup': '2--add-the-sign-in-button',
+        '5--check-it-before-real-people-sign-in': 'check-it-before-real-people-sign-in',
+    },
+};
+
 /** A page or one of its sections, cut into parts so a long page doesn't flood a context window. */
 export function readPart(page: Page, opts: { section?: string; offset?: number; maxChars?: number }): ReadPart {
     let body = page.markdown;
     if (opts.section) {
-        const s = section(page.markdown, opts.section);
+        const s = section(page.markdown, KEPT_IDS[page.route]?.[opts.section.replace(/^#/, '')] ?? opts.section);
         if (!s) {
             const outline = headings(page.markdown)
                 .map((h) => `${'  '.repeat(h.depth - 1)}- ${h.text} (#${h.slug})`)

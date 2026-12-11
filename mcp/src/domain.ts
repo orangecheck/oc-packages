@@ -303,6 +303,6 @@ export function formatDomainCheck(c: DomainCheck): string {
     if (c.meta.hint && !c.meta.ok) out.push(`- ${c.meta.hint}`);
     out.push('');
     out.push('Either record is enough: `oc-verify=<token>` as a TXT record at the apex, or `<meta name="oc-domain-verify" content="<token>" />` in the <head> of https://' + c.domain + '/.');
-    out.push('Docs: https://ochk.io/docs/me/quickstart#5--go-live');
+    out.push('Docs: https://ochk.io/docs/me/quickstart#5--verify-your-domain');
     return out.join('\n');
 }

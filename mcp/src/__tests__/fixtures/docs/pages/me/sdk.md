@@ -68,8 +68,7 @@ button.addEventListener('click', async () => {
     if (!result) return; // closed, blocked, aborted, or failed
     const r = await fetch('/api/auth/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: result.token }),
+        headers: { Authorization: `Bearer ${result.token}` },
     });
     if (r.ok) location.assign('/dashboard');
 });
@@ -124,7 +123,7 @@ you upgrade.
 While you test, you can point `popupOrigin` and `popupPath` at a window of your
 own instead of orangecheck's. The
 [examples' offline mode](https://ochk.io/docs/integration/reference#run-it-with-no-account) runs
-one. This is what the SDK needs from it, as of me-client 0.63.0. orangecheck's
+one. This is what the SDK needs from it, as of me-client 0.64.0. orangecheck's
 window does the same, plus the opener check below.
 
 **How it opens.** The SDK opens `popupPath` on `popupOrigin` with one query
@@ -180,12 +179,14 @@ shaped like ochk.io's ([its claims](https://ochk.io/docs/me/sdk#verify-without-t
 
 - An EdDSA (Ed25519) JWT. Its header's `kid` names a key in
   `<issuer>/.well-known/jwks.json`.
-- `iss` is that issuer: https, or http on localhost only.
+- `iss` is that issuer: one origin with no path, https, or http on `localhost`,
+  `127.0.0.1` or `[::1]`.
 - `aud` is `opener_origin`, exactly.
 - `sub`, `did_oc`, `jti`, `rh`, `iat` and `exp` are set. A token without `rh` is
   refused (`no_session_handle`).
 
-Name your stand-in as the issuer, and the SDK reads its keys from there:
+Serve your stand-in's keys at the root of an origin of its own, name that origin
+as the issuer, and the SDK reads its keys from there:
 
 ```ts
 // In a local test only: your stand-in is the issuer.
@@ -195,14 +196,43 @@ declare const token: string; // what your page posted
 
 const checked = await checkOcToken(token, {
     audience: 'http://localhost:3000',
-    issuer: 'http://localhost:3000/stand-in',
+    issuer: 'http://localhost:4000',
 });
 ```
 
-`withOcAuth` and the other wrappers take the same `issuer`. Give them
-`revocation: false` too: the list of ended sessions is on me.ochk.io, which has
-never seen these tokens. Leave out `projectKey`, which reads your project's rule
-from me.ochk.io. Use these options only in tests.
+`withOcAuth` and the other wrappers take the same `issuer`. An issuer with a
+path, such as `http://localhost:4000/stand-in`, worked with auth-core 2.33 and
+earlier. From auth-core 2.34.0 it is refused: `checkOcToken` rejects, and so do
+`checkOcSession` and the wrappers on a request with a token. From me-client
+0.64.0 a wrapper throws as soon as it is made, and every `checkOcSession` call
+rejects, signed out or not. A stand-in that lived at a path moves its keys to
+`/.well-known/jwks.json` at its origin's root and signs `iss` as that origin. To
+test sign-in alone, give them `revocation: false` too: the list of ended
+sessions is on me.ochk.io, which has never seen these tokens. Leave out
+`projectKey`, which reads your project's rule from me.ochk.io. Use these options
+only in tests.
+
+**To test the rule, the list, the native trade and revoke as well,** keep them
+on and stand in for orangecheck's side of each. Point `issuer` at your stand-in
+for the keys, revoke and the native trade, and `meOrigin` for the rule and the
+list (`OC_ME_ORIGIN` sets the list's alone). Keep `projectKey`, and set
+`OC_SIGNING_SECRET` to the secret your stand-in checks the list's signature
+with. These are every call me-client 0.64.0 makes:
+
+| Call             | Request                                                                 | Wire format                                                                      |
+| ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The keys         | `GET <issuer>/.well-known/jwks.json`                                    | `{ "keys": [<Ed25519 JWK>] }`, each with the `kid` your tokens name              |
+| Revoke           | `POST <issuer>/api/auth/revoke`                                         | [ending a session](https://ochk.io/docs/me/sdk#ending-a-session)                                            |
+| The native trade | `POST <issuer>/api/auth/native/token`                                   | [the exchange on the wire](https://ochk.io/docs/integration/native-sign-in#the-exchange-on-the-wire) |
+| The rule         | `GET <meOrigin>/api/integrator/<key>/sign-in`                           | [set the floor](https://ochk.io/docs/me/require-bond#1-set-the-floor)                                |
+| The list         | `GET <meOrigin>/api/integrator/revocations?project_key=<key>&aud=<aud>` | [the list, without an SDK](https://ochk.io/docs/me/sdk#the-list-of-ended-sessions-without-an-sdk)           |
+
+For a test to see a revoked token end, your stand-in's list holds that token's
+key in `tokens`, as ochk.io's does. `issuer` and `meOrigin` (and `OC_ME_ORIGIN`)
+are each one origin with no path: https, or http on `localhost`, `127.0.0.1` or
+`[::1]`. Anything else is refused where the options are read, before any request
+is sent: a wrapper throws as it is made, and every other call rejects its
+promise (`revokeToken` from me-client 0.68.0; earlier versions throw).
 
 ### a Bitcoin wallet in the popup
 
@@ -270,22 +300,38 @@ extension the button reads **Sign in with wallet** instead.
 
 ## the session cookie
 
-Post the token to a route of your own that verifies it and keeps it in an
-httpOnly cookie. Every route after that reads the cookie, so no script keeps the
-token and nothing sends a Bearer header.
+Send the token once to a route of your own, in the `Authorization` header, and
+have that route read it only from there, verify it and keep it in an httpOnly
+cookie. Every route after that reads the cookie, so no script keeps the token.
+Another site can't send that header to your route: a request from another origin
+that carries it needs a CORS grant you never give.
 
 ```ts
 // Next.js Pages · pages/api/auth/session.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { checkOcToken } from '@orangecheck/me-client/server';
+import { checkOcToken, revokeToken } from '@orangecheck/me-client/server';
 
 export default async function session(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
+    if (req.method === 'DELETE') {
+        // Sign-out: clear the cookie, then end the token at orangecheck too.
+        const token = req.cookies.oc_session;
+        res.setHeader(
+            'Set-Cookie',
+            'oc_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'
+        );
+        try {
+            if (token) await revokeToken(token);
+        } catch {
+            // Signed out here either way; the token still expires on its own.
+        }
+        return res.status(204).end();
+    }
     if (req.method !== 'POST') return res.status(405).end();
-    const token = String(req.body?.token ?? '');
+    const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     const checked = await checkOcToken(token, {
         audience: 'https://yourapp.example',
     });
@@ -306,6 +352,82 @@ export default async function session(
     res.status(200).json({ ok: true });
 }
 ```
+
+The same route in the Next.js App Router:
+
+```ts
+// Next.js App Router · app/api/auth/session/route.ts
+import { checkOcToken } from '@orangecheck/me-client/server';
+import { NextResponse } from 'next/server';
+
+export async function POST(req: Request) {
+    const auth = req.headers.get('authorization') ?? '';
+    const token = auth.replace(/^Bearer\s+/i, '');
+    const checked = await checkOcToken(token, {
+        audience: 'https://yourapp.example',
+    });
+    if (checked.status === 'unavailable') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 503 }
+        );
+    }
+    if (checked.status !== 'valid') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 401 }
+        );
+    }
+    const maxAge = (checked.session.exp ?? 0) - Math.floor(Date.now() / 1000);
+    const res = NextResponse.json({ ok: true });
+    res.cookies.set('oc_session', token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge,
+    });
+    return res;
+}
+```
+
+Express and Hono versions are in the
+[quickstart](https://ochk.io/docs/me/quickstart#2--add-the-sign-in-button). Sign-out is a `DELETE`
+to the same route, as in the Pages version: it clears the cookie, then ends the
+token with [`revokeToken`](https://ochk.io/docs/me/sdk#ending-a-session), and a failure there still leaves
+the person signed out of your site.
+
+**Python** ([`orangecheck`](https://ochk.io/docs/sdk/python) 3.0.0 or later), in FastAPI:
+
+```python
+# FastAPI · the route your page sends the token to
+import time
+
+from fastapi import FastAPI, Header
+from fastapi.responses import JSONResponse
+from orangecheck import InvalidSession, verify_session
+
+app = FastAPI()
+
+
+@app.post("/api/auth/session")
+def session(authorization: str = Header(default="")):  # def: verify_session may fetch keys
+    scheme, _, token = authorization.partition(" ")
+    token = token.strip() if scheme.lower() == "bearer" else ""
+    try:
+        s = verify_session(token, "https://yourapp.example")
+    except InvalidSession as err:
+        # ochk.io's keys can't be read right now: the page can try again.
+        status = 503 if err.reason == "key_set_unavailable" else 401
+        return JSONResponse({"ok": False, "reason": err.reason}, status_code=status)
+    res = JSONResponse({"ok": True})
+    res.set_cookie("oc_session", token, max_age=s.exp - int(time.time()),
+                   httponly=True, secure=True, samesite="lax", path="/")
+    return res
+```
+
+The route that reads the cookie on later requests, with `check_oc_session`, is
+in [a sign-in route in FastAPI](https://ochk.io/docs/sdk/python#sign-in-fastapi).
 
 ## checking the session on your server
 
@@ -331,6 +453,48 @@ export default withOcAuth(
         projectKey: process.env.OC_PROJECT_KEY!,
     }
 );
+```
+
+The Next.js App Router has no wrapper: `checkOcSession` reads the cookie,
+[`checkSignInRule`](https://ochk.io/docs/sdk/me-client/server/functions/checkSignInRule) applies who
+can sign in, and the route sets the cache headers the wrappers set.
+
+```ts
+// Next.js App Router · app/api/auth/me/route.ts
+import { checkOcSession, checkSignInRule } from '@orangecheck/me-client/server';
+import { NextResponse } from 'next/server';
+
+const headers = {
+    'Cache-Control': 'no-store, private',
+    Vary: 'Cookie, Authorization',
+};
+
+export async function GET(req: Request) {
+    const checked = await checkOcSession(req.headers, {
+        audience: 'https://yourapp.example',
+        method: req.method,
+    });
+    if (checked.status === 'unavailable') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 503, headers }
+        );
+    }
+    if (checked.status !== 'signed_in') {
+        return NextResponse.json({ ok: false }, { status: 401, headers });
+    }
+    const rule = await checkSignInRule(checked.session, {
+        projectKey: process.env.OC_PROJECT_KEY!,
+    });
+    if (!rule.ok) {
+        return NextResponse.json(rule.body, { status: rule.status, headers });
+    }
+    const { sub, did_oc } = checked.session;
+    return NextResponse.json(
+        { ok: true, account: { id: sub, did_oc } },
+        { headers }
+    );
+}
 ```
 
 `ocAuthExpress` for Express:
@@ -459,10 +623,13 @@ your site's origin as `aud`, and `iat`.
 
 `issuer=` names another auth host, a test stack's say: the token must carry it
 as `iss`, and from 3.2 the keys come from `<issuer>/.well-known/jwks.json`, as
-in Node (https, or http on localhost only). Before 3.2 they came from ochk.io's
-key set whatever the issuer. To check against keys you hold, a stand-in issuer
-in tests say, pass `jwks=`, a dict shaped like the key set's JSON; it wins, and
-nothing is fetched.
+in Node. Here `issuer` and `me_origin` are each one origin with no path: https,
+or http on `localhost`, `127.0.0.1` or `[::1]`; anything else raises
+`ValueError` before keys are fetched from it. With `jwks=` nothing is fetched
+and `issuer` is taken as given: the token's `iss` must still name it. Before 3.2
+the keys came from ochk.io's key set whatever the issuer. To check against keys
+you hold, a stand-in issuer in tests say, pass `jwks=`, a dict shaped like the
+key set's JSON; it wins, and nothing is fetched.
 
 `verify_session` reads the rule from me.ochk.io inside the first call that needs
 it, then holds it a minute. That read is one round trip (235 to 270 ms in our
@@ -506,6 +673,16 @@ request signed the same person in first. Either read the winner's row and carry
 on, or answer `409` "try again" and the retry reads it. Both are safe, as long
 as the losing request deletes the user it created: a user with no did is an
 account nobody can reach.
+
+**If your users need an email address.** A sign-in carries none: only `did_oc`
+and `sub`. An address comes from the `email` scope
+([below](https://ochk.io/docs/me/sdk#ocscope--what-people-share-with-your-app)) if the person shares it,
+and they can share it for an hour, stop sharing it, or have none. So make the
+address optional for a user a sign-in created, and give each path that mails
+someone an answer for a user without one. Read a shared address from
+`oc.scope.granted` when you send, rather than copy it into your table. Never
+fill the column with an address made from the did, and never find or join a user
+by an address you have not checked yourself with a code or a link.
 
 **If an identity provider holds your users** (Supabase, Auth0, Cognito…), make
 sure no one else can create the user a first sign-in is about to create: turn
@@ -708,19 +885,28 @@ What an ended token reaches, and when:
   both.
 - Tokens ended before 2026-10-24 are not on your list. They expire within 30
   days of sign-in.
-- One account's ended tokens at your origin fold after 16: the list then holds a
-  single cutoff for that account there, which ends every token of that account
-  at your origin issued up to its newest ended one, including a session still
-  live on another device. Other people's sessions are untouched. The list is
-  capped at 20,000 entries per origin; past that me.ochk.io answers 503
-  `revocations_unavailable` rather than send part of it, and your writes wait as
-  for any outage.
+- Past 16, one account's ended tokens at your origin fold: the list keeps up to
+  its newest 16 by key and holds one cutoff for the older ones, under that
+  account in `accounts`. The cutoff ends a token of that account issued before
+  it, wherever you check the token itself: at the exchange, or where the token
+  is your session (`withOcAuth`, `checkOcSession`, `verify_session`), so a token
+  kept as the session on another device and issued before it ends too. It never
+  ends a session you started from a token and check by its `rh`, `aud` and
+  `iat`. Other people's sessions are untouched. The list is capped at 20,000
+  entries per origin; past that me.ochk.io answers 503 `revocations_unavailable`
+  rather than send part of it, and your writes wait as for any outage. auth-core
+  and me-client read `accounts`; `orangecheck` reads it from 3.20.0. Below
+  3.20.0 it doesn't refuse a token folded at your origin, so a Python site that
+  keeps the token as its session must upgrade.
 
 [`revokeToken`](https://ochk.io/docs/sdk/me-client/server/functions/revokeToken) (me-client 0.41.0
 or later) and `revoke_token` (`orangecheck` 3.2.0 or later) make that call. A
-call that can't be valid throws before anything is sent; an outage or a refusal
-is a result, never a throw, so it can't break a sign-out. `revoked` is 0 when
-ochk.io could not read the token as its own, as when it has expired already.
+call that can't be valid is refused before anything is sent: `revokeToken`'s
+promise rejects with a `TypeError` (me-client 0.68.0; earlier versions throw
+it), and `revoke_token` raises `ValueError`, or `TypeError` for an argument it
+does not take. An outage or a refusal is a result, never an error, so it can't
+break a sign-out. `revoked` is 0 when ochk.io could not read the token as its
+own, as when it has expired already.
 
 ```ts
 import { revokeToken } from '@orangecheck/me-client/server';
@@ -764,7 +950,7 @@ project key and signing secret (from
 there:
 
 ```sh
-OC_PROJECT_KEY=pk_live_…
+OC_PROJECT_KEY=pk_test_…
 OC_SIGNING_SECRET=…
 ```
 
@@ -905,8 +1091,9 @@ way, apply the rule with one call:
 0.43.0) reads and holds it as the wrappers do and answers with their status and
 body: `403 bond_required`, `503 bond_policy_unavailable` or
 `500 unknown_project_key`. Then ask the list of ended sessions about the whole
-session, `jti` included, as the wrappers do: a token the person ended on its own
-is in the list by its `jti` alone.
+session, `jti` and `sub` included, as the wrappers do: a token the person ended
+on its own is in the list by its `jti`, or, once its account's older ended
+tokens fold, only under that account's cutoff, keyed by its `sub`.
 
 ```ts
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -921,7 +1108,8 @@ export default async function exchange(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
-    const checked = await checkOcToken(String(req.body?.token ?? ''), {
+    const auth = req.headers.authorization ?? '';
+    const checked = await checkOcToken(auth.replace(/^Bearer\s+/i, ''), {
         audience: 'https://yourapp.example',
     });
     if (checked.status === 'unavailable')
@@ -946,16 +1134,19 @@ export default async function exchange(
 ```
 
 It takes only the session object `verifyOcToken`, `checkOcToken` or
-`getOcSession` returned, and throws for claims read back from your own store. In
-Python, `check_sign_in_rule(session, policy=POLICY)` (`orangecheck` 3.3.0) does
-the same for the `Session` that `verify_session` returned and answers a
+`getOcSession` returned, and rejects for claims read back from your own store.
+In Python, `check_sign_in_rule(session, policy=POLICY)` (`orangecheck` 3.3.0)
+does the same for the `Session` that `verify_session` returned and answers a
 `SessionCheck`. Then spend the token once and don't store it:
 
 - The exchange is a write. Ask the list of ended sessions about the whole token,
-  `jti` included (Node: `status(checked.session)`; Python:
+  `jti` and `sub` included (Node: `status(checked.session)`; Python:
   `revocations=REVOCATIONS, method="POST"`), and refuse it while the list can't
   be read (`503`, never "signed out"), as the wrapper does for a POST: a token
   someone ended, on its own or everywhere, must not start a new session here.
+  The `sub` is what lets a fold reach the token at the exchange: once its
+  account's older ended tokens fold, the list holds it only as that account's
+  cutoff.
 
 - Keep its `rh`, `aud` and `iat` with that session on your server, written
   before you hand the session to the browser. Never let the browser bind them in
@@ -979,8 +1170,10 @@ the same for the `Session` that `verify_session` returned and answers a
   the list holds to its `rh` and `iat`. Spending the `jti` once still stops a
   replay at your server while the list is a minute behind.
 - Ask the list about the session on each request with its `rh`, `aud` and `iat`
-  only, never the `jti`: you ended that token yourself after the exchange, so
-  asking with its `jti` would end every session you start. In Node, keep one
+  only, never the `jti` or the `sub`: you ended that token yourself after the
+  exchange, so asking with its `jti` would end every session you start, and with
+  its `sub` an account that signs in here often would have its older sessions
+  ended once its ended tokens fold (above). In Node, keep one
   `integratorRevocationCheck()` from `@orangecheck/auth-core` 2.12.0 or later
   per process and `await check.status({ rh, aud, iat })`; in Python,
   `REVOCATIONS.status(rh, aud, iat)`. `"revoked"` means end your session;
@@ -1002,6 +1195,19 @@ ends the cookie and leaves an API key working. While the list answers
 `"unverified"`, the same rule as for your session applies to them: reads go on,
 and writes made with them wait.
 
+**A socket, or reads and writes on one method.** What splits a read from a write
+is what a request does, not how it arrives. A WebSocket outlives the request
+that opened it, so check its session for each message, not only at the upgrade:
+`check.refuses(claims, method)` with `'GET'` for a message that reads and
+`'POST'` for one that writes. Where every call is a `POST` (GraphQL, RPC), set
+`checkOcSession`'s `method` per operation; with none, a request counts as a
+write. Each check reads the copy of the list held for a minute, so one per
+message costs nothing; on a timer, check at least once a minute. On `"revoked"`,
+end the session and close the socket. While the list can't vouch, refuse each
+message that writes, as a route answers `503 revocations_unavailable`, let reads
+go on, and keep the socket open. The close codes and the refusal's shape are
+yours.
+
 ### the list of ended sessions, without an SDK
 
 Sign a GET with your secret over its method, path and query, URI-encoding the
@@ -1014,20 +1220,24 @@ X-OC-Signature: t=<unix>,v1=hmac_sha256(signing_secret, "<t>.GET /api/integrator
 
 `aud` is the token's `aud` exactly as it is, and must be your verified domain, a
 subdomain of it, or your test project's development origin. The answer is
-`{ "v": 1, "at": …, "tokens": ["<key>"], "accounts": {}, "handles": { "<rh>": <cutoff> } }`:
+`{ "v": 1, "at": …, "tokens": ["<key>"], "accounts": { "<key>": <cutoff> }, "handles": { "<rh>": <cutoff> } }`:
 
-| Field      | Holds                                                                                                                                                                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `at`       | Unix seconds: when ochk.io read its store of ended sessions for this copy. A list built in milliseconds reads as stale.                                                     |
-| `tokens`   | The key of each token ended on its own for this origin, until it expires: base64url of the first 16 bytes of sha256(`"ocrev1:jti:" + jti`).                                 |
-| `accounts` | Always empty here: an account ended everywhere, or one whose tokens at your origin folded, is in `handles` under its handle for your origin.                                |
-| `handles`  | Each ended `rh` and its cutoff, in Unix seconds: the first whole second after the person ended their sessions. A sign-in after it has a later `iat` and is not ended by it. |
+| Field      | Holds                                                                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`       | Unix seconds: when ochk.io read its store of ended sessions for this copy. A list built in milliseconds reads as stale.                                                                                                                      |
+| `tokens`   | The key of each token ended on its own for this origin, until it expires: base64url of the first 16 bytes of sha256(`"ocrev1:jti:" + jti`).                                                                                                  |
+| `accounts` | One cutoff for each account whose ended tokens at your origin outgrew its 16, under the key of the `sub` they carry: base64url of the first 16 bytes of sha256(`"ocrev1:sub:" + sub`). It ends tokens, never a session you started from one. |
+| `handles`  | Each ended `rh` and its cutoff, in Unix seconds: the first whole second after the person ended their sessions. A sign-in after it has a later `iat` and is not ended by it.                                                                  |
 
 A session is ended when `tokens` holds the key of its `jti`, or when `handles`
-holds its `rh` and its `iat` is before that cutoff, or it has no `iat`. Fetch it
-at most once a minute per origin, and don't trust a list whose `at` is more than
-ten minutes old, or more than a minute in the future. me.ochk.io answers
-`503 revocations_unavailable` rather than serve a copy older than ten minutes.
+holds its `rh` and its `iat` is before that cutoff, or it has no `iat`. A token
+you check itself (at the exchange, or kept as your session) is also ended when
+`accounts` holds the key of its `sub` and its `iat` is before that cutoff, or it
+has no `iat`. Never apply `accounts` to a session you started from a token.
+Fetch it at most once a minute per origin, and don't trust a list whose `at` is
+more than ten minutes old, or more than a minute in the future. me.ochk.io
+answers `503 revocations_unavailable` rather than serve a copy older than ten
+minutes.
 
 Every refusal is `{ "ok": false, "error": "<code>" }`:
 
@@ -1045,10 +1255,12 @@ go on and refuse writes, as the SDKs do.
 **Who you trust, and what it tells you.** The list comes from ochk.io, the auth
 host, and me.ochk.io serves it; both are orangecheck. A handle is an HMAC under
 a key only those two hold, bound to one origin: it names nobody, and another
-site's handles for the same person never match yours. The list does show you how
-many accounts ended their sessions recently, and when, as handles you can't tie
-to anyone who hasn't signed in to your site. A plain sign-out on ochk.io still
-does not end your session, by design, as with any sign-in provider.
+site's handles for the same person never match yours. A key in `accounts` is a
+hash of the `sub` the account's tokens carry, which you saw when it signed in
+here. The list does show you how many accounts ended their sessions recently,
+and when, as handles you can't tie to anyone who hasn't signed in to your site.
+A plain sign-out on ochk.io still does not end your session, by design, as with
+any sign-in provider.
 
 ### Python: warming
 
@@ -1127,6 +1339,79 @@ the limits below.
   `"live"` for a token with no `rh` key, otherwise what
   `status(rh, aud, iat, jti)` answers (an `rh` that is not a string is
   `"revoked"`).
+
+## where each call goes
+
+me-client has no one setting for where it calls. Each call has its own default,
+and its own option moves it:
+
+| Calls                                                                                                                                                                                      | Default                                                               | Moved by                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `oc.event.fire`, `oc.event.fireBatch`, `oc.payment.authorize`, `oc.scope.granted`, `oc.session.create`, `refresh` and `invalidate`, `oc.federations.list`, `live`, `get` and `defaultLive` | `https://me.ochk.io`                                                  | `setOrigin(url)`                                            |
+| `signInWithOc`, `signInWithOcOutcome` and the sign-in button: the popup                                                                                                                    | `https://me.ochk.io`                                                  | `popupOrigin` (the button's `popup.popupOrigin`)            |
+| `oc.scope.request`: the consent page                                                                                                                                                       | `https://ochk.app`                                                    | `origin`                                                    |
+| `checkOcToken`, `verifyOcToken`, `checkOcSession`, `withOcAuth` and the other wrappers: the auth host's keys                                                                               | `https://ochk.io`                                                     | `issuer`                                                    |
+| The project's rule: `checkSignInRule`, and the wrappers given `projectKey`                                                                                                                 | `https://me.ochk.io`                                                  | `meOrigin`                                                  |
+| The list of ended sessions: `checkOcSession` and the wrappers                                                                                                                              | `OC_ME_ORIGIN`, else `https://me.ochk.io`                             | `meOrigin`                                                  |
+| `revokeToken`                                                                                                                                                                              | `https://ochk.io`                                                     | `issuer`                                                    |
+| `exchangeNativeCode`                                                                                                                                                                       | `https://ochk.io`, and `https://me.ochk.io` for the rule and the list | `issuer`, and `meOrigin`                                    |
+| `oc.webhook.verify` and `oc.identity.verifyActivityAttestation`: the keys                                                                                                                  | `https://me.ochk.io`                                                  | `issuer`                                                    |
+| `oc.family.scopes`                                                                                                                                                                         | `https://me.ochk.io`                                                  | `origin`                                                    |
+| `connectProvision`, `connectClaimLink` and `connectDelete`                                                                                                                                 | `https://ochk.io`                                                     | `origin`: `https://oc-www-test.vercel.app` and nothing else |
+
+`setOrigin(url)` moves only the first row: `revokeToken`, `checkOcToken` and
+`checkSignInRule` take `issuer` or `meOrigin` instead. It sets one value for the
+whole process, read by every call after it, so call it once, at startup, before
+any event. One trailing slash is dropped, and anything else is taken as given.
+`getOrigin()` reads it back.
+
+### a staging site on the test stack
+
+A staging build can run against orangecheck's
+[test stack](https://ochk.io/docs/me/operator/test-stack#a-site-on-the-test-stack), which has its
+own accounts, projects and keys. Its project is a test-stack project for the
+staging site's own domain: sign in at `https://oc-app-test.vercel.app` the same
+way you sign in at ochk.app, and make it there, so `OC_PROJECT_KEY` and
+`OC_SIGNING_SECRET` are the test stack's. Then point every row above at the test
+stack:
+
+```ts
+// lib/oc.ts · a staging build. Import it before anything sends an event.
+import type {
+    ExchangeNativeCodeOptions,
+    WithOcAuthOptions,
+} from '@orangecheck/me-client/server';
+
+import { setOrigin } from '@orangecheck/me-client';
+
+export const TEST_ME = 'https://oc-me-test.vercel.app';
+export const TEST_AUTH = 'https://oc-www-test.vercel.app';
+
+setOrigin(TEST_ME); // events, payments, scopes, sessions, federations
+
+export const ocAuth: WithOcAuthOptions = {
+    audience: 'https://staging.yourapp.example',
+    projectKey: process.env.OC_PROJECT_KEY!,
+    issuer: TEST_AUTH, // the keys, and a token's iss
+    meOrigin: TEST_ME, // the rule and the list of ended sessions
+};
+
+// A native app's server: exchangeNativeCode(input, ocNative).
+export const ocNative: ExchangeNativeCodeOptions = {
+    projectKey: process.env.OC_PROJECT_KEY!,
+    issuer: TEST_AUTH, // the trade, the keys, and a token's iss
+    meOrigin: TEST_ME, // the rule and the list of ended sessions
+};
+```
+
+A native sign-in's `audience` is one the test project proves: its development
+origin, such as `http://127.0.0.1:8123`, or its verified domain.
+
+In the browser, pass `popupOrigin: TEST_ME` to `signInWithOc`, and
+`origin: 'https://oc-app-test.vercel.app'` to `oc.scope.request`. Give
+`revokeToken` `issuer: TEST_AUTH`, and `oc.webhook.verify` `issuer: TEST_ME`.
+Give each Connect call `origin: TEST_AUTH` and the test project's Connect key;
+its claim links open at `https://oc-app-test.vercel.app`.
 
 ## React
 
@@ -1220,8 +1505,9 @@ carries it until `clearBearerToken()`.
 
 Paying your users is optional. An event earns only inside your project's
 [pay periods](https://ochk.io/docs/me/paying-users) (always, in promos, or never); outside them the
-call succeeds with `earned: false` and no event is recorded or charged. A
-refusal throws a `MeClientError` carrying its HTTP status and code:
+call succeeds with `earned: false` and no event is recorded or charged. A test
+project's event never earns, however it was billed. A refusal rejects with a
+`MeClientError` carrying its HTTP status and code:
 [when an event is refused](https://ochk.io/docs/me/api#when-an-event-is-refused) lists them and says
 which to retry with the same `idempotencyKey`.
 
@@ -1241,7 +1527,7 @@ const stamp = await oc.event.fire({
 if (stamp.earned) {
     // stamp.event.id, .gross_fee_sats, .user_earned_sats, .verify_url
 } else if (stamp.reason === 'not_billed') {
-    // recorded and charged nothing, so it paid nobody: stamp.event, stamp.detail
+    // recorded, and it paid nobody (a test project's, or charged nothing): stamp.event, stamp.detail
 } else {
     // stamp.reason === 'not_paying'; stamp.next_pay_period, or null
 }
@@ -1256,9 +1542,9 @@ const paid = await oc.event.fire({
 });
 ```
 
-| Function              | Signature                                        | Note                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `oc.event.fire(opts)` | `(FireEventOptions) => Promise<FireEventResult>` | `{ earned: true, event }` with the recorded event, `{ earned: false, reason: 'not_billed', event }` for one recorded and charged nothing, or `{ earned: false, reason: 'not_paying', next_pay_period }`. |
+| Function              | Signature                                        | Note                                                                                                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oc.event.fire(opts)` | `(FireEventOptions) => Promise<FireEventResult>` | `{ earned: true, event }` with the recorded event, `{ earned: false, reason: 'not_billed', event }` for one that paid nobody (a test project's, however it was billed, or one charged nothing), or `{ earned: false, reason: 'not_paying', next_pay_period }`. |
 
 ## `oc.config.validate` · check a price config locally
 
@@ -1300,10 +1586,19 @@ signature will not validate.
 const result = await oc.webhook.verify(
     rawBody, // string | Uint8Array
     req.header('OC-Signature'),
-    req.header('OC-Key-Id')
+    req.header('OC-Key-Id'),
+    { project: process.env.OC_PROJECT_KEY! }
 );
 if (!result.ok) return res.status(401).end(result.reason);
+result.id; // the delivery's signed id: deduplicate on it
 ```
+
+From 0.64.0 it answers the signed `id`, `project_key` and `issued_at` every
+delivery carries, and refuses one signed for a project other than `project`, one
+signed more than `maxAgeSeconds` ago (a day by default), one more than five
+minutes ahead of your clock, and one without those fields. `project` is optional
+until the next major version; a verify without it accepts any project's delivery
+and warns once per process.
 
 A missing header answers `ok: false`, so pass `req.header(...)` straight in. The
 webhook key set, `https://me.ochk.io/api/dev-jwks`, is fetched and cached for an
@@ -1354,8 +1649,8 @@ console.log(scopes.email); // "user@example.com" · or undefined
 ```
 
 `accountId` and `signingSecret` go together: one without the other, or an
-`accountId` that is not a `did:oc`, throws before any request. With neither, the
-call reads the session its request carries, which only ochk.app's own pages
+`accountId` that is not a `did:oc`, rejects before any request. With neither,
+the call reads the session its request carries, which only ochk.app's own pages
 have, so from a browser on your site it answers `401`.
 
 ### `oc.scope.request`
@@ -1370,7 +1665,7 @@ leaves the person on ochk.app.
 import { oc } from '@orangecheck/me-client';
 
 oc.scope.request(['email', 'bitcoin_address'], {
-    project_key: 'pk_live_yourapp',
+    project_key: 'pk_test_yourapp',
     return_to: window.location.href,
 });
 // ↑ this navigates · the line after never runs
@@ -1581,6 +1876,7 @@ the three groups: One-time, Per action and Per session.
 | `validateIntegratorConfig(cfg)`                 | `(IntegratorPriceConfig) => ValidationResult`                               |
 | `setBearerToken(token)`                         | `(string \| null) => void` · a token for later calls                        |
 | `getBearerToken()` / `clearBearerToken()`       | `() => string \| null` / `() => void`                                       |
+| `setOrigin(url)` / `getOrigin()`                | `(string) => void` / `() => string` · [where](https://ochk.io/docs/me/sdk#where-each-call-goes)        |
 
 `MIN_INTEGRATOR_PRICE_SATS` is the smallest price the server takes. At 1 sat the
 whole price is the fee, so the smallest earning is 1 sat, and you pay 2.

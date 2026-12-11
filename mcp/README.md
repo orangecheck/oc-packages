@@ -98,7 +98,7 @@ The seven docs and site tools are read-only and need no sign-in.
 | `get_project_config` | Everything me.ochk.io publishes about a project, by its key: name, domain and whether it is verified, frozen, who can sign in, sign-in from apps, and the published prices, pay periods and release schedules. |
 | `check_domain_verification` | Reads what me.ochk.io's domain check reads: the TXT record `oc-verify=<token>` and the `<meta name="oc-domain-verify">` tag on `https://<domain>/`. With the token, says whether it is published; without, lists what is. |
 | `check_setup` | Runs the quickstart's "check it before real people sign in" against a deployed site, as far as it can be seen from outside: HTTPS, `http://` redirecting, www and the apex ending on one origin (your audience), the Cross-Origin-Opener-Policy the popup needs, domain verification, and with a project key, that the site is on the project's domain. Then lists, verbatim, the checklist items only your code can show. |
-| `integration_guide` | The steps for a stack, assembled from the docs as they read now: `nextjs-pages`, `nextjs-app`, `express`, `hono`, `python`, `godot`. Every code block is copied from the page cited above it, never generated. Where the docs have no example (the App Router, a Python cookie route), a "Note" says so instead of inventing one. If the docs change and an excerpt is gone, the guide says which and where to read. |
+| `integration_guide` | The steps for a stack, assembled from the docs as they read now: `nextjs-pages`, `nextjs-app`, `express`, `hono`, `python`, `godot`. Every code block is copied from the page cited above it, never generated. If the docs change and an excerpt is gone, the guide says which and where to read. |
 
 ### Your projects, signed in
 

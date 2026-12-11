@@ -56,6 +56,7 @@ describe('checkDomain, on recorded answers', () => {
         expect(c.verified).toBeUndefined();
         expect(formatDomainCheck(c)).toContain(`- oc-domain-verify tags: ${EXAMPLES_TOKEN}`);
         expect(formatDomainCheck(c)).toContain('No token was given');
+        expect(formatDomainCheck(c).endsWith('Docs: https://ochk.io/docs/me/quickstart#5--verify-your-domain')).toBe(true);
     });
 
     it('says a pasted token does not match, on both channels', async () => {

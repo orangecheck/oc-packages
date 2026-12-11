@@ -58,7 +58,7 @@ export async function checkSetup(
         input.projectKey ? readProject(deps.fetch, input.projectKey).catch((err: Error) => err) : Promise.resolve(undefined),
         deps.docs
             .page('/me/quickstart')
-            .then((p) => section(p.markdown, '5 · check it before real people sign in')?.markdown)
+            .then((p) => section(p.markdown, 'check it before real people sign in')?.markdown)
             .catch(() => undefined),
     ]);
 
@@ -69,7 +69,7 @@ export async function checkSetup(
             check: 'HTTPS',
             verdict: 'fail',
             detail: `${start.toString()} did not load over HTTPS: ${https.error.message}${https.error.code?.startsWith('CERT') || https.error.code?.includes('TLS') ? ' Its certificate is not valid.' : ''}`,
-            docs: `${QUICKSTART}#2--add-the-sign-in-popup`,
+            docs: `${QUICKSTART}#2--add-the-sign-in-button`,
         });
     } else if (https.offsite && !https.final) {
         findings.push({ check: 'HTTPS', verdict: 'warn', detail: `${start.toString()} redirects to ${https.offsite}, which is not a web page this check follows.` });
@@ -81,7 +81,7 @@ export async function checkSetup(
                 check: 'HTTPS',
                 verdict: 'fail',
                 detail: `${start.toString()} ends on ${origin}, over plain HTTP. The session cookie in the quickstart is Secure, and a token is bound to the exact origin, http or https.`,
-                docs: `${QUICKSTART}#2--add-the-sign-in-popup`,
+                docs: `${QUICKSTART}#2--add-the-sign-in-button`,
             });
         } else {
             findings.push({ check: 'HTTPS', verdict: 'pass', detail: `${https.final.url} answered ${https.final.status} over HTTPS${chain}.` });
@@ -149,7 +149,7 @@ export async function checkSetup(
                 check: 'Cross-Origin-Opener-Policy',
                 verdict: 'fail',
                 detail: `${https.final.url} sends Cross-Origin-Opener-Policy: same-origin. A page with it never gets the popup's token back: send same-origin-allow-popups, or no such header. (Checked on this page only: check the page your sign-in button is on, if it is another.)`,
-                docs: `${QUICKSTART}#2--add-the-sign-in-popup`,
+                docs: `${QUICKSTART}#2--add-the-sign-in-button`,
             });
         } else if (!coop || coop === 'same-origin-allow-popups' || coop === 'unsafe-none') {
             findings.push({
@@ -162,7 +162,7 @@ export async function checkSetup(
                 check: 'Cross-Origin-Opener-Policy',
                 verdict: 'warn',
                 detail: `${https.final.url} sends Cross-Origin-Opener-Policy: ${coop}. The docs name only same-origin-allow-popups, or no such header, as working with the popup.`,
-                docs: `${QUICKSTART}#2--add-the-sign-in-popup`,
+                docs: `${QUICKSTART}#2--add-the-sign-in-button`,
             });
         }
         const csp = https.final.headers.get('content-security-policy');
@@ -171,7 +171,7 @@ export async function checkSetup(
                 check: 'Content-Security-Policy',
                 verdict: 'info',
                 detail: 'The page sends a Content-Security-Policy. The popup needs no orangecheck origin in connect-src or frame-src; only script-src must allow wherever you serve the popup module.',
-                docs: `${QUICKSTART}#2--add-the-sign-in-popup`,
+                docs: `${QUICKSTART}#2--add-the-sign-in-button`,
             });
         }
     }
@@ -196,12 +196,12 @@ export async function checkSetup(
         ...(origin ? { origin } : {}),
         findings,
         ...(checklist ? { byHand: checklist } : {}),
-        byHandSource: `${QUICKSTART}#5--check-it-before-real-people-sign-in`,
+        byHandSource: `${QUICKSTART}#check-it-before-real-people-sign-in`,
     };
 }
 
 function domainFinding(c: DomainCheck, project?: ProjectReport): Finding {
-    const docs = `${QUICKSTART}#5--go-live`;
+    const docs = `${QUICKSTART}#5--verify-your-domain`;
     const registered = project?.identity.ok ? project.identity.data : undefined;
     if (registered && registered.domain === c.domain) {
         return registered.verified
@@ -209,8 +209,8 @@ function domainFinding(c: DomainCheck, project?: ProjectReport): Finding {
             : {
                   check: 'Domain verification',
                   verdict: 'fail',
-                  detail: `me.ochk.io has not verified ${c.domain} for this project. Until it does, the list of ended sessions is refused for it and the SDKs refuse writes from signed-in sessions. ${describeFound(c)}`,
-                  docs: `${QUICKSTART}#1--create-a-project`,
+                  detail: `me.ochk.io has not verified ${c.domain} for this project. Until it does, writes from signed-in people answer 503 revocations_unavailable once your server holds OC_PROJECT_KEY and OC_SIGNING_SECRET; sign-in and reads work. ${describeFound(c)}`,
+                  docs,
               };
     }
     if (c.token) {

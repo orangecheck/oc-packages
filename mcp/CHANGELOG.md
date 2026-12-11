@@ -7,6 +7,28 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-11
+
+- `integration_guide` follows the docs quickstart's sign-in steps as they now
+  read: create a project (its key and signing secret in your server's
+  environment), add the sign-in button, keep the token in an httpOnly cookie
+  and sign out, check the session, choose who can sign in, verify your domain,
+  then the checklist. Every stack's session route reads the token from the
+  `Authorization` header. The App Router, Express and Hono take their own
+  routes from the quickstart, and Python takes the FastAPI routes from the
+  Python SDK page, so no step needs a note any more. Godot's steps verify the
+  domain too.
+- `check_setup` reads the checklist under its new heading, and its findings
+  link the sign-in button step and the verify-your-domain step. An unverified
+  domain says what waits on it: once your server holds `OC_PROJECT_KEY` and
+  `OC_SIGNING_SECRET`, writes from signed-in people answer
+  `503 revocations_unavailable`; sign-in and reads work.
+- `read_doc` follows the two ids the quickstart keeps for links already
+  shipped, `#2--add-the-sign-in-popup` and
+  `#5--check-it-before-real-people-sign-in`, to the sections they now name.
+- `check_domain_verification` and `get_project_config` link the
+  verify-your-domain step.
+
 ## [0.2.0] — 2026-12-09
 
 - `orangecheck-mcp login [--write]`, `status` and `logout`: a sign-in to your

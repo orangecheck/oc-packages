@@ -43,8 +43,8 @@ describe('section', () => {
     const qs = fixture('docs/pages/me/quickstart.md');
 
     it('runs to the next heading of the same level', () => {
-        const s = section(qs, '2 · add the sign-in popup')!;
-        expect(s.markdown.startsWith('### 2 · add the sign-in popup')).toBe(true);
+        const s = section(qs, '2 · add the sign-in button')!;
+        expect(s.markdown.startsWith('### 2 · add the sign-in button')).toBe(true);
         expect(s.markdown).toContain('npm install @orangecheck/me-client');
         expect(s.markdown).not.toContain('### 3 · check the session');
     });
@@ -53,7 +53,8 @@ describe('section', () => {
         expect(findHeading(qs, '#5--go-live')?.text).toBe('5 · go live');
         expect(findHeading(qs, 'Choose who can sign in')).toBeUndefined();
         expect(findHeading(qs, '4 · choose who can sign in')?.slug).toBe('4--choose-who-can-sign-in');
-        expect(findHeading(qs, '5 · check it')?.slug).toBe('5--check-it-before-real-people-sign-in');
+        expect(findHeading(qs, '5 · verify')?.slug).toBe('5--verify-your-domain');
+        expect(findHeading(qs, 'check it before real people sign in')?.slug).toBe('check-it-before-real-people-sign-in');
     });
 });
 
@@ -62,7 +63,7 @@ describe('blocks', () => {
         const qs = fixture('docs/pages/me/quickstart.md');
         const s = section(qs, '3 · check the session on your server')!;
         const code = blocks(s.markdown).filter((b) => b.kind === 'code');
-        expect(code.map((b) => b.lang)).toEqual(['ts', 'ts', 'ts']);
+        expect(code.map((b) => b.lang)).toEqual(['ts', 'ts', 'ts', 'ts']);
         for (const b of code) expect(qs).toContain(b.raw);
         expect(code[0]!.raw.startsWith('```ts\n// Next.js Pages · pages/api/auth/me.ts')).toBe(true);
         expect(code[0]!.raw.endsWith('```')).toBe(true);
