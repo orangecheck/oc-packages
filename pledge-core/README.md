@@ -191,7 +191,7 @@ const r = await verifyBond({
 });
 ```
 
-An attestation signed by a wallet linked to the swearer (an orangecheck account keeps no money at its identity address) carries the bond only when you pass `linkedNow(wallet, swearer)`, SPEC §8's optional step. Return true only when OC Attest KEY-HOLDER.md §8.1 accepts the wallet's link to the swearer as of your own clock, for example from `@orangecheck/keys` `judgeWalletLink(...)`; anything short of accept, a read short of the floor included, is false. Judge the link as of now even when `now` here is `sworn_at`. Without `linkedNow`, any address other than the swearer's fails with `E_BOND_ADDRESS_MISMATCH`, which is conformant.
+An attestation signed by a wallet linked to the swearer (an orangecheck account keeps no money at its identity address) carries the bond only when you pass `linkedNow(wallet, swearer)`, SPEC §8's optional step. Return true only when OC Attest KEY-HOLDER.md §8.1 accepts the wallet's link to the swearer as of your own clock, for example from `@orangecheck/keys` `judgeWalletLink(...)`; anything short of accept, a read short of the floor included, is false. A `linkedNow` that throws is not caught, as a throwing `lookup` is not: `verifyBond` rejects with its error. Judge the link as of now even when `now` here is `sworn_at`. Without `linkedNow`, any address other than the swearer's fails with `E_BOND_ADDRESS_MISMATCH`, which is conformant.
 
 ## Resolution-grammar validation
 

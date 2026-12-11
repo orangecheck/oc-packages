@@ -213,4 +213,16 @@ describe('verifyBond: a wallet linked to the swearer (SPEC §8 linkedNow)', () =
         expect(r.ok).toBe(true);
         expect(asked).toBe(0);
     });
+
+    it('rejects with the error a throwing linkedNow throws, as it does for a throwing lookup', async () => {
+        const base = { pledge: pledge({ swearer: 'bc1qalice', min_sats: 100, min_days: 10 }), now: '2026-12-31T00:00:00Z' };
+        const linkedNow = async (): Promise<boolean> => {
+            throw new Error('relay read failed');
+        };
+        await expect(verifyBond({ ...base, lookup: lookup(atWallet()), linkedNow })).rejects.toThrow('relay read failed');
+        const failing = async (): Promise<AttestationLookupResult | null> => {
+            throw new Error('chain read failed');
+        };
+        await expect(verifyBond({ ...base, lookup: failing })).rejects.toThrow('chain read failed');
+    });
 });

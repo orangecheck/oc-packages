@@ -32,6 +32,10 @@ import type {
  * The lookup receives `pledge.bond.min_sats` and must return the age of the
  * coins that cover it (SPEC §8), not the age of the oldest coin.
  *
+ * A `lookup` or `linkedNow` that throws is not caught: the returned promise
+ * rejects with its error, and the caller decides what an unread chain or
+ * link means.
+ *
  * Note that bond verification is a *live* check — the result depends on
  * chain state at `now`, not at the moment the pledge was sworn. SPEC §8
  * mandates this for any consequential decision.
