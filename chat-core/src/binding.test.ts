@@ -363,7 +363,7 @@ describe('a read of the host keys that gets no answer is not a missing binding',
     });
 });
 
-describe('readChannelVersions: "no newer version" only when every read met the floor (§8.7)', () => {
+describe('readChannelVersions: "no newer version" only when every read met the floor (OC Lock §3.5)', () => {
     const ev = version(founderKey, genesis);
     const queryWith = (eose: boolean[]) => async () => ({ events: [ev], relayStatus: eose.map((e) => ({ eose: e })) });
     const keys = async () => ({ keys: [founderKey.nostrPk], answered: true, floor: true });
@@ -407,7 +407,7 @@ describe('readChannelVersions: a page it cannot read past is a cut-off read (§8
     });
 });
 
-describe('readChannelVersions: a relay counts toward the floor only when it answered every page in full (§8.7)', () => {
+describe('readChannelVersions: a relay counts toward the floor only when it answered every page in full (OC Lock §3.5)', () => {
     const ev = version(founderKey, genesis);
     // 600 versions-shaped events under the tag, one second apart and newer than the
     // genesis: the open read takes two pages of 500.
@@ -719,7 +719,7 @@ describe('readChannelVersions: relays that cap a page below the 500 asked for ar
     });
 });
 
-describe('readChannelVersions: a read anyone can publish into that stops at its bound meets the floor on each REQ it made; every other read on the relays read to its end (§8.3.1, §8.7)', () => {
+describe('readChannelVersions: a read anyone can publish into that stops at its bound meets the floor on each REQ it made; every other read on the relays read to its end (§8.3.1, OC Lock §3.5)', () => {
     const flood = newer(2500, OTHER, T, 'o');
     const openRead = (f: Record<string, unknown>) => Array.isArray(f['#t']) && !f.authors;
     const firstPage = (f: Record<string, unknown>) => f.until === undefined && f.since === undefined;

@@ -238,7 +238,7 @@ describe('which session keys bind (§8.6)', () => {
     });
 });
 
-describe('recordReads below the read floor (§8.7): what rests on a record not being there', () => {
+describe('recordReads below the read floor (OC Lock §3.5): what rests on a record not being there', () => {
     /** Records read from relays that each finished (true) or did not (false). */
     const reads = (events: NostrEvent[], eose: boolean[]) =>
         recordReads(async () => ({ events, relayStatus: eose.map((e) => ({ eose: e })) }), {

@@ -11,7 +11,7 @@ const PAGE_LIMIT = 500;
 const MAX_PAGES = 4;
 /** One deadline per relay, for the whole paged read. */
 const READ_DEADLINE_MS = 6_000;
-/** Relays a write is in effect on (OC Chat SPEC §8.7), for the read floor. */
+/** Relays a write is in effect on (OC Lock SPEC §3.3), for the read floor. */
 const WRITE_QUORUM = 2;
 
 /**

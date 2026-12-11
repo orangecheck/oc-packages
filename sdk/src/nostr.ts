@@ -362,7 +362,7 @@ export interface SubjectRead {
     relays: { relay: string; state: SubjectReadState }[];
 }
 
-/** Relays a write is in effect on, as OC Chat SPEC §8.7 and oc-lock-web count it. */
+/** Relays a write is in effect on, as OC Lock SPEC §3.3 and oc-lock-web count it. */
 const WRITE_QUORUM = 2;
 
 /**

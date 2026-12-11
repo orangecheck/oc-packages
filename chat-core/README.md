@@ -43,7 +43,7 @@ Each read is paged with `until` to its end on every relay (nostr-core
 cap. Pass `maxLimit: relayMaxLimit` (from `@orangecheck/nostr-core`) to count a
 relay whose NIP-11 document declares a page under 100 as cut off.
 
-`floorMet` says whether every read met the read floor (§8.7 below). A read
+`floorMet` says whether every read met the read floor (below). A read
 anyone can publish into (the open read, the legacy d-tag, the walk back) that a
 bound or a second holding more than a page stopped is `truncated`, and meets
 the floor when each REQ it made did: the role holders' key reads find what it
@@ -55,7 +55,12 @@ A directory relay that answered and was cut off leaves a handle
 `E_DIR_UNRESOLVED`. Only one that sent nothing is not answering, and only then is
 the public read the walk itself (§8.2.6).
 
-### Relay floor and write quorum (SPEC §8.7)
+### Relay floor and write quorum (OC Lock SPEC §3.3, §3.5)
+
+OC Lock SPEC §3.3 sets the write quorum and §3.5 the read floor for device
+records and revocations; OC Attest KEY-HOLDER §7 uses the same floor. OC Chat's
+spec names no floor of its own, and chat-core counts its channel-version reads
+the same way.
 
 A record is on whichever relays its publisher reached, so an answer that rests
 on something not being there ("live", "bound now", "not bound", "no newer
