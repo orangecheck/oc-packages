@@ -17,8 +17,8 @@ this file tracks the package's TS / Node / runtime API surface.
   returns true: the wallet's link to the swearer under OC Attest KEY-HOLDER.md
   §8.1 is accepted as of the verifier's clock. Any other answer is no link,
   and the result stays `E_BOND_ADDRESS_MISMATCH`. Without it, nothing changes.
-  A `linkedNow` that throws is not caught: `verifyBond` rejects with its
-  error, as it does for a throwing `lookup`.
+  A `linkedNow` that throws counts as no link, as in agent-core; a `lookup`
+  that throws makes `verifyBond` reject with its error.
 - The conformance harness reads each vector's `wallet_link_check` block
   (v65, v66) and checks its `expected` with `linkedNow` answering from the
   block's verdict.
