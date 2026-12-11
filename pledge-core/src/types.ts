@@ -645,6 +645,8 @@ export interface VerifyBondInput {
      * `judgeWalletLink(...)`'s, asked about the verifier's own clock, not this
      * call's `now`: a link is judged as of now in the `sworn_at` check too.
      * Anything short of accept, a read short of the floor included, is false.
+     * A linkedNow that throws is not caught: verifyBond rejects with its
+     * error, as it does when `lookup` throws.
      * Without it, an attestation at any address other than the swearer's fails
      * with E_BOND_ADDRESS_MISMATCH, which is conformant.
      */
