@@ -904,7 +904,8 @@ export interface VersionReads {
     /** One REQ to the reader's relays. */
     query: Query;
     /** Every key a principal's device records have bound, revoked ones too (§8.3.1); whether a
-     *  relay answered; and whether the read met the floor (§8.7), so that no key is missing. */
+     *  relay answered; and whether the read met the floor (OC Lock SPEC §3.5), so that no
+     *  key is missing. */
     everBoundKeys: (principal: string) => Promise<{ keys: string[]; answered: boolean; floor: boolean }>;
     /** The page size a relay's NIP-11 document declares (nostr-core relayMaxLimit). A relay
      *  declaring one under 100 that sent anything is cut off. Not asked when absent. */
@@ -945,8 +946,8 @@ function founderFrom(e: NostrEvent, cid: string): string | null {
  * is read past its cap. Every copy is kept. `truncated`: the open read, the
  * legacy read or the walk back stopped at a bound. Throws UnansweredReadError
  * when no read was answered. `floorMet` is false when any read fell below the
- * read floor (§8.7), so a newer version may exist. A read anyone can publish
- * into that stopped at its bound meets it when each REQ it made met it: the
+ * read floor (OC Lock SPEC §3.5), so a newer version may exist. A read anyone can
+ * publish into that stopped at its bound meets it when each REQ it made met it: the
  * bound cut its relays off, and what it did not reach is for the role holders'
  * key reads to find. Every other read, each key read included, meets it on the
  * relays read to its end, and every lookup of a role holder's keys on its own.

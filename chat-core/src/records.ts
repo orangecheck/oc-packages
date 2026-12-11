@@ -55,7 +55,7 @@ export function addressKeysEverBound(verified: readonly ParsedDeviceEvent[], now
 /**
  * The kind-30078 records the relays hold under a principal's d-tag, and per relay
  * asked how it answered. A record seen on any relay counts. A conclusion that
- * rests on a record not being there needs the read floor (§8.7,
+ * rests on a record not being there needs the read floor (OC Lock SPEC §3.5,
  * `meetsReadFloor`): "bound now" and "live" (no revocation seen), and "not
  * bound". Below it those are not read. A relay counts toward the floor only when
  * it answered in full: its `state` is complete (a lookup that pages each relay
@@ -137,7 +137,7 @@ export interface RecordReads {
     everBoundKeys(principal: string): Promise<{ keys: string[]; answered: boolean; floor: boolean }>;
 }
 
-/** How a read some relay answered fell below the read floor (§8.7), in words. */
+/** How a read some relay answered fell below the read floor (OC Lock SPEC §3.5), in words. */
 function shortOfFloor(status: readonly RelayAnswer[], limit?: number): string {
     const states = status.map((r) => readState(r, limit));
     const full = states.filter((s) => s === 'complete').length;

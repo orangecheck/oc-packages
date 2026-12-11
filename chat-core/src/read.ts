@@ -71,16 +71,17 @@ export function readState(r: RelayAnswer, limit?: number): RelayReadState {
 
 /**
  * How many relays must send OK before a binding or revocation counts as published
- * (§8.7). The read floor is derived from it: the two together are what make a
- * revocation hold, and neither alone is enough.
+ * (OC Lock SPEC §3.3). The read floor is derived from it: the two together are
+ * what make a revocation hold, and neither alone is enough.
  */
 export const WRITE_QUORUM = 2;
 
 /**
  * How many of `asked` relays must finish a read before what it did not return
- * counts as absent (§8.7): "live", "bound now", "not bound" and "no newer
- * version". It is `asked - WRITE_QUORUM + 1`, at least 1, so the floor plus the
- * quorum exceeds the relays asked. Then a revocation that WRITE_QUORUM of those
+ * counts as absent (OC Lock SPEC §3.5; OC Attest KEY-HOLDER §7 has the same
+ * floor): "live", "bound now", "not bound" and "no newer version". It is
+ * `asked - WRITE_QUORUM + 1`, at least 1, so the floor plus the quorum exceeds
+ * the relays asked. Then a revocation that WRITE_QUORUM of those
  * relays sent OK for is missed only when every one of them is silent in the same
  * read, and that read does not meet the floor. What a read did return needs one
  * relay: a signature or vouch verifying, an earlier version standing on its binding.
@@ -90,11 +91,11 @@ export function readFloor(asked: number): number {
 }
 
 /**
- * Whether a read's answers meet the read floor (§8.7): at least the floor of the
- * relays asked answered in full, and none was cut off, since a relay cut off may
- * be the one that holds the record. `limit` is the page size the query asked
- * for, so a full page is not taken as a full answer. A read that asked no relay
- * never meets it.
+ * Whether a read's answers meet the read floor (OC Lock SPEC §3.5): at least the
+ * floor of the relays asked answered in full, and none was cut off, since a relay
+ * cut off may be the one that holds the record. `limit` is the page size the
+ * query asked for, so a full page is not taken as a full answer. A read that
+ * asked no relay never meets it.
  */
 export function meetsReadFloor(status: readonly RelayAnswer[], limit?: number): boolean {
     const states = status.map((r) => readState(r, limit));
@@ -104,14 +105,14 @@ export function meetsReadFloor(status: readonly RelayAnswer[], limit?: number): 
 
 /**
  * The reference set for OC Lock device records and revocations, OC Chat's session
- * records included (§8.7): nostr-core's DEFAULT_RELAYS, the set OC Lock and OC Vault
- * count their quorum over. Re-exported, never copied, so every family reader and
- * writer of those records counts over one set.
+ * records included (OC Lock SPEC §3.3): nostr-core's DEFAULT_RELAYS, the set OC
+ * Lock and OC Vault count their quorum over. Re-exported, never copied, so every
+ * family reader and writer of those records counts over one set.
  */
 export const DEVICE_RECORD_RELAYS: readonly string[] = DEFAULT_RELAYS;
 
 /**
- * The reference set for OC Chat's own records, its channel versions (§8.7): the relays
+ * The reference set for OC Chat's own records, its channel versions (§8.3.1): the relays
  * the reference client reads them from. A write elsewhere reaches no reader.
  * relay.damus.io left on 2026-12-09: it answered 394 of the family's 1,344 lookups
  * over 14 days, and took 10 of 40 family events before it rate-limited the sender.

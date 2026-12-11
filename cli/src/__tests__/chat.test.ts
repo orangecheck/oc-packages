@@ -610,7 +610,7 @@ describe('oc chat verify: a tip answer that is not a number', () => {
     });
 });
 
-describe('oc chat verify: relays that do not answer, and the read floor (SPEC §8.7)', () => {
+describe('oc chat verify: relays that do not answer, and the read floor (OC Lock SPEC §3.5)', () => {
     afterEach(() => vi.unstubAllGlobals());
     const [A, B, C, D] = ['wss://a.example', 'wss://b.example', 'wss://c.example', 'wss://d.example'];
     const FOUR = [A, B, C, D];

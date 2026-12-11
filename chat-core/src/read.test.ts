@@ -6,7 +6,7 @@ import { CHAT_RELAYS, DEVICE_RECORD_RELAYS, meetsReadFloor, publishToQuorum, rea
 
 const st = (...eose: boolean[]) => eose.map((e) => ({ eose: e }));
 
-describe('the read floor (§8.7), derived from the write quorum', () => {
+describe('the read floor (OC Lock §3.5), derived from the write quorum', () => {
     it('floor plus quorum exceeds the relays asked, and the floor never exceeds them', () => {
         for (let asked = 1; asked <= 12; asked++) {
             expect(readFloor(asked) + WRITE_QUORUM).toBeGreaterThan(asked);
@@ -32,7 +32,7 @@ describe('the read floor (§8.7), derived from the write quorum', () => {
     });
 });
 
-describe('publishToQuorum: published once WRITE_QUORUM of the reference set hold it (§8.7)', () => {
+describe('publishToQuorum: published once WRITE_QUORUM of the reference set hold it (OC Lock §3.3)', () => {
     const R = ['wss://a', 'wss://b', 'wss://c', 'wss://d'];
     const MINE = ['wss://mine-1', 'wss://mine-2'];
     /** Relays that send OK from a given attempt on; each attempt records where it went. */

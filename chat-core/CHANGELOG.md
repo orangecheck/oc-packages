@@ -8,6 +8,12 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+### Documentation
+
+- The write quorum and read floor cite OC Lock SPEC §3.3 and §3.5, where they
+  are stated (OC Attest KEY-HOLDER §7 has the same floor), in comments, test
+  names and the README. No code change.
+
 ## [0.4.2] — 2026-12-09
 
 ### Changed

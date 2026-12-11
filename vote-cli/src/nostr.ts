@@ -84,7 +84,7 @@ export const MAX_PAGES = 20;
 
 /**
  * Relays a ballot must reach for every read at the floor to hear it: the
- * family's rule (chat-core `readFloor`, OC Chat SPEC §8.7), the one the lock,
+ * family's rule (chat-core `readFloor`, OC Lock SPEC §3.3 and §3.5), the one the lock,
  * vault and ochk.io device and revocation reads use.
  */
 export const WRITE_QUORUM = 2;

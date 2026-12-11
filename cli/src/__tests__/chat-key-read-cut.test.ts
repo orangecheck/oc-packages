@@ -183,7 +183,7 @@ async function verify(base: NostrEvent[], stops: boolean, opts: { founder?: stri
     return -1;
 }
 
-describe("oc chat verify: a role holder's key read cut off on one relay of four leaves the tip unknown (SPEC §8.3.1, §8.7)", () => {
+describe("oc chat verify: a role holder's key read cut off on one relay of four leaves the tip unknown (SPEC §8.3.1, OC Lock SPEC §3.5)", () => {
     const flooded = [G, V2, founder.record, ...FLOOD, ...OWN];
 
     it("the relay holding the newer version stops after its key read's first page: can't tell, NOT READ, exit 2, never the tip", async () => {

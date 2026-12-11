@@ -170,7 +170,8 @@ export type RawQuery = (
 ) => Promise<{ events: NostrEvent[]; relayStatus: readonly RelayStatus[] }>;
 
 /** How the relays answered over one run: how many there were, which missed a read or were
- *  cut off in one, and how many reads fell below the read floor (chat-core `readFloor`, SPEC §8.7). */
+ *  cut off in one, and how many reads fell below the read floor (chat-core `readFloor`,
+ *  OC Lock SPEC §3.5). */
 export interface RelayReport {
     asked: number;
     answered: number;
@@ -355,8 +356,8 @@ async function resolveChannel(cid: string, net: ChatNet, founder?: string, given
                 : "can't tell: the read of this channel's versions stopped at its bound, so the channel may exist though it did not resolve"
         );
     }
-    // Below the read floor (§8.7), as chat-core judges each read, what was not read may be
-    // on a relay that did not answer to the end or was cut off partway.
+    // Below the read floor (OC Lock SPEC §3.5), as chat-core judges each read, what was
+    // not read may be on a relay that did not answer to the end or was cut off partway.
     if (!read.floorMet) {
         throw new UnansweredReadError(
             resolved
@@ -598,7 +599,8 @@ export function render(r: Report): string {
 
 /**
  * The relays a run reads: channel versions and posts from OC Chat's four, device records
- * and revocations from the set OC Lock counts over (SPEC §8.7). `--relays` replaces both.
+ * and revocations from the set OC Lock counts over (OC Lock SPEC §3.3). `--relays`
+ * replaces both.
  */
 export function relaySets(given?: string): { relays: readonly string[]; recordRelays: readonly string[] } {
     const list = given ? given.split(',').map((s) => s.trim()).filter(Boolean) : null;
@@ -629,7 +631,7 @@ export async function runChatVerify(opts: ChatVerifyOpts, net?: ChatNet | null):
     const n = opts.offline ? null : (net ?? netFor(opts));
     const r = await verifyChat(opts, input, n);
     // A verdict that rests on something being absent stands only on reads that met the
-    // read floor (chat-core readFloor, SPEC §8.7): a revocation, binding or version
+    // read floor (chat-core readFloor, OC Lock SPEC §3.5): a revocation, binding or version
     // written to WRITE_QUORUM of these relays is then among what answered. A read below
     // the floor turns such a verdict NOT READ. FAILED stands only when a check that rests
     // on no absence failed (the event's own id, signature, coordinate or binding). A
