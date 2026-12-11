@@ -21,22 +21,27 @@ import { SignInWithOrangecheck } from '@orangecheck/me-client/react';
 
 import '@orangecheck/me-client/button.css';
 
-declare function keepSession(token: string): Promise<void>;
-
 export function SignIn(): ReactElement {
     return (
         <SignInWithOrangecheck
             className="btn btn-outline"
-            onSignedIn={({ token }) => keepSession(token)}
+            onSignedIn={async ({ token }) => {
+                const r = await fetch('/api/auth/session', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (r.ok) location.assign('/dashboard');
+            }}
         />
     );
 }
 ```
 
-`keepSession` posts the token to your server, which verifies it with
-[`withOcAuth`](https://ochk.io/docs/me/sdk) and keeps it in an httpOnly cookie. Import `button.css`
-once; it is optional and has zero specificity, so every rule of yours wins over
-it. Without it the button is yours with the mark in it.
+The token goes to your own server in the `Authorization` header, and your
+session route reads it only from there, checks it and keeps it in an httpOnly
+cookie ([the session route](https://ochk.io/docs/me/quickstart#2--add-the-sign-in-button)). Import
+`button.css` once; it is optional and has zero specificity, so every rule of
+yours wins over it. Without it the button is yours with the mark in it.
 
 | Prop              | Type                                               | Default                    |                                                                                                                            |
 | ----------------- | -------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -115,8 +120,7 @@ enhanceSignInButton(button, {
     onSignedIn: async ({ token }) => {
         const r = await fetch('/api/auth/session', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token }),
+            headers: { Authorization: `Bearer ${token}` },
         });
         if (r.ok) location.assign('/dashboard');
     },
@@ -151,7 +155,7 @@ itself and reports through events, and your own script imports nothing.
 ```html
 <link
     rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/@orangecheck/me-client@0.63.0/dist/button.css"
+    href="https://cdn.jsdelivr.net/npm/@orangecheck/me-client@0.71.0/dist/button.css"
     integrity="sha384-sC/eCPifaPRw5uhfJ5CnivxoSQjDufNAgucHrk7it2UxmcvxlAryKABgyei2c8rZ"
     crossorigin="anonymous"
 />
@@ -163,8 +167,8 @@ itself and reports through events, and your own script imports nothing.
 
 <script
     type="module"
-    src="https://cdn.jsdelivr.net/npm/@orangecheck/me-client@0.63.0/dist/button-auto.mjs"
-    integrity="sha384-XM1YwqwIVX7o+lUmbMeU6qQgWF+tEzziyvIqBHxB/x26nkqLqkMA56SPuAPONtl4"
+    src="https://cdn.jsdelivr.net/npm/@orangecheck/me-client@0.71.0/dist/button-auto.mjs"
+    integrity="sha384-bgeKe44MHv2CLYhA21qynlK+YcapulVpPPnrfvMGkOhlPLGegc9zvZkKbbhxHSJb"
     crossorigin="anonymous"
 ></script>
 <script>
@@ -367,6 +371,11 @@ button.custom_minimum_size.y = 44
 
 The words are plain text. Keep your theme's font, colours and focus style.
 
+When the theme changes while the app runs, tint `mono-white` with the new text
+colour rather than swap files. Its three faces are white at full, 60% and 30%
+opacity, so a multiply tint draws `mono` exactly: the mark in your text colour,
+as on the web. `mono-black` is near-black and does not tint.
+
 In a web export, the page that hosts the game opens the orangecheck window, as
 in [plain HTML](https://ochk.io/docs/integration/sign-in-button#plain-html-and-javascript). A native build signs the player in
 through their own browser: see [apps and games](https://ochk.io/docs/integration/native-sign-in).
@@ -418,7 +427,7 @@ import type { ReactElement } from 'react';
 
 import { SignInWithOrangecheck } from '@orangecheck/me-client/react';
 
-declare function keepSession(token: string): Promise<void>;
+declare function keepSession(token: string): Promise<void>; // sends the token to your session route, as above
 
 export function Connexion(): ReactElement {
     return (

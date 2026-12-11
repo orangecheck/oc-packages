@@ -59,7 +59,7 @@ describe('search', () => {
     it('ranks the page that is about the words first, with section anchors on its lines', () => {
         const hits = search(pages, index, 'oc-domain-verify meta tag');
         expect(hits[0]!.url).toBe('https://ochk.io/docs/me/quickstart');
-        expect(hits[0]!.matches.some((m) => m.anchor === '5--go-live')).toBe(true);
+        expect(hits[0]!.matches.some((m) => m.anchor === '5--verify-your-domain')).toBe(true);
     });
 
     it('finds the native sign-in page for a Godot question', () => {
@@ -91,6 +91,14 @@ describe('readPart', () => {
             offset = part.nextOffset;
         }
         expect(text).toBe(page.markdown);
+    });
+
+    it('follows an id the quickstart keeps above a renamed heading', () => {
+        const qs = { url: 'https://ochk.io/docs/me/quickstart', route: '/me/quickstart', title: 'x', markdown: fixture('docs/pages/me/quickstart.md') };
+        expect(readPart(qs, { section: '2--add-the-sign-in-popup' }).text.startsWith('### 2 · add the sign-in button\n')).toBe(true);
+        expect(readPart(qs, { section: '#5--check-it-before-real-people-sign-in' }).text.startsWith('### check it before real people sign in\n')).toBe(true);
+        // Only on the page that keeps it.
+        expect(() => readPart(page, { section: '2--add-the-sign-in-popup' })).toThrow(/has no section/);
     });
 
     it('reads one section, and lists the sections when the name matches none', () => {

@@ -36,7 +36,10 @@ import { withOcAuth } from '@orangecheck/me-client/server';
 export default withOcAuth(
     async (req, res) => {
         if (!req.ocSession) return res.status(401).json({ ok: false });
-        res.status(200).json({ ok: true, did_oc: req.ocSession.did_oc });
+        res.status(200).json({
+            ok: true,
+            account: { id: req.ocSession.sub, did_oc: req.ocSession.did_oc },
+        });
     },
     {
         audience: 'https://yourapp.example',
@@ -72,6 +75,14 @@ requests. `orangecheck`'s `verify_session` only ever runs on a token. A
 `projectKey` that names no project gets `500 unknown_project_key` (me-client
 0.32 and later).
 
+`checkOcToken` and `verifyOcToken` check the token, not the floor. If your site
+checks the token once and then keeps a session of its own, apply the floor at
+that moment with
+[`checkSignInRule`](https://ochk.io/docs/sdk/me-client/server/functions/checkSignInRule) (me-client
+0.43.0 and later). Pass it the `session` that `checkOcToken` returned, as is,
+and your `projectKey`. It reads the rule as `withOcAuth` does and answers
+`{ ok: true }`, or the status and body above.
+
 ochk.io re-checks the coin when its last check is over ten minutes old, and
 every claim says when that was (`oc_bond.checked_at`). You can't ask for a fresh
 check, but you can refuse a stale one with `maxAgeSecs`, which only code sets.
@@ -103,3 +114,33 @@ so they share one nullifier.
 
 Requires `@orangecheck/me-client` ≥ 0.27.3. `back_url` and the snake_case `need`
 arrive in 0.28.0.
+
+## 4. Test it
+
+ochk.io reads bonds from Bitcoin mainnet only, on the
+[test stack](https://ochk.io/docs/me/operator/test-stack#a-site-on-the-test-stack) too. There is no
+test-coin bond. To test your rule without a real coin, stand in for ochk.io in
+your own tests:
+
+- Run a stand-in issuer on `http://127.0.0.1:<port>`. It serves its own key set
+  at `/.well-known/jwks.json` and signs tokens with every claim listed under
+  [the token](https://ochk.io/docs/me/sdk#a-stand-in-sign-in-window): EdDSA with a `kid` from that
+  set, `iss` set to that origin, `aud` set to the one `audience` you pass
+  (section 2), and `sub`, `did_oc`, `jti`, `rh`, `iat` and `exp`. A token
+  without `rh` is refused (`no_session_handle`).
+- Leave `OC_PROJECT_KEY` and `OC_SIGNING_SECRET` unset in these tests, or pass
+  `revocation: false`. With them set, `withOcAuth` also reads your project's
+  list of ended sessions at `meOrigin`.
+- Pass the stand-in's origin as `issuer` to `checkOcToken` or `withOcAuth`, in
+  tests only. Both take https, or http on localhost, 127.0.0.1 or [::1], and
+  nothing else.
+- Put an `oc_bond` claim in the tokens it signs. Its shape is in the `bond`
+  vectors in `me-client/test-vectors/integrator.json` in `oc-packages`, the ones
+  me-client is tested against.
+- Set the floor with `requireBond` in the test, or serve the answer from section
+  1 at your stand-in and pass its origin as `meOrigin`.
+
+Cover a coin below the floor, one exactly at it, an account with no coin, a
+`checked_at` older than your `maxAgeSecs`, and two accounts with one nullifier.
+Before you rely on the rule, check it once in production with a real backed
+account.

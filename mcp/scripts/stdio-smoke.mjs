@@ -24,7 +24,7 @@ console.log(`prompts/list: ${prompts.map((p) => p.name).join(', ')}`);
 const calls = [
     ['search_docs', { query: 'oc-domain-verify meta tag', limit: 3 }],
     ['list_docs', { section: 'integration' }],
-    ['read_doc', { page: 'https://ochk.io/docs/me/quickstart#5--go-live' }],
+    ['read_doc', { page: 'https://ochk.io/docs/me/quickstart#5--verify-your-domain' }],
     ['get_project_config', { project_key: projectKey ?? 'pk_test_doesnotexist000' }],
     ['check_domain_verification', { domain: 'ochk.io' }],
     ['check_setup', { site, ...(projectKey ? { project_key: projectKey } : {}) }],

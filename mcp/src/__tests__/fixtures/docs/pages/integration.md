@@ -6,10 +6,10 @@ already have a login?**
 
 ## Which path is mine?
 
-| If you…                                                                                                     | Pathway                             | What you add                                       |
-| ----------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------- |
-| are building sign-in from scratch, or are happy for orangecheck to _be_ your login                          | **1 · orangecheck as your sign-in** | the sign-in popup, and `withOcAuth` on your server |
-| already run your own login — Google, Auth0, Clerk, NextAuth, email/password, anything — and want to keep it | **2 · OC Connect**                  | one server-side HTTPS call                         |
+| If you…                                                                                                     | Pathway                             | What you add                                        |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------- |
+| are building sign-in from scratch, or are happy for orangecheck to _be_ your login                          | **1 · orangecheck as your sign-in** | the sign-in button, and `withOcAuth` on your server |
+| already run your own login — Google, Auth0, Clerk, NextAuth, email/password, anything — and want to keep it | **2 · OC Connect**                  | one server-side HTTPS call                          |
 
 Both end at the same place: each of your users has an orangecheck account. They
 differ only in who owns the sign-in screen.
@@ -27,15 +27,15 @@ const result = await signInWithOc();
 if (result) {
     await fetch('/api/auth/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: result.token }),
+        headers: { Authorization: `Bearer ${result.token}` },
     });
 }
 ```
 
-`/api/auth/session` is a ten-line route of your own: it verifies the token and
-keeps it in an httpOnly `oc_session` cookie
-([the Quickstart has it](https://ochk.io/docs/me/quickstart#2--add-the-sign-in-popup)). Every route
+`/api/auth/session` is a short route of your own: it reads the token from the
+`Authorization` header only, verifies it and keeps it in an httpOnly
+`oc_session` cookie
+([the Quickstart has it](https://ochk.io/docs/me/quickstart#2--add-the-sign-in-button)). Every route
 after that reads the cookie:
 
 ```ts
@@ -45,7 +45,10 @@ import { withOcAuth } from '@orangecheck/me-client/server';
 export default withOcAuth(
     async (req, res) => {
         if (!req.ocSession) return res.status(401).json({ ok: false });
-        res.status(200).json({ ok: true, did_oc: req.ocSession.did_oc });
+        res.status(200).json({
+            ok: true,
+            account: { id: req.ocSession.sub, did_oc: req.ocSession.did_oc },
+        });
     },
     {
         audience: 'https://yourapp.example',
@@ -59,7 +62,10 @@ Your users sign in with an **email one-time code**, **Google / GitHub**, or a
 page a token bound to your origin. No passwords, no auth backend to run, no
 OAuth apps of your own to register. `projectKey` lets you choose
 [who can sign in](https://ochk.io/docs/me/require-bond) from your project: everyone, or only
-accounts backed by bitcoin.
+accounts backed by bitcoin. Your server needs `OC_PROJECT_KEY` and
+`OC_SIGNING_SECRET` in its environment, and once it holds both, writes from
+signed-in people wait until your domain is verified
+([step 5](https://ochk.io/docs/me/quickstart#5--verify-your-domain)).
 
 The [Quickstart](https://ochk.io/docs/me/quickstart) walks this end to end, with Express and Hono.
 

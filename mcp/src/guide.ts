@@ -18,8 +18,6 @@ interface Excerpt {
 interface Step {
     title: string;
     excerpts: Excerpt[];
-    /** Ours, not the docs': only where the docs leave a gap, and it says so. */
-    note?: string;
 }
 
 interface Recipe {
@@ -29,11 +27,11 @@ interface Recipe {
 
 const QS = '/me/quickstart';
 const SDK = '/me/sdk';
-const BUTTON = '/integration/sign-in-button';
+const BUTTON_PAGE = '/integration/sign-in-button';
 const NATIVE = '/integration/native-sign-in';
 
 const PROJECT: Step = {
-    title: 'Create a project and put its key in your server environment',
+    title: 'Create a project and put its key and signing secret in your server environment',
     excerpts: [
         {
             page: QS,
@@ -41,8 +39,10 @@ const PROJECT: Step = {
             picks: [
                 { code: 'name:    Your App' },
                 { text: 'A new project starts in test mode' },
-                { text: '**Refusing sessions people ended everywhere.**' },
-                { text: 'For a project that only signs people in' },
+                { text: 'Your server needs two values from the project' },
+                { text: '`OC_SIGNING_SECRET`, the project' },
+                { text: 'Sign-in works before your domain is verified' },
+                { text: 'On `http://localhost` or `http://127.0.0.1`' },
             ],
         },
     ],
@@ -52,18 +52,30 @@ const INSTALL: Step = {
     excerpts: [
         {
             page: QS,
-            section: '2 · add the sign-in popup',
-            picks: [{ code: 'npm install @orangecheck/me-client' }, { text: 'If your own session replaces the token' }],
+            section: '2 · add the sign-in button',
+            picks: [{ code: 'npm install @orangecheck/me-client' }, { text: 'If your own session replaces the token after sign-in' }],
+        },
+    ],
+};
+/** What the popup hands back and where it goes: the Authorization header, nowhere else. */
+const TOKEN: Pick = { text: 'The button opens orangecheck' };
+const BUTTON: Step = {
+    title: 'Add the sign-in button and send the token to your server',
+    excerpts: [
+        {
+            page: QS,
+            section: '2 · add the sign-in button',
+            picks: [TOKEN, { code: "import { SignInWithOrangecheck } from '@orangecheck/me-client/react'" }, { text: 'The button keeps your class' }],
         },
     ],
 };
 const POPUP: Step = {
-    title: 'Open the sign-in popup from a click and post the token to your server',
+    title: 'Open the sign-in popup from a click and send the token to your server',
     excerpts: [
         {
             page: QS,
-            section: '2 · add the sign-in popup',
-            picks: [{ text: 'inside a click handler, or the browser blocks the popup' }, { code: "import { signInWithOc } from '@orangecheck/me-client/popup'" }],
+            section: '2 · add the sign-in button',
+            picks: [TOKEN, { text: 'inside a click handler, or the browser blocks the popup' }, { code: "import { signInWithOc } from '@orangecheck/me-client/popup'" }],
         },
     ],
 };
@@ -72,8 +84,9 @@ const POPUP_NO_BUNDLER: Step = {
     excerpts: [
         {
             page: QS,
-            section: '2 · add the sign-in popup',
+            section: '2 · add the sign-in button',
             picks: [
+                TOKEN,
                 { text: 'No bundler?' },
                 { text: 'inside a click handler, or the browser blocks the popup' },
                 { code: "import { signInWithOc } from '@orangecheck/me-client/popup'" },
@@ -81,85 +94,79 @@ const POPUP_NO_BUNDLER: Step = {
         },
     ],
 };
-const BUTTON_REACT: Step = {
-    title: 'The sign-in button (React)',
-    excerpts: [{ page: BUTTON, section: 'React', picks: [{ code: 'import type { ReactElement }' }] }],
-};
 const BUTTON_CDN: Step = {
     title: 'The sign-in button, from a CDN',
-    excerpts: [{ page: BUTTON, section: 'From a CDN', picks: [{ code: '<link' }] }],
+    excerpts: [{ page: BUTTON_PAGE, section: 'From a CDN', picks: [{ code: '<link' }] }],
 };
-const COOKIE_PAGES: Step = {
-    title: 'Keep the token in an httpOnly cookie',
-    excerpts: [
-        {
-            page: QS,
-            section: '2 · add the sign-in popup',
-            picks: [{ text: 'Your server keeps the token in an httpOnly cookie' }, { code: 'pages/api/auth/session.ts' }, { text: 'On Express or Hono it is the same three moves' }],
-        },
-    ],
-};
-const AUDIENCE: Excerpt = { page: QS, section: '3 · check the session on your server', picks: [{ text: '`audience` is the origin of the page that opened the popup' }] };
-const CHECK_PAGES: Step = {
-    title: 'Check the session on every request',
-    excerpts: [{ page: QS, section: '3 · check the session on your server', picks: [{ code: 'pages/api/auth/me.ts' }] }, AUDIENCE],
-};
-const CHECK_EXPRESS: Step = {
-    title: 'Check the session on every request',
-    excerpts: [{ page: QS, section: '3 · check the session on your server', picks: [{ code: 'ocAuthExpress' }] }, AUDIENCE],
-};
-const CHECK_HONO: Step = {
-    title: 'Check the session on every request',
-    excerpts: [{ page: QS, section: '3 · check the session on your server', picks: [{ code: 'ocAuthHono' }] }, AUDIENCE],
-};
+/** The session route for one stack: the lead-in, its sample, why only the header, and signing out. */
+function cookieStep(lead: Pick, sample: string): Step {
+    return {
+        title: 'Keep the token in an httpOnly cookie, and sign out',
+        excerpts: [
+            {
+                page: QS,
+                section: '2 · add the sign-in button',
+                picks: [lead, { code: sample }, { text: "Another site can't send a token to this route" }, { text: 'To sign someone out, send' }],
+            },
+        ],
+    };
+}
+const SAME_MOVES: Pick = { text: 'The Next.js App Router, Express and Hono make the same three moves' };
+const COOKIE_PAGES = cookieStep({ text: 'Your server keeps the token in an httpOnly cookie' }, 'pages/api/auth/session.ts');
+const COOKIE_APP = cookieStep(SAME_MOVES, 'app/api/auth/session/route.ts');
+const COOKIE_EXPRESS = cookieStep(SAME_MOVES, "req.get('authorization')");
+const COOKIE_HONO = cookieStep(SAME_MOVES, "c.req.header('authorization')");
+/** The session check for one stack: both env vars, its sample, the answer's shape, and what audience is. */
+function checkStep(picks: Pick[]): Step {
+    return {
+        title: 'Check the session on every request',
+        excerpts: [
+            {
+                page: QS,
+                section: '3 · check the session on your server',
+                picks: [
+                    { text: 'It needs both values from step 1' },
+                    ...picks,
+                    { text: 'Every `/api/auth/me` here answers' },
+                    { text: '`audience` is the origin of the page that opened the popup' },
+                ],
+            },
+        ],
+    };
+}
+const CHECK_PAGES = checkStep([{ code: 'pages/api/auth/me.ts' }]);
+const CHECK_APP = checkStep([{ text: 'The Next.js App Router has no wrapper' }, { code: 'app/api/auth/me/route.ts' }]);
+const CHECK_EXPRESS = checkStep([{ code: 'ocAuthExpress' }]);
+const CHECK_HONO = checkStep([{ code: 'ocAuthHono' }]);
 const WHO: Step = {
     title: 'Choose who can sign in',
     excerpts: [{ page: QS, section: '4 · choose who can sign in', picks: [{ all: true }] }],
 };
 const VERIFY: Step = {
     title: 'Verify your domain',
-    excerpts: [
-        { page: QS, section: '5 · go live', picks: [{ code: 'oc-verify=<token>' }, { text: 'The check reads the HTML your server sends' }] },
-    ],
+    excerpts: [{ page: QS, section: '5 · verify your domain', picks: [{ all: true }] }],
 };
 const CHECKLIST: Step = {
     title: 'Check it before real people sign in',
-    excerpts: [{ page: QS, section: '5 · check it before real people sign in', picks: [{ all: true }] }],
+    excerpts: [{ page: QS, section: 'check it before real people sign in', picks: [{ all: true }] }],
 };
 
 const RECIPES: Record<Stack, Recipe> = {
     'nextjs-pages': {
         title: 'Next.js (Pages Router)',
-        steps: [PROJECT, INSTALL, POPUP, BUTTON_REACT, COOKIE_PAGES, CHECK_PAGES, WHO, VERIFY, CHECKLIST],
+        steps: [PROJECT, INSTALL, BUTTON, COOKIE_PAGES, CHECK_PAGES, WHO, VERIFY, CHECKLIST],
     },
     'nextjs-app': {
         title: 'Next.js (App Router)',
-        steps: [
-            PROJECT,
-            INSTALL,
-            POPUP,
-            BUTTON_REACT,
-            {
-                ...COOKIE_PAGES,
-                note: 'The docs have no App Router example. Next.js serves pages/api routes in an App Router project too, so the Pages Router routes from the quickstart below work unchanged. withOcAuth, ocAuthExpress and ocAuthHono are the documented ways to enforce who can sign in.',
-            },
-            CHECK_PAGES,
-            {
-                title: 'The framework-agnostic primitive',
-                excerpts: [{ page: SDK, section: 'checking the session on your server', picks: [{ text: '`getOcSession(headers)` is the framework-agnostic primitive' }] }],
-            },
-            WHO,
-            VERIFY,
-            CHECKLIST,
-        ],
+        steps: [PROJECT, INSTALL, BUTTON, COOKIE_APP, CHECK_APP, WHO, VERIFY, CHECKLIST],
     },
     express: {
         title: 'Express',
-        steps: [PROJECT, INSTALL, POPUP, COOKIE_PAGES, CHECK_EXPRESS, WHO, VERIFY, CHECKLIST],
+        steps: [PROJECT, INSTALL, POPUP, COOKIE_EXPRESS, CHECK_EXPRESS, WHO, VERIFY, CHECKLIST],
     },
     hono: {
         title: 'Hono (Bun, Deno)',
-        steps: [PROJECT, INSTALL, POPUP, COOKIE_PAGES, CHECK_HONO, WHO, VERIFY, CHECKLIST],
+        steps: [PROJECT, INSTALL, POPUP, COOKIE_HONO, CHECK_HONO, WHO, VERIFY, CHECKLIST],
     },
     python: {
         title: 'Python',
@@ -172,7 +179,17 @@ const RECIPES: Record<Stack, Recipe> = {
                 excerpts: [{ page: '/sdk/python', section: 'Install', picks: [{ code: 'pip install orangecheck' }] }],
             },
             {
-                title: 'Check the token on your server',
+                title: 'Keep the token in an httpOnly cookie, check it on every request, and sign out (FastAPI)',
+                excerpts: [
+                    {
+                        page: '/sdk/python',
+                        section: 'Sign-in (FastAPI)',
+                        picks: [{ text: 'The routes a site needs' }, { code: "@app.post('/api/auth/session')" }, { text: 'The first route checks the token alone' }],
+                    },
+                ],
+            },
+            {
+                title: 'Who can sign in, and outages, in Python',
                 excerpts: [
                     {
                         page: SDK,
@@ -185,7 +202,6 @@ const RECIPES: Record<Stack, Recipe> = {
                         ],
                     },
                 ],
-                note: 'The docs show no Python route that sets the session cookie. The quickstart\'s three moves apply: check the token, set the cookie, answer ok. The Django, FastAPI and Flask examples on the Python SDK page gate on OC Attest stake with check(), not on ochk.app sign-in.',
             },
             {
                 title: 'A complete Python site to compare with',
@@ -207,7 +223,7 @@ const RECIPES: Record<Stack, Recipe> = {
             },
             {
                 title: 'The button in the game',
-                excerpts: [{ page: BUTTON, section: 'Native apps and games', picks: [{ code: 'var button := Button.new()' }] }],
+                excerpts: [{ page: BUTTON_PAGE, section: 'Native apps and games', picks: [{ code: 'var button := Button.new()' }] }],
             },
             { title: 'Your server trades the code (Node)', excerpts: [{ page: NATIVE, section: 'Your server: Node', picks: [{ all: true }] }] },
             { title: 'Or your server in Python', excerpts: [{ page: NATIVE, section: 'Your server: Python', picks: [{ all: true }] }] },
@@ -216,6 +232,7 @@ const RECIPES: Record<Stack, Recipe> = {
                 excerpts: [{ page: NATIVE, section: 'What comes back', picks: [{ text: 'Start a session only from `valid`' }, { text: 'The token is the popup\'s' }] }],
             },
             WHO,
+            VERIFY,
             CHECKLIST,
         ],
     },
@@ -244,12 +261,11 @@ export async function buildGuide(docs: Docs, stack: Stack): Promise<Guide> {
     const out: string[] = [
         `# Sign in with orangecheck: ${recipe.title}`,
         '',
-        'Assembled from the orangecheck docs, read just now. Every block under a Source line is copied from that page as it reads today; nothing in them is written for this guide. A "Note" is the only text that is not from the docs.',
+        'Assembled from the orangecheck docs, read just now. Every block under a Source line is copied from that page as it reads today; nothing in them is written for this guide.',
         '',
     ];
     recipe.steps.forEach((step, i) => {
         out.push(`## ${i + 1}. ${step.title}`, '');
-        if (step.note) out.push(`Note: ${step.note}`, '');
         for (const ex of step.excerpts) {
             const page = loaded.get(ex.page)!;
             if (page instanceof Error) {

@@ -1,6 +1,6 @@
 {
   "name": "@orangecheck/mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server for orangecheck: search and read the docs, read a project's public config, check a domain's verification and a site's sign-in setup, and assemble an integration from the docs for your stack. Signed in, manage your own projects. Stdio.",
   "keywords": [
     "orangecheck",

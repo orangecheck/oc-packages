@@ -3,7 +3,13 @@
 Two tracks. **Sign in** is free and stands on its own: five steps, and your app
 signs people in and can keep bots out. **Pay your users** is optional, and you
 can add it whenever you like: five steps, the last one going live. Nothing here
-needs a sales call, and nothing is destructive.
+needs a sales call, and nothing is destructive. The words these steps use are in
+[the glossary](https://ochk.io/docs/me/glossary#for-developers).
+
+Building with a coding agent? Give it
+[the orangecheck MCP server](https://ochk.io/docs/integration/mcp): it reads these steps for your
+stack, and checks your deployed site against
+[the checklist](https://ochk.io/docs/me/quickstart#check-it-before-real-people-sign-in).
 
 ## Sign in (free)
 
@@ -21,30 +27,45 @@ domain:  yourapp.example
 → project key: pk_test_a4f9k2x…
 ```
 
-A new project starts in test mode, so its key starts `pk_test_`. Put it in your
-server's environment as `OC_PROJECT_KEY`. Sign-in itself never needs your domain
-verified. You verify it for two things:
+A new project starts in test mode, so its key starts `pk_test_`. It keeps that
+key, prefix and all, once it goes live. Real people sign in through a test-mode
+project with the popup, and through [Connect](https://ochk.io/docs/connect) (a site that keeps its
+own login makes an orangecheck account for its users from its own backend), just
+as through a live one. [Native sign-in](https://ochk.io/docs/integration/native-sign-in) (an app or
+a game signing the player in through their own browser) signs in only you until
+the project is live. Going live is for paying and native sign-in, so a project
+that signs people in with the popup or Connect can stay in test mode. A project
+that pays nobody goes live once its domain is verified.
 
-- **Refusing sessions people ended everywhere.** The list of ended sessions is
-  served only for your verified domain's origins
-  ([when someone ends every session](https://ochk.io/docs/me/sdk#when-someone-ends-every-session)).
-  Once your server has `OC_PROJECT_KEY` and `OC_SIGNING_SECRET`, verify the
-  domain before you deploy: until it is verified the list is refused, and the
-  SDKs then refuse writes from signed-in sessions (reads go on). The same holds
-  on any host outside the domain, such as a `*.vercel.app` preview: test the
-  whole flow on a subdomain of your domain, or on localhost with a test project.
-  For localhost, enter `http://localhost:<port>` as the test project's
-  development origin first (its **Sign-in** page, under **Local development**,
-  or `PATCH /api/me/projects/[id]` with `{ dev_origin }`). Until you do, the
-  list for it answers `403 dev_origin_not_declared` and every write from a
-  signed-in session `503 revocations_unavailable`
-  ([while you build](https://ochk.io/docs/me/sdk#when-someone-ends-every-session)).
-- **[Going live](https://ochk.io/docs/me/quickstart#5--go-live) with paying.**
+Your server needs two values from the project, in its environment and never in a
+browser:
 
-For a project that only signs people in, verifying changes nothing else: no
-events, no charges, and sign-in works the same before and after.
+- `OC_PROJECT_KEY`, the project key above.
+- `OC_SIGNING_SECRET`, the project's **signing secret**, from its **Keys &
+  webhooks** tab. It proves a request comes from your project: me-client signs
+  its reads of your list of ended sessions with it, and your events if you pay.
 
-### 2 · add the sign-in popup
+Sign-in works before your domain is verified. Writes from signed-in people
+don't, once your server holds both values: a request that changes something (any
+method but `GET`, `HEAD` or `OPTIONS`) answers `503 revocations_unavailable`
+until the domain is verified, while reads go on. The SDKs let a write through
+only once they have read your **list of ended sessions** (the tokens people
+ended at your site, and everyone who signed out everywhere), and me.ochk.io
+serves that list only for your verified domain and its subdomains. If your own
+session replaces the token, your exchange is such a write too. So verify the
+domain ([step 5](https://ochk.io/docs/me/quickstart#5--verify-your-domain)) before you deploy. A host outside the
+domain, such as a `*.vercel.app` preview, stays that way: test the whole flow on
+a subdomain of your domain, or on localhost.
+
+On `http://localhost` or `http://127.0.0.1`, writes answer the same `503` until
+a test project names that address, port included, as its **development origin**:
+on its **Sign-in** tab under **Local development**, or with
+`PATCH /api/me/projects/[id]` and `{ dev_origin }`. Until then the list for it
+answers `403 dev_origin_not_declared`
+([while you build](https://ochk.io/docs/me/sdk#when-someone-ends-every-session)). A live project has
+no development origin.
+
+### 2 · add the sign-in button
 
 ```bash
 npm install @orangecheck/me-client
@@ -54,20 +75,42 @@ If your own session replaces the token after sign-in, your server also needs
 `@orangecheck/auth-core` 2.12.0 or later, for `integratorRevocationCheck`
 ([how](https://ochk.io/docs/me/sdk#if-your-own-session-replaces-the-token)).
 
-No bundler? `dist/popup.mjs` in the published package is a single ES module with
-no imports of its own. Copy it from the version you install to your own origin,
-say as `/js/oc-popup.mjs`, import `signInWithOc` from that path in a
-`<script type="module">`, and copy it again when you upgrade.
+The button opens orangecheck's sign-in popup. The person signs in there with
+email, Google, GitHub or a Bitcoin wallet, and the popup hands your page a
+**token** bound to your origin, its **audience**. Your page sends the token to
+your own server, in the `Authorization` header and nowhere else:
 
-Call [`signInWithOc()`](https://ochk.io/docs/sdk/me-client/popup/functions/signInWithOc) inside a
-click handler, or the browser blocks the popup. The person signs in on
-orangecheck's page with email, Google, GitHub or a Bitcoin wallet, and the popup
-hands your page a token bound to your origin. A page served with
-`Cross-Origin-Opener-Policy: same-origin` never gets it back; send
-`same-origin-allow-popups`, or no such header. Under a Content Security Policy
-the popup needs no orangecheck origin in `connect-src` or `frame-src`: it opens
-a window and takes one message from it. Only `script-src` must allow wherever
-you serve the module. Post the token to your own server:
+```tsx
+// pages/signin.tsx
+import type { ReactElement } from 'react';
+
+import { SignInWithOrangecheck } from '@orangecheck/me-client/react';
+
+import '@orangecheck/me-client/button.css';
+
+export default function SignIn(): ReactElement {
+    return (
+        <SignInWithOrangecheck
+            className="btn" // your own button class
+            onSignedIn={async ({ token }) => {
+                const r = await fetch('/api/auth/session', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (r.ok) location.assign('/dashboard');
+            }}
+        />
+    );
+}
+```
+
+The button keeps your class and adds the orangecheck mark.
+[The sign-in button](https://ochk.io/docs/integration/sign-in-button) has its props, the plain-HTML
+version and the rules for its words.
+
+Without React, [`signInWithOc()`](https://ochk.io/docs/sdk/me-client/popup/functions/signInWithOc)
+opens the same popup from a button of your own. Call it inside a click handler,
+or the browser blocks the popup:
 
 ```ts
 import { signInWithOc } from '@orangecheck/me-client/popup';
@@ -77,31 +120,56 @@ document.querySelector('#signin')!.addEventListener('click', async () => {
     if (!result) return; // closed, blocked, or failed
     const r = await fetch('/api/auth/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: result.token }),
+        headers: { Authorization: `Bearer ${result.token}` },
     });
     if (r.ok) location.assign('/dashboard');
 });
 ```
 
-For the button itself, with the orangecheck mark and in your site's own style,
-use [the sign-in button](https://ochk.io/docs/integration/sign-in-button): it opens the same popup.
+No bundler? `dist/popup.mjs` in the published package is a single ES module with
+no imports of its own. Copy it from the version you install to your own origin,
+say as `/js/oc-popup.mjs`, import `signInWithOc` from that path in a
+`<script type="module">`, and copy it again when you upgrade.
+
+A page served with `Cross-Origin-Opener-Policy: same-origin` never gets the
+token back; send `same-origin-allow-popups`, or no such header. A page that must
+stay cross-origin isolated (`same-origin` with `Cross-Origin-Embedder-Policy`,
+for `SharedArrayBuffer`) can't relax it: open the sign-in from a page of your
+own that isn't isolated, such as your account page, let it send the token to
+your server, and send the person back once your session is set. Under a Content
+Security Policy the popup needs no orangecheck origin in `connect-src` or
+`frame-src`: it opens a window and takes one message from it. Only `script-src`
+must allow wherever you serve the module.
 
 Your server keeps the token in an httpOnly cookie, out of reach of your page's
-scripts:
+scripts. The route reads the token only from the `Authorization` header, and
+signs the person out on `DELETE`:
 
 ```ts
 // Next.js Pages · pages/api/auth/session.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { checkOcToken } from '@orangecheck/me-client/server';
+import { checkOcToken, revokeToken } from '@orangecheck/me-client/server';
+
+const ATTRS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
 export default async function session(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
+    if (req.method === 'DELETE') {
+        // Sign-out: clear the cookie, then end the token at orangecheck too.
+        const token = req.cookies.oc_session;
+        res.setHeader('Set-Cookie', `oc_session=; ${ATTRS}; Max-Age=0`);
+        try {
+            if (token) await revokeToken(token);
+        } catch {
+            // Signed out here either way; the token still expires on its own.
+        }
+        return res.status(204).end();
+    }
     if (req.method !== 'POST') return res.status(405).end();
-    const token = String(req.body?.token ?? '');
+    const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
     const checked = await checkOcToken(token, {
         audience: 'https://yourapp.example',
     });
@@ -113,47 +181,159 @@ export default async function session(
     if (checked.status !== 'valid') {
         return res.status(401).json({ ok: false, reason: checked.reason });
     }
-    const s = checked.session;
-    const maxAge = (s.exp ?? 0) - Math.floor(Date.now() / 1000);
+    const maxAge = (checked.session.exp ?? 0) - Math.floor(Date.now() / 1000);
     res.setHeader(
         'Set-Cookie',
-        `oc_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`
+        `oc_session=${token}; ${ATTRS}; Max-Age=${maxAge}`
     );
     res.status(200).json({ ok: true });
 }
 ```
 
-On Express or Hono it is the same three moves: check with `checkOcToken`, set
-the cookie, answer `ok`. A 503 means ochk.io's keys could not be read, not a bad
-token, so the page can try again. A 401 with `reason: 'audience'` (me-client
-0.63.0 or later) means the token is genuine but was made for another site: set
-`audience` to your site's origin exactly, `https://` and any port included.
-`checkOcToken` checks the token, not who can sign in (step 4): the wrapper in
-step 3 applies that on every request that reads the cookie. If your own session
-replaces the token, run the exchange inside the wrapper instead
+The Next.js App Router, Express and Hono make the same three moves: read the
+token from the header, check it with `checkOcToken`, set the cookie.
+
+```ts
+// Next.js App Router · app/api/auth/session/route.ts
+import { checkOcToken } from '@orangecheck/me-client/server';
+import { NextResponse } from 'next/server';
+
+export async function POST(req: Request) {
+    const auth = req.headers.get('authorization') ?? '';
+    const token = auth.replace(/^Bearer\s+/i, '');
+    const checked = await checkOcToken(token, {
+        audience: 'https://yourapp.example',
+    });
+    if (checked.status === 'unavailable') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 503 }
+        );
+    }
+    if (checked.status !== 'valid') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 401 }
+        );
+    }
+    const maxAge = (checked.session.exp ?? 0) - Math.floor(Date.now() / 1000);
+    const res = NextResponse.json({ ok: true });
+    res.cookies.set('oc_session', token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge,
+    });
+    return res;
+}
+```
+
+```ts
+// Express
+import { checkOcToken } from '@orangecheck/me-client/server';
+import express from 'express';
+
+const app = express();
+
+app.post('/api/auth/session', async (req, res) => {
+    const token = (req.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const checked = await checkOcToken(token, {
+        audience: 'https://yourapp.example',
+    });
+    if (checked.status === 'unavailable') {
+        return res.status(503).json({ ok: false, reason: checked.reason });
+    }
+    if (checked.status !== 'valid') {
+        return res.status(401).json({ ok: false, reason: checked.reason });
+    }
+    const maxAge = (checked.session.exp ?? 0) - Math.floor(Date.now() / 1000);
+    res.cookie('oc_session', token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: maxAge * 1000, // Express counts milliseconds
+    });
+    res.json({ ok: true });
+});
+```
+
+```ts
+// Hono, Bun, Deno
+import { checkOcToken } from '@orangecheck/me-client/server';
+import { Hono } from 'hono';
+import { setCookie } from 'hono/cookie';
+
+const app = new Hono();
+
+app.post('/api/auth/session', async (c) => {
+    const token = (c.req.header('authorization') ?? '').replace(
+        /^Bearer\s+/i,
+        ''
+    );
+    const checked = await checkOcToken(token, {
+        audience: 'https://yourapp.example',
+    });
+    if (checked.status === 'unavailable') {
+        return c.json({ ok: false, reason: checked.reason }, 503);
+    }
+    if (checked.status !== 'valid') {
+        return c.json({ ok: false, reason: checked.reason }, 401);
+    }
+    const maxAge = (checked.session.exp ?? 0) - Math.floor(Date.now() / 1000);
+    setCookie(c, 'oc_session', token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+        path: '/',
+        maxAge,
+    });
+    return c.json({ ok: true });
+});
+```
+
+Another site can't send a token to this route: a request from another origin
+that carries an `Authorization` header needs a CORS grant you never give. A 503
+means ochk.io's keys could not be read, not a bad token, so the page can try
+again. A 401 with `reason: 'audience'` (me-client 0.63.0 or later) means the
+token is genuine but was made for another site: set `audience` to your site's
+origin exactly, `https://` and any port included. `checkOcToken` checks the
+token, not who can sign in (step 4): step 3 applies that on every request that
+reads the cookie. If your own session replaces the token, run the exchange
+inside the wrapper instead
 ([if your own session replaces the token](https://ochk.io/docs/me/sdk#if-your-own-session-replaces-the-token)).
-A backend in Python or another language checks the token itself: see
+A Python backend uses the `orangecheck` package:
+[a sign-in route in FastAPI](https://ochk.io/docs/sdk/python#sign-in-fastapi). A backend in another
+language checks the token itself: see
 [verify without the SDK](https://ochk.io/docs/me/sdk#verify-without-the-sdk).
 
 The token lasts as long as the person's ochk.io session, 30 days at most, and is
-never refreshed: when it expires, they sign in again. To sign someone out, clear
-the cookie and [end the token](https://ochk.io/docs/me/sdk#ending-a-session), so orangecheck refuses
-it too. Clearing the cookie is what signs them out of your site at once. Signing
-out of ochk.io does not sign them out of your site. Once your server has your
-project key and signing secret, its list of ended sessions carries each token
-ended at your origin and every session someone ended everywhere, and your server
-refuses either within about two minutes while it can read that list (see
+never refreshed: when it expires, they sign in again. To sign someone out, send
+`fetch('/api/auth/session', { method: 'DELETE' })`. The route clears the cookie,
+which is what signs them out of your site at once, then ends the token with
+[`revokeToken`](https://ochk.io/docs/me/sdk#ending-a-session), so orangecheck refuses it too. If
+that call fails, they are still signed out of your site. On the App Router,
+Express or Hono it is the same: read the `oc_session` cookie, clear it, then end
+that token. Signing out of ochk.io does not sign them out of your site. Once
+your server has your project key and signing secret, its list of ended sessions
+carries each token ended at your origin and every session someone ended
+everywhere, and your server refuses either within about two minutes while it can
+read that list (see
 [when someone ends every session](https://ochk.io/docs/me/sdk#when-someone-ends-every-session)).
 
 `@orangecheck/auth-client` is for orangecheck's own sites; integrators use
 me-client. Its `<OcSignIn>` and `<OcSessionProvider>` work only on `*.ochk.io`
-and ochk.app, which share orangecheck's session. On your site, use the popup,
-and read your own session in React as [React](https://ochk.io/docs/me/sdk#react) shows.
+and ochk.app, which share orangecheck's session. On your site, use the button or
+the popup, and read your own session in React as [React](https://ochk.io/docs/me/sdk#react) shows.
 
 ### 3 · check the session on your server
 
 The wrapper, [`withOcAuth`](https://ochk.io/docs/sdk/me-client/server/functions/withOcAuth), reads
-the `oc_session` cookie from step 2.
+the `oc_session` cookie from step 2. It needs both values from step 1 in your
+server's environment: `OC_PROJECT_KEY`, passed as `projectKey`, and
+`OC_SIGNING_SECRET`, which it reads itself to fetch your list of ended sessions.
+Have your server refuse to start without either.
 
 ```ts
 // Next.js Pages · pages/api/auth/me.ts
@@ -175,6 +355,49 @@ export default withOcAuth(
         projectKey: process.env.OC_PROJECT_KEY!,
     }
 );
+```
+
+The Next.js App Router has no wrapper. There,
+[`checkOcSession`](https://ochk.io/docs/sdk/me-client/server/functions/checkOcSession) reads the
+cookie, [`checkSignInRule`](https://ochk.io/docs/sdk/me-client/server/functions/checkSignInRule)
+applies who can sign in, and the route sets the cache headers the wrappers set:
+
+```ts
+// Next.js App Router · app/api/auth/me/route.ts
+import { checkOcSession, checkSignInRule } from '@orangecheck/me-client/server';
+import { NextResponse } from 'next/server';
+
+const headers = {
+    'Cache-Control': 'no-store, private',
+    Vary: 'Cookie, Authorization',
+};
+
+export async function GET(req: Request) {
+    const checked = await checkOcSession(req.headers, {
+        audience: 'https://yourapp.example',
+        method: req.method,
+    });
+    if (checked.status === 'unavailable') {
+        return NextResponse.json(
+            { ok: false, reason: checked.reason },
+            { status: 503, headers }
+        );
+    }
+    if (checked.status !== 'signed_in') {
+        return NextResponse.json({ ok: false }, { status: 401, headers });
+    }
+    const rule = await checkSignInRule(checked.session, {
+        projectKey: process.env.OC_PROJECT_KEY!,
+    });
+    if (!rule.ok) {
+        return NextResponse.json(rule.body, { status: rule.status, headers });
+    }
+    const { sub, did_oc } = checked.session;
+    return NextResponse.json(
+        { ok: true, account: { id: sub, did_oc } },
+        { headers }
+    );
+}
 ```
 
 Express:
@@ -227,6 +450,9 @@ app.get('/api/auth/me', (c) => {
 });
 ```
 
+Every `/api/auth/me` here answers `{ ok: true, account: { id, did_oc } }`, the
+shape [React](https://ochk.io/docs/me/sdk#react)'s `SessionProvider` reads.
+
 `audience` is the origin of the page that opened the popup, exactly: your site's
 origin, or `http://localhost:5173` while you develop, never your API's origin. A
 token issued to any other origin is refused. `projectKey` makes the wrapper
@@ -253,47 +479,65 @@ coin: [Who can sign in](https://ochk.io/docs/me/require-bond).
 
 That is sign-in. It costs nothing, in test mode or live.
 
-### 5 · check it before real people sign in
+### 5 · verify your domain
 
-Each line is a way an integration has gone wrong, with why it matters.
+Verify the domain you named in step 1. Until it is **verified**, the list of
+ended sessions isn't served for it, so once your server holds both values from
+step 1, writes from signed-in people answer `503 revocations_unavailable`. Your
+project shows the token to use. To verify your domain, add either record, then
+check it from your project:
 
-**The token**
+```text
+# DNS TXT at yourapp.example (apex)
+oc-verify=<token>
 
-- [ ] No script ever holds it: not in `localStorage`, not in `sessionStorage`.
-      _Any script on the page could read it._
+# OR a meta tag in <head> at https://yourapp.example/
+<meta name="oc-domain-verify" content="<token>" />
+```
+
+The check reads the HTML your server sends for `https://yourapp.example/`. A
+single-page app must put the tag in its static `index.html`: one added by
+JavaScript after load is never seen.
+
+Once it is verified, your list of ended sessions is served for the domain and
+every subdomain of it, so "sign out everywhere" reaches your site, and writes go
+on. For a project that only signs people in, verifying changes nothing else: no
+events, no charges, and sign-in works the same before and after.
+
+Going live is for paying your users and for native sign-in. A project that pays
+nobody can go live once its domain is verified, from the **Test or live** card
+on its Overview. A project that pays goes live as the last step of paying your
+users ([go live](https://ochk.io/docs/me/quickstart#5--go-live)).
+
+### check it before real people sign in
+
+Each line is a way an integration has gone wrong, with why it matters. The first
+group is for every site. The others are for a site whose own session replaces
+the token, and for one that keeps its own accounts.
+
+**Every site**
+
+- [ ] No script ever holds the token: not in `localStorage`, not in
+      `sessionStorage`. _Any script on the page could read it._
+- [ ] Your page sends the token to your server only in the `Authorization`
+      header, and your session route reads it only from there. _Another site
+      can't send that header to your route without a CORS grant you never give._
 - [ ] Your server verifies it with your exact origin as `audience`. _A token
       made for another site must not sign anyone in here._
-- [ ] If your site has its own sessions (yours, or a provider's such as Supabase
-      or Auth0), the token is spent once and never stored: your session takes
-      over. Otherwise keep it in an httpOnly cookie, as in step 2. _A stored
-      token is a 30-day credential you didn't need to keep._ When your session
-      takes over:
-    - [ ] the token's `jti` is spent in a store all your servers share, until
-          `exp` (`spendOnce` / `spend_once`). _A token replayed to another
-          instance must not sign in twice._
-    - [ ] its `rh`, `aud` and `iat` go with your session on the server, before
-          you hand the session out, never in a second call from the browser.
-          _The browser could bind another token's handle, or none._
-    - [ ] the exchange applies who can sign in (inside `withOcAuth`, or with the
-          rule read as [who can sign in](https://ochk.io/docs/me/require-bond) says) and waits while
-          the list of ended sessions can't be read. _`verifyOcToken` alone lets
-          in an account below your floor._
-    - [ ] the token is ended right after the exchange. _You don't keep it, so
-          sign-out can't end it later._
-    - [ ] each later check of that session asks the list with its `rh`, `aud`
-          and `iat` only, never the `jti`. _Ending the token put its `jti` on
-          your list, so a check that names it ends your own session._
-
-**Ending sessions**
-([when someone ends every session](https://ochk.io/docs/me/sdk#when-someone-ends-every-session))
-
+- [ ] If your site answers at both `www` and the apex, those are two audiences:
+      `audience` lists both origins, or one host redirects to the other before
+      anyone signs in. _A token made at `www` is refused at the apex, and the
+      other way round._
+- [ ] Unless your own session replaces it, the token is kept in an httpOnly
+      cookie, as in step 2. _No script can read it there._
 - [ ] Signing out clears your session and, where the token is your session,
       [ends the token](https://ochk.io/docs/me/sdk#ending-a-session). _Otherwise orangecheck goes on
       accepting the token until it expires; once ended, your own server refuses
       it within about two minutes too, while it can read the list._
 - [ ] Your server has `OC_PROJECT_KEY` and `OC_SIGNING_SECRET`, refuses to start
-      without either, and your domain is verified. _Without them, "sign out
-      everywhere" never reaches your site._
+      without either, and your domain is verified (step 5). _Without them, "sign
+      out everywhere" never reaches your site; with them and no verified domain,
+      your writes wait._
 - [ ] A session someone ended everywhere is refused within about two minutes
       while your server can read the list, and a token without `rh` is refused:
       me-client 0.40.0 and `orangecheck` 3.0.0 do this unless you pass
@@ -308,7 +552,31 @@ Each line is a way an integration has gone wrong, with why it matters.
       breaks, only orangecheck sessions are affected. _A failure on our side or
       yours must not lock out your other logins, or let ended sessions write._
 
-**Your own accounts** ([your own accounts](https://ochk.io/docs/me/sdk#your-own-accounts))
+**If your own session replaces the token**
+([how](https://ochk.io/docs/me/sdk#if-your-own-session-replaces-the-token))
+
+Your site has its own sessions (yours, or a provider's such as Supabase or
+Auth0), so the token is spent once and never stored.
+
+- [ ] The token's `jti` is spent in a store all your servers share, until `exp`
+      (`spendOnce` / `spend_once`). _A token replayed to another instance must
+      not sign in twice._
+- [ ] Its `rh`, `aud` and `iat` go with your session on the server, before you
+      hand the session out, never in a second call from the browser. _The
+      browser could bind another token's handle, or none._
+- [ ] The exchange applies who can sign in (inside `withOcAuth`, or with the
+      rule read as [who can sign in](https://ochk.io/docs/me/require-bond) says) and waits while the
+      list of ended sessions can't be read. _`verifyOcToken` alone lets in an
+      account below your floor._
+- [ ] The token is ended right after the exchange. _You don't keep it, so
+      sign-out can't end it later. A stored token is a 30-day credential you
+      didn't need to keep._
+- [ ] Each later check of that session asks the list with its `rh`, `aud` and
+      `iat` only, never the `jti` or `sub`. _Ending the token put its `jti` on
+      your list, so a check that names it ends your own session._
+
+**If you keep your own accounts**
+([your own accounts](https://ochk.io/docs/me/sdk#your-own-accounts))
 
 - [ ] A first sign-in creates a new user with a random id and a row keyed by
       `did_oc`; nothing finds a user by an identifier derived from the did.
@@ -323,7 +591,8 @@ Each line is a way an integration has gone wrong, with why it matters.
 - [ ] One did per account, enforced by the database. _Code checks race; a unique
       key doesn't._
 
-**Linking and unlinking** ([linking](https://ochk.io/docs/me/sdk#your-own-accounts))
+**If you link orangecheck to accounts with their own login**
+([linking](https://ochk.io/docs/me/sdk#your-own-accounts))
 
 - [ ] Link and unlink each ask for a sign-in with your own login from the last
       five minutes, never one the did itself started, on accounts that have
@@ -346,10 +615,10 @@ default), **Always**, or **Promos**, each a named stretch with a start and an
 end. Outside a pay period an event earns nothing, costs nothing and leaves no
 record, so on a live project sending events from code that runs all the time is
 safe. A test project is stricter: it records events only for you, its owner. An
-event for anyone else throws `MeClientError` with `status` 403 and `errorCode`
-`earner_not_project_owner`, paying or not, and records nothing, so try events
-signed in as yourself, or catch that error, until you go live. Details:
-[Paying your users](https://ochk.io/docs/me/paying-users).
+event for anyone else rejects with a `MeClientError` carrying `status` 403 and
+`errorCode` `earner_not_project_owner`, paying or not, and records nothing, so
+try events signed in as yourself, or catch that error, until you go live.
+Details: [Paying your users](https://ochk.io/docs/me/paying-users).
 
 ### 2 · what each event earns
 
@@ -394,7 +663,7 @@ const res = await oc.event.fire({
 });
 if (!res.earned) {
     // res.reason 'not_paying': not paying now, so no event was recorded or charged.
-    // 'not_billed': recorded and charged nothing, as a test project's is.
+    // 'not_billed': recorded, and it paid nobody. A test project's event never earns.
 }
 ```
 
@@ -422,32 +691,27 @@ open. It records whether or not you are paying now. Nobody is paid.
 
 ### 5 · go live
 
-Live mode needs three things, and your project shows each one:
+Live mode needs your domain verified ([sign-in step 5](https://ochk.io/docs/me/quickstart#5--verify-your-domain)
+says how). A project that pays also needs its balance funded and settlement
+open. Your project shows each one:
 
 ```text
 ✓ domain verified
-✓ balance funded
-· settlement open
+✓ balance funded      (only when paying)
+· settlement open     (only when paying)
 ```
+
+The switch is the **Test or live** card. A project that pays nobody has it on
+its Overview, right after **Sign people in**; a project that pays has it as the
+last step of **Pay your users**. The **Paying** tab shows it too. Going live
+keeps your project key and secrets the same, and you can return to test mode at
+any time.
 
 Paying is in testing: settlement is not open for any project yet, so no real
-sats move. Until it opens, no event is signed or timestamped: orangecheck signs
-and timestamps only an event that paid, and never a test event. Your project's
-page shows when that changes.
-
-To verify your domain, add either record, then check it from your project:
-
-```text
-# DNS TXT at yourapp.example (apex)
-oc-verify=<token>
-
-# OR a meta tag in <head> at https://yourapp.example/
-<meta name="oc-domain-verify" content="<token>" />
-```
-
-The check reads the HTML your server sends for `https://yourapp.example/`. A
-single-page app must put the tag in its static `index.html`: one added by
-JavaScript after load is never seen.
+sats move. A project that pays nobody can go live now, and a live project starts
+paying people once settlement opens. Until it opens, no event is signed or
+timestamped: orangecheck signs and timestamps only an event that paid, and never
+a test event. Your project's page shows when that changes.
 
 ## See it working
 

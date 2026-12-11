@@ -87,6 +87,7 @@ describe('the server over MCP', () => {
         const msg = (p.messages[0]!.content as { text: string }).text;
         expect(msg).toContain('Call integration_guide with stack "express"');
         expect(msg).toContain('run check_setup on https://yourapp.example');
+        expect(msg).toContain('as OC_PROJECT_KEY, and its signing secret, from its Keys & webhooks tab, as OC_SIGNING_SECRET.');
     });
 
     it('explains, as a tool error, when the docs are down', async () => {

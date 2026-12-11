@@ -155,7 +155,7 @@ export function formatProject(r: ProjectReport): string {
         out.push(`- Name: ${i.display_name}`);
         out.push(`- Domain: ${i.domain}`);
         out.push(
-            `- Domain verified: ${i.verified ? 'yes' : 'no. Until it is, the list of ended sessions is refused for it and the SDKs refuse writes from signed-in sessions (https://ochk.io/docs/me/quickstart#1--create-a-project).'}`
+            `- Domain verified: ${i.verified ? 'yes' : 'no. Until it is, writes from signed-in people answer 503 revocations_unavailable once your server holds OC_PROJECT_KEY and OC_SIGNING_SECRET; sign-in and reads work (https://ochk.io/docs/me/quickstart#5--verify-your-domain).'}`
         );
         out.push(`- Frozen: ${i.frozen ? 'yes. A frozen project signs nobody in.' : 'no'}`);
         if (i.moved_from) out.push(`- Moved from: ${i.moved_from.domain} (until ${i.moved_from.at})`);
