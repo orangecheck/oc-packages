@@ -284,15 +284,15 @@ jobs:
             # pledge-core. Without this step the test gracefully no-ops on CI
             # (silent conformance gap); with it, every PR exercises the
             # cross-impl byte-equality property end-to-end.
-            - name: Checkout oc-lock-protocol (for lock-core conformance)
-              if: matrix.pkg == 'lock-core'
+            - name: Checkout oc-lock-protocol (for lock-core conformance and lock-device's vector copies)
+              if: matrix.pkg == 'lock-core' || matrix.pkg == 'lock-device'
               uses: actions/checkout@v5
               with:
                   repository: orangecheck/oc-lock-protocol
                   path: .oc-lock-protocol
 
             - name: Set OC_LOCK_VECTORS_DIR for conformance test
-              if: matrix.pkg == 'lock-core'
+              if: matrix.pkg == 'lock-core' || matrix.pkg == 'lock-device'
               run: echo "OC_LOCK_VECTORS_DIR=$GITHUB_WORKSPACE/.oc-lock-protocol/test-vectors" >> "$GITHUB_ENV"
               working-directory: ${{ github.workspace }}
 
