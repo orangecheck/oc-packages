@@ -57,6 +57,14 @@ VerifyBondResult = Union[VerifyBondOk, VerifyBondErr]
 LinkedNow = Callable[[str, str], bool]
 
 
+def _is_linked(linked_now: LinkedNow, wallet: str, swearer: str) -> bool:
+    # A read that failed has not read wallet links, and SPEC §8 takes that as no link.
+    try:
+        return linked_now(wallet, swearer) is True
+    except Exception:
+        return False
+
+
 def _err(code: Any, message: str) -> VerifyBondErr:
     return VerifyBondErr(ok=False, code=code, message=message)
 
@@ -78,10 +86,10 @@ def verify_bond(
     ``linked_now(wallet, swearer)`` is SPEC §8's optional step, asked only
     when the attestation's address is not the swearer's. Return ``True`` only
     when OC Attest KEY-HOLDER.md §8.1 accepts the wallet's link to the swearer
-    as of your own clock, not ``now``; any other answer is no link. A
-    ``linked_now`` that raises is not caught. Without it, any address other
-    than the swearer's fails with ``E_BOND_ADDRESS_MISMATCH``, which is
-    conformant.
+    as of your own clock, not ``now``; any other answer is no link, and so is
+    an exception it raises, as in pledge-core and agent-core. Without it, any
+    address other than the swearer's fails with ``E_BOND_ADDRESS_MISMATCH``,
+    which is conformant.
     """
     bond = pledge["bond"]
     # A floor that is not a whole number cannot be shown to be met (int() would read "5" or Arabic-Indic digits).
@@ -97,7 +105,7 @@ def verify_bond(
 
     swearer_address: str = pledge["swearer"]["address"]
     if attestation.address != swearer_address and not (
-        linked_now is not None and linked_now(attestation.address, swearer_address) is True
+        linked_now is not None and _is_linked(linked_now, attestation.address, swearer_address)
     ):
         return _err(
             "E_BOND_ADDRESS_MISMATCH",

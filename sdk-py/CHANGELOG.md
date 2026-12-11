@@ -14,8 +14,8 @@ All notable changes to the **`orangecheck`** Python package. Follows
   returns `True`: the wallet's link to the swearer under OC Attest
   KEY-HOLDER.md §8.1 is accepted as of the verifier's clock. Any other answer
   is no link, and the result stays `E_BOND_ADDRESS_MISMATCH`. It is not asked
-  when the address is the swearer's, and an exception it raises is not caught.
-  Without it, nothing changes.
+  when the address is the swearer's, and an exception it raises counts as no
+  link, as in pledge-core and agent-core. Without it, nothing changes.
 - The pledge conformance tests read each vector's `wallet_link_check` block
   (v65, v66) and check its `expected` with `linked_now` answering from the
   block's verdict.

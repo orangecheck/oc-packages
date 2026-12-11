@@ -61,9 +61,21 @@ def test_it_is_not_asked_when_the_attestation_is_the_swearers_own() -> None:
     assert asked == []
 
 
-def test_a_linked_now_that_raises_is_not_caught() -> None:
+def test_a_linked_now_that_raises_is_no_link() -> None:
     def linked_now(wallet: str, swearer: str) -> bool:
         raise RuntimeError("relay read failed")
 
-    with pytest.raises(RuntimeError, match="relay read failed"):
+    r = verify_bond(pledge=_pledge(), now=NOW, attestation=_at(), linked_now=linked_now)
+    assert r.ok is False and r.code == "E_BOND_ADDRESS_MISMATCH"
+    assert r.message == (
+        f"attestation.address ({WALLET}) != pledge.swearer.address ({SWEARER}),"
+        " and is not a wallet linked to it now"
+    )
+
+
+def test_an_interrupt_in_linked_now_is_not_an_answer() -> None:
+    def linked_now(wallet: str, swearer: str) -> bool:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
         verify_bond(pledge=_pledge(), now=NOW, attestation=_at(), linked_now=linked_now)
