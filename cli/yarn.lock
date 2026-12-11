@@ -293,7 +293,7 @@
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
-"@orangecheck/nostr-core@^0.9.0", "@orangecheck/nostr-core@^0.9.1":
+"@orangecheck/nostr-core@^0.9.1":
   version "0.9.3"
   resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
   integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
