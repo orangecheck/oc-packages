@@ -334,13 +334,20 @@ function revocationFor(
         );
     }
     const check = sessionChecks.get(key)!;
-    const production = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
-    if (!check && !warnedUnchecked && production) {
+    // With no `process` there is no NODE_ENV to wait for, and no OC_SIGNING_SECRET either.
+    const noProcess = typeof process === 'undefined';
+    if (!check && !warnedUnchecked && (noProcess || process.env?.NODE_ENV === 'production')) {
         warnedUnchecked = true;
         console.warn(
-            '[@orangecheck/me-client] sessions are checked by signature only, so one the person ended ' +
-                'everywhere stays valid here until it expires. Set OC_PROJECT_KEY and OC_SIGNING_SECRET ' +
-                'to refuse it.'
+            noProcess
+                ? '[@orangecheck/me-client] this runtime has no `process`, so OC_PROJECT_KEY and ' +
+                      'OC_SIGNING_SECRET cannot be read and sessions are checked by signature only: one the ' +
+                      'person ended everywhere stays valid here until it expires. On Cloudflare Workers, turn ' +
+                      'on Node.js compatibility (see the README\'s Workers note), or pass `revocation: false` ' +
+                      'to read sessions by signature alone.'
+                : '[@orangecheck/me-client] sessions are checked by signature only, so one the person ended ' +
+                      'everywhere stays valid here until it expires. Set OC_PROJECT_KEY and OC_SIGNING_SECRET ' +
+                      'to refuse it.'
         );
     }
     return check;
