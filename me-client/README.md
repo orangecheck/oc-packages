@@ -60,8 +60,7 @@ if (result) {
     // in an httpOnly cookie, out of reach of your page's scripts.
     await fetch('/api/auth/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: result.token }),
+        headers: { Authorization: `Bearer ${result.token}` },
     });
 }
 ```
@@ -71,8 +70,12 @@ if (result) {
 import { verifyOcToken } from '@orangecheck/me-client/server';
 
 export default async function session(req, res) {
-    const token = String(req.body?.token ?? '');
-    const s = await verifyOcToken(token, { audience: 'https://your-site.example' });
+    // Only the header: a cookie already present must not be re-issued.
+    const token = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+    // Audience from config, never the request: OC_AUDIENCE=http://localhost:3000 locally.
+    const s = await verifyOcToken(token, {
+        audience: process.env.OC_AUDIENCE || 'https://your-site.example',
+    });
     if (!s) return res.status(401).json({ ok: false });
     const maxAge = (s.exp ?? 0) - Math.floor(Date.now() / 1000);
     res.setHeader('Set-Cookie', `oc_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
@@ -88,7 +91,7 @@ export default withOcAuth(
     async (req, res) => {
         res.status(200).json({ did_oc: req.ocSession!.did_oc });
     },
-    { required: true, audience: 'https://your-site.example' }
+    { required: true, audience: process.env.OC_AUDIENCE || 'https://your-site.example' }
 );
 ```
 
@@ -100,7 +103,7 @@ Nobody needs a bond to sign in. To let in only backed accounts, set the floor in
 
 ```ts
 export default withOcAuth(handler, {
-    audience: 'https://your-site.example',
+    audience: process.env.OC_AUDIENCE || 'https://your-site.example',
     projectKey: 'pk_live_yourapp', // reads the floor you set; change it there, not here
 });
 ```
@@ -112,7 +115,9 @@ Or set it in code with `requireBond: { minSats: 100_000, minDays: 30, maxAgeSecs
 ```ts
 import { checkSignInRule, verifyOcToken } from '@orangecheck/me-client/server';
 
-const session = await verifyOcToken(token, { audience: 'https://your-site.example' });
+const session = await verifyOcToken(token, {
+    audience: process.env.OC_AUDIENCE || 'https://your-site.example',
+});
 if (!session) return res.status(401).json({ ok: false });
 const checked = await checkSignInRule(session, { projectKey: process.env.OC_PROJECT_KEY! });
 if (!checked.ok) return res.status(checked.status).json(checked.body);
@@ -251,7 +256,7 @@ export default withOcAuth(async (req, res) => {
 });
 ```
 
-Pass `{ required: true }` to short-circuit unauthenticated requests with a 401 before your handler runs, and `audience` (your origin) to verify cross-domain tokens.
+Pass `{ required: true }` to short-circuit unauthenticated requests with a 401 before your handler runs, and `audience` (your origin) to verify cross-domain tokens. Read the audience from your server's config, never from the request's Origin or Host; on localhost set `OC_AUDIENCE=http://localhost:3000`.
 
 ### Express
 
@@ -304,7 +309,7 @@ const out = await exchangeNativeCode(
         code,
         codeVerifier,
         redirectUri, // exactly as the app sent it: http://127.0.0.1:<port>/<path>
-        audience: 'https://your-site.example', // your verified domain, or your test project's dev origin
+        audience: process.env.OC_AUDIENCE || 'https://your-site.example', // your verified domain, or your test project's dev origin
     },
     { projectKey: process.env.OC_PROJECT_KEY } // your own key, from your config, never from the request
 );
@@ -402,8 +407,7 @@ button.addEventListener('click', async () => {
     // localStorage: any script on the page could read it there.
     const r = await fetch('/api/auth/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: result.token }),
+        headers: { Authorization: `Bearer ${result.token}` },
     });
     if (r.ok) location.assign('/dashboard');
 });
@@ -437,7 +441,7 @@ examples: [ochk.io/docs/integration/sign-in-button](https://ochk.io/docs/integra
     import { enhanceSignInButton, OUTCOME_COPY } from '/vendor/oc-sign-in.mjs'; // dist/button.mjs, copied
     enhanceSignInButton(document.querySelector('[data-oc-sign-in]'), {
         onSignedIn: async ({ token }) => {
-            const r = await fetch('/api/auth/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+            const r = await fetch('/api/auth/session', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
             if (r.ok) location.assign('/dashboard');
         },
         onOutcome: (o) => { if (o.status !== 'signed_in' && o.status !== 'aborted') showNote(OUTCOME_COPY[o.status]); },

@@ -20,6 +20,15 @@ this file tracks the package's TS / Node / runtime API surface.
   `same-origin-allow-popups`, with a link to the quickstart's popup step. The
   outcome is unchanged. The function's comment says the same.
 
+### Changed
+
+- The README and the `checkSignInRule` and `withOcAuth` examples read the
+  audience from `process.env.OC_AUDIENCE`, with your domain when it is unset,
+  never from the request's Origin or Host. On localhost, set
+  `OC_AUDIENCE=http://localhost:3000`, the origin a local page's token is
+  bound to. The README's session route takes the token from the Authorization
+  header only, as the browser example now sends it.
+
 ## [0.71.0] — 2026-12-09
 
 ### Added
