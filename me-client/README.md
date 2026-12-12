@@ -289,7 +289,7 @@ app.get('/api/me', (c) => {
 });
 ```
 
-On Cloudflare Workers, `process.env` holds `OC_AUDIENCE` only with a compatibility date from 2026-08-04, or the `nodejs_compat` flag with a date from 2025-04-01.
+On Cloudflare Workers, `process.env` holds `OC_AUDIENCE`, `OC_PROJECT_KEY` and `OC_SIGNING_SECRET` only with a compatibility date from 2026-08-04, or the `nodejs_compat` flag with a date from 2025-04-01. Without the last two, a session the person ended everywhere stays valid on your site until it expires.
 
 `getOcSession(headers)` is the framework-agnostic primitive: pass a Web `Headers` object or a plain `{ cookie, authorization }` object. Cookie auth (family `*.ochk.io`) and Bearer auth (cross-domain) are handled identically.
 
