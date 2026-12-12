@@ -23,6 +23,10 @@ and [Semantic Versioning](https://semver.org/).
   domain says what waits on it: once your server holds `OC_PROJECT_KEY` and
   `OC_SIGNING_SECRET`, writes from signed-in people answer
   `503 revocations_unavailable`; sign-in and reads work.
+- `get_project_config` and `check_setup` name the key's prefix and no longer
+  read the project's mode from it: a project keeps its key when it goes live
+  or back to test. Its Overview on ochk.app says which mode it is in, and so
+  does `get_project` when this server is signed in.
 - `read_doc` follows the two ids the quickstart keeps for links already
   shipped, `#2--add-the-sign-in-popup` and
   `#5--check-it-before-real-people-sign-in`, to the sections they now name.

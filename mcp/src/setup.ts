@@ -260,12 +260,9 @@ function projectFindings(p: ProjectReport, host: string): Finding[] {
         );
     }
     out.push({
-        check: 'Project mode',
+        check: 'Project key',
         verdict: 'info',
-        detail:
-            p.mode === 'test'
-                ? 'Test project (pk_test_). It records events only for you, its owner: an event for anyone else throws earner_not_project_owner.'
-                : 'Live project (pk_live_).',
+        detail: `The key starts ${p.keyPrefix}. A project keeps its key when it goes live or back to test, so the prefix does not say which mode it is in now: its Overview on ochk.app does. While it is in test it records events only for you, its owner: an event for anyone else throws earner_not_project_owner.`,
         docs: `${QUICKSTART}#1--when-you-pay`,
     });
     if (p.signIn.ok && p.signIn.data) {
