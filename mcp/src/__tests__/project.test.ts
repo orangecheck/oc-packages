@@ -7,7 +7,7 @@ describe('readProject', () => {
     it('reads all four public endpoints of a real project', async () => {
         const r = await readProject(replay().fetch, FIXTURE_KEY);
         expect(r.unknown).toBe(false);
-        expect(r.mode).toBe('test');
+        expect(r.keyPrefix).toBe('pk_test_');
         expect(r.identity.data).toEqual({
             display_name: 'oc-onboarding-examples live smoke',
             domain: 'oc-onboarding-examples.vercel.app',
@@ -20,6 +20,8 @@ describe('readProject', () => {
         expect(Object.keys(r.config.data!.config.events!)).toEqual(['account_creation', 'session_creation', 'payment_authorization']);
 
         const text = formatProject(r);
+        expect(text).toContain('Key: pk_test_. A project keeps its key when it goes live or back to test');
+        expect(text).not.toMatch(/Mode: (test|live)/);
         expect(text).toContain('- Domain: oc-onboarding-examples.vercel.app');
         expect(text).toContain('- Domain verified: yes');
         expect(text).toContain('Everyone: every orangecheck account (the default).');
@@ -32,6 +34,7 @@ describe('readProject', () => {
         const r = await readProject(replay().fetch, UNKNOWN_KEY);
         expect(r.unknown).toBe(true);
         expect(formatProject(r)).toMatch(/^No project has the key pk_test_doesnotexist000: me\.ochk\.io answered 404 project_not_found\./);
+        expect(formatProject(r)).toContain('A key starts pk_test_ or pk_live_, from the mode its project was created in');
     });
 
     it('refuses something that is not a project key before asking anyone', async () => {

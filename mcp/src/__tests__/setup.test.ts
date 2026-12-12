@@ -27,9 +27,10 @@ describe('checkSetup on a real, working site', () => {
             'Content-Security-Policy': 'info',
             'Domain verification': 'pass',
             'Project domain': 'pass',
-            'Project mode': 'info',
+            'Project key': 'info',
             'Who can sign in': 'info',
         });
+        expect(byCheck(r.findings, 'Project key')[0]!.detail).toContain('The key starts pk_test_. A project keeps its key');
         expect(byCheck(r.findings, 'Domain verification')[0]!.detail).toBe(
             'me.ochk.io records oc-onboarding-examples.vercel.app as verified for this project.'
         );

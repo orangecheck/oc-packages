@@ -51,7 +51,8 @@ export interface PublishedConfig {
 
 export interface ProjectReport {
     projectKey: string;
-    mode: 'test' | 'live';
+    /** A project keeps its key when it goes live or back to test, so this is not its mode. */
+    keyPrefix: 'pk_test_' | 'pk_live_';
     identity: Part<Identity>;
     signIn: Part<{ require_bond: BondRule | null }>;
     native: Part<NativeSignIn>;
@@ -111,7 +112,7 @@ export async function readProject(fetchImpl: FetchLike, projectKey: string, meOr
     ]);
     const parts = [identity, signIn, native, config];
     const unknown = parts.every((p) => p.status === 404) || (identity.status === 404 && signIn.status === 404);
-    return { projectKey: key, mode: key.startsWith('pk_live_') ? 'live' : 'test', identity, signIn, native, config, unknown };
+    return { projectKey: key, keyPrefix: key.startsWith('pk_live_') ? 'pk_live_' : 'pk_test_', identity, signIn, native, config, unknown };
 }
 
 const describeBond = (rule: BondRule | null): string =>
@@ -139,14 +140,12 @@ export function formatProject(r: ProjectReport): string {
         return [
             `No project has the key ${r.projectKey}: me.ochk.io answered 404 project_not_found.`,
             '',
-            'Copy the key from your project at https://ochk.app/me/projects (its Keys & webhooks tab). Keys are pk_test_ for a test project and pk_live_ once it is live; a key from another account or a deleted project names nothing.',
+            'Copy the key from your project at https://ochk.app/me/projects (its Keys & webhooks tab). A key starts pk_test_ or pk_live_, from the mode its project was created in; a key from another account or a deleted project names nothing.',
         ].join('\n');
     }
     const out: string[] = [`# Project ${r.projectKey}`, ''];
     out.push(
-        r.mode === 'test'
-            ? 'Mode: test (pk_test_). A test project records events only for its owner; see https://ochk.io/docs/me/quickstart#1--when-you-pay.'
-            : 'Mode: live (pk_live_).'
+        `Key: ${r.keyPrefix}. A project keeps its key when it goes live or back to test, so the prefix does not say which mode it is in now: its Overview on ochk.app does, and so does get_project when this server is signed in. A test project records events only for its owner; see https://ochk.io/docs/me/quickstart#1--when-you-pay.`
     );
     out.push('');
     out.push('## Identity');

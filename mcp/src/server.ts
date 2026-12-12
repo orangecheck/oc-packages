@@ -295,7 +295,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
                             '',
                             `1. Call integration_guide with stack "${stack}" and follow its steps in order. Use its code blocks as they are, adapting only names, paths and the audience origin; cite the Source line for each file you write. If a step says an excerpt is missing, read that page with read_doc instead of guessing.`,
                             project_key
-                                ? `2. Call get_project_config with ${project_key} and check the project's domain, mode and who can sign in against what you build.`
+                                ? `2. Call get_project_config with ${project_key} and check the project's domain and who can sign in against what you build.`
                                 : '2. If there is no project yet, tell me to create one at https://ochk.app/me/projects/new and put its key in the server environment as OC_PROJECT_KEY, and its signing secret, from its Keys & webhooks tab, as OC_SIGNING_SECRET. Never put the signing secret in client code or in this conversation.',
                             '3. Look up anything else with search_docs and read_doc before writing it. Do not write orangecheck code from memory.',
                             site
