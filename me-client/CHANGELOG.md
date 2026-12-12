@@ -22,12 +22,14 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ### Changed
 
-- The README and the `checkSignInRule` and `withOcAuth` examples read the
-  audience from `process.env.OC_AUDIENCE`, with your domain when it is unset,
-  never from the request's Origin or Host. On localhost, set
-  `OC_AUDIENCE=http://localhost:3000`, the origin a local page's token is
-  bound to. The README's session route takes the token from the Authorization
-  header only, as the browser example now sends it.
+- The README and the `checkSignInRule`, `withOcAuth`, `ocAuthExpress` and
+  `ocAuthHono` examples read the audience from `process.env.OC_AUDIENCE`,
+  with your domain when it is unset, never from the request's Origin or Host.
+  On localhost, set `OC_AUDIENCE=http://localhost:3000`, the origin a local
+  page's token is bound to. The README's session route takes the token from
+  the Authorization header only, as the browser examples and the popup
+  entry's example now send it. The Hono section names the Workers setting
+  `process.env` needs.
 
 ## [0.71.0] — 2026-12-09
 
