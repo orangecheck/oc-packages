@@ -788,7 +788,8 @@ const SIGN_IN_RULE_OPTIONS: ReadonlySet<string> = new Set<keyof SignInRuleOption
  * that starts your session, where you hold the verified one. It also throws
  * on a missing rule or an option it does not read.
  *
- *   const session = await verifyOcToken(token, { audience: 'https://your-site.example' });
+ *   const audience = process.env.OC_AUDIENCE || 'https://your-site.example';
+ *   const session = await verifyOcToken(token, { audience });
  *   if (!session) return res.status(401).json({ ok: false });
  *   const checked = await checkSignInRule(session, { projectKey: process.env.OC_PROJECT_KEY! });
  *   if (!checked.ok) return res.status(checked.status).json(checked.body);
@@ -831,10 +832,12 @@ export async function checkSignInRule(
  *   export default withOcAuth(async (req, res) => {
  *     if (!req.ocSession) return res.status(401).json({ ok: false });
  *     res.status(200).json({ account: { address: req.ocSession.did_oc } });
- *   }, { required: true, audience: 'https://your-site.example' });
+ *   }, { required: true, audience: process.env.OC_AUDIENCE || 'https://your-site.example' });
  *
  * `audience` is your own origin. The sign-in popup issues each site a token
  * bound to it; a site on *.ochk.io that reads the family cookie omits it.
+ * Read it from your server's config, never from the request's Origin or Host;
+ * on localhost set OC_AUDIENCE to the address you open, like http://localhost:3000.
  *
  * `Cache-Control: no-store, private` and `Vary: Cookie, Authorization`
  * are set on every authenticated response — without them a cached 401
