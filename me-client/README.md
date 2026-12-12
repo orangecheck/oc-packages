@@ -265,7 +265,7 @@ import express from 'express';
 import { ocAuthExpress } from '@orangecheck/me-client/server';
 
 const app = express();
-app.use(ocAuthExpress());
+app.use(ocAuthExpress({ audience: process.env.OC_AUDIENCE || 'https://your-site.example' }));
 
 app.get('/api/profile', (req, res) => {
     if (!req.ocSession) return res.status(401).json({ error: 'sign in' });
@@ -280,7 +280,7 @@ import { Hono } from 'hono';
 import { ocAuthHono } from '@orangecheck/me-client/server';
 
 const app = new Hono();
-app.use('*', ocAuthHono());
+app.use('*', ocAuthHono({ audience: process.env.OC_AUDIENCE || 'https://your-site.example' }));
 
 app.get('/api/me', (c) => {
     const session = c.get('ocSession');
@@ -288,6 +288,8 @@ app.get('/api/me', (c) => {
     return c.json({ did_oc: session.did_oc });
 });
 ```
+
+On Cloudflare Workers, `process.env` holds `OC_AUDIENCE` only with a compatibility date from 2026-08-04, or the `nodejs_compat` flag with a date from 2025-04-01.
 
 `getOcSession(headers)` is the framework-agnostic primitive: pass a Web `Headers` object or a plain `{ cookie, authorization }` object. Cookie auth (family `*.ochk.io`) and Bearer auth (cross-domain) are handled identically.
 

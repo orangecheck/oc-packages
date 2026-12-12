@@ -21,8 +21,7 @@
  *       // Your server verifies it and keeps it in an httpOnly cookie.
  *       const r = await fetch('/api/auth/session', {
  *           method: 'POST',
- *           headers: { 'Content-Type': 'application/json' },
- *           body: JSON.stringify({ token: result.token }),
+ *           headers: { Authorization: `Bearer ${result.token}` },
  *       });
  *       if (r.ok) location.assign('/app');
  *   });

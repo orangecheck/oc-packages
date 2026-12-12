@@ -913,7 +913,7 @@ type ExpressNextLike = (err?: unknown) => void;
  *   import { ocAuthExpress } from '@orangecheck/me-client/server';
  *
  *   const app = express();
- *   app.use(ocAuthExpress());
+ *   app.use(ocAuthExpress({ audience: process.env.OC_AUDIENCE || 'https://your-site.example' }));
  *
  *   app.get('/api/profile', (req, res) => {
  *     if (!req.ocSession) return res.status(401).json({ error: 'sign in' });
@@ -973,7 +973,7 @@ type HonoNextLike = () => Promise<void>;
  *   import { ocAuthHono, type OcHonoEnv } from '@orangecheck/me-client/server';
  *
  *   const app = new Hono<OcHonoEnv>();
- *   app.use('*', ocAuthHono());
+ *   app.use('*', ocAuthHono({ audience: process.env.OC_AUDIENCE || 'https://your-site.example' }));
  *
  *   app.get('/api/profile', (c) => {
  *     const session = c.get('ocSession');
