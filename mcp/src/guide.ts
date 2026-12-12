@@ -7,9 +7,9 @@ export const STACKS = ['nextjs-pages', 'nextjs-app', 'express', 'hono', 'python'
 export type Stack = (typeof STACKS)[number];
 
 /** One block to copy: a code block containing `code`, a text block containing `text`, or the whole section. */
-type Pick = { code: string } | { text: string } | { all: true };
+export type Pick = { code: string } | { text: string } | { all: true };
 
-interface Excerpt {
+export interface Excerpt {
     page: string;
     section: string;
     picks: Pick[];
@@ -237,6 +237,9 @@ const RECIPES: Record<Stack, Recipe> = {
         ],
     },
 };
+
+/** Every excerpt any stack's guide copies. */
+export const guideExcerpts = (): Excerpt[] => Object.values(RECIPES).flatMap((r) => r.steps.flatMap((s) => s.excerpts));
 
 const flat = (s: string) => s.replace(/\s+/g, ' ');
 
