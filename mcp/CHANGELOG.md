@@ -7,7 +7,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.2.1] — 2026-12-11
+## [0.2.1] — 2026-12-12
 
 - `integration_guide` follows the docs quickstart's sign-in steps as they now
   read: create a project (its key and signing secret in your server's
