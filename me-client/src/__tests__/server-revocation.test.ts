@@ -237,6 +237,17 @@ describe('server helpers · sessions ended everywhere', () => {
         expect((await viaNext('GET', undefined, { revocation: false }))?.sub).toBe('acct-1');
         expect(feedCalls).toHaveLength(0);
     });
+
+    it('with no process, says nothing when revocation: false asks for signature alone', async () => {
+        ended[SITE] = { [`rh:${SITE}`]: ISSUED + 1 };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const jwt = await token();
+        expect((await withoutProcess(() => viaNext('POST', jwt, { revocation: false })))?.sub).toBe(
+            'acct-1'
+        );
+        expect(feedCalls).toHaveLength(0);
+        expect(warn).not.toHaveBeenCalled();
+    });
 });
 
 describe('server helpers · the list is read where meOrigin says', () => {
