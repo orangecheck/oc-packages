@@ -311,9 +311,10 @@ language checks the token itself: see
 The token lasts as long as the person's ochk.io session, 30 days at most, and is
 never refreshed: when it expires, they sign in again. To sign someone out, send
 `fetch('/api/auth/session', { method: 'DELETE' })`. The route clears the cookie,
-which is what signs them out of your site at once, then ends the token with
-[`revokeToken`](https://ochk.io/docs/me/sdk#ending-a-session), so orangecheck refuses it too. If
-that call fails, they are still signed out of your site. On the App Router,
+which signs them out of your site, then ends the token with
+[`revokeToken`](https://ochk.io/docs/me/sdk#ending-a-session), so orangecheck refuses it too. The
+cookie clears at once even when ending the token fails, and a token orangecheck
+did not end stays valid until it expires, 30 days at most. On the App Router,
 Express or Hono it is the same: read the `oc_session` cookie, clear it, then end
 that token. Signing out of ochk.io does not sign them out of your site. Once
 your server has your project key and signing secret, its list of ended sessions

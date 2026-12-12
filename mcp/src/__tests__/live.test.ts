@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { STACKS } from '../guide.js';
 import { createServer } from '../server.js';
+import { GUIDE_READER, overcredited, unpinned, type Pinned } from './pins.js';
 
 // Every tool against the real ochk.io/docs and me.ochk.io. OC_MCP_LIVE=1 runs it (yarn test:live);
 // OC_MCP_LIVE_PROJECT_KEY and OC_MCP_LIVE_SITE point it at a real project and its site.
@@ -44,5 +45,14 @@ describe.skipIf(!live)('live: every tool against the real endpoints', () => {
         } finally {
             await client.close();
         }
+    });
+
+    it("oc-docs main's list holds what this guide copies", { timeout: 30_000 }, async () => {
+        const res = await fetch('https://raw.githubusercontent.com/orangecheck/oc-docs/main/src/__tests__/shipped-readers.json');
+        expect(res.status).toBe(200);
+        const list = (await res.json()) as Pinned[];
+        expect(list.some((e) => e.readers.includes(GUIDE_READER))).toBe(true);
+        expect(unpinned(list)).toEqual([]);
+        expect(overcredited(list)).toEqual([]);
     });
 });

@@ -1,0 +1,183 @@
+[
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "1 · create a project",
+        "picks": [{ "code": "name:    Your App" }, { "text": "A new project starts in test mode" }]
+    },
+    {
+        "readers": ["mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "1 · create a project",
+        "picks": [
+            { "text": "Your server needs two values from the project" },
+            { "text": "`OC_SIGNING_SECRET`, the project" },
+            { "text": "Sign-in works before your domain is verified" },
+            { "text": "On `http://localhost` or `http://127.0.0.1`" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "2 · add the sign-in button",
+        "picks": [
+            { "code": "npm install @orangecheck/me-client" },
+            { "text": "If your own session replaces the token after sign-in" },
+            { "text": "The button opens orangecheck" },
+            { "code": "import { SignInWithOrangecheck } from '@orangecheck/me-client/react'" },
+            { "text": "The button keeps your class" },
+            { "text": "inside a click handler, or the browser blocks the popup" },
+            { "code": "import { signInWithOc } from '@orangecheck/me-client/popup'" },
+            { "text": "No bundler?" },
+            { "text": "Your server keeps the token in an httpOnly cookie" },
+            { "text": "The Next.js App Router, Express and Hono make the same three moves" },
+            { "code": "pages/api/auth/session.ts" },
+            { "code": "app/api/auth/session/route.ts" },
+            { "code": "req.get('authorization')" },
+            { "code": "c.req.header('authorization')" },
+            { "text": "Another site can't send a token to this route" },
+            { "text": "To sign someone out, send" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "3 · check the session on your server",
+        "picks": [
+            { "code": "pages/api/auth/me.ts" },
+            { "code": "ocAuthExpress" },
+            { "code": "ocAuthHono" },
+            { "text": "`audience` is the origin of the page that opened the popup" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "3 · check the session on your server",
+        "picks": [
+            { "text": "It needs both values from step 1" },
+            { "text": "The Next.js App Router has no wrapper" },
+            { "code": "app/api/auth/me/route.ts" },
+            { "text": "Every `/api/auth/me` here answers" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "me/quickstart",
+        "section": "4 · choose who can sign in",
+        "picks": [{ "all": true }]
+    },
+    {
+        "readers": [
+            "mcp 0.2.1 guide",
+            "mcp 0.2.1 check_domain_verification",
+            "mcp 0.2.1 get_project_config"
+        ],
+        "page": "me/quickstart",
+        "section": "5 · verify your domain",
+        "picks": [
+            { "all": true },
+            { "code": "oc-verify=<token>" },
+            { "text": "The check reads the HTML your server sends" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.1 guide", "mcp 0.2.1 check_setup"],
+        "page": "me/quickstart",
+        "section": "check it before real people sign in",
+        "picks": [{ "all": true }, { "text": "**Every site**" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide"],
+        "page": "integration/sign-in-button",
+        "section": "React",
+        "picks": [{ "code": "import type { ReactElement }" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/sign-in-button",
+        "section": "From a CDN",
+        "picks": [{ "code": "<link" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/sign-in-button",
+        "section": "Native apps and games",
+        "picks": [{ "code": "var button := Button.new()" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide"],
+        "page": "me/sdk",
+        "section": "checking the session on your server",
+        "picks": [{ "text": "`getOcSession(headers)` is the framework-agnostic primitive" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "me/sdk",
+        "section": "checking the session on your server",
+        "picks": [
+            { "code": "from orangecheck import BondRequired" },
+            { "text": "`BondRequired` and `SessionEnded` are both" },
+            { "code": "check_oc_session(bearer" },
+            { "text": "The Python SDK has no framework wrapper" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "sdk/python",
+        "section": "Install",
+        "picks": [{ "code": "pip install orangecheck" }]
+    },
+    {
+        "readers": ["mcp 0.2.1 guide"],
+        "page": "sdk/python",
+        "section": "Sign-in (FastAPI)",
+        "picks": [
+            { "text": "The routes a site needs" },
+            { "code": "@app.post('/api/auth/session')" },
+            { "text": "The first route checks the token alone" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/reference",
+        "section": "Run the whole funnel yourself",
+        "picks": [
+            { "text": "is the whole onboarding funnel as small sites" },
+            { "text": "python-fastapi/" }
+        ]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/native-sign-in",
+        "section": "Turn it on",
+        "picks": [{ "all": true }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/native-sign-in",
+        "section": "The app: Godot 4",
+        "picks": [{ "code": "class_name OrangecheckSignIn" }, { "code": "_on_code_received" }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/native-sign-in",
+        "section": "Your server: Node",
+        "picks": [{ "all": true }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/native-sign-in",
+        "section": "Your server: Python",
+        "picks": [{ "all": true }]
+    },
+    {
+        "readers": ["mcp 0.2.0 guide", "mcp 0.2.1 guide"],
+        "page": "integration/native-sign-in",
+        "section": "What comes back",
+        "picks": [
+            { "text": "Start a session only from `valid`" },
+            { "text": "The token is the popup's" }
+        ]
+    }
+]
