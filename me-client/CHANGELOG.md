@@ -19,6 +19,11 @@ this file tracks the package's TS / Node / runtime API surface.
   the window is still open. The console now says to send
   `same-origin-allow-popups`, with a link to the quickstart's popup step. The
   outcome is unchanged. The function's comment says the same.
+- On a runtime with no `process` global, such as a Cloudflare Worker without
+  Node.js compatibility, the server helpers cannot read `OC_PROJECT_KEY` and
+  `OC_SIGNING_SECRET`, so they check sessions by signature alone. They now say
+  so once in the console, in every environment, and name the setting to turn
+  on. A `revocation` you pass, or `revocation: false`, keeps them quiet.
 
 ### Changed
 

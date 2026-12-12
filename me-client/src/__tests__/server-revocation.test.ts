@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { _resetJwksCachesForTests } from '@orangecheck/auth-core';
+import { _resetJwksCachesForTests, integratorRevocationCheck } from '@orangecheck/auth-core';
 
 import {
     _resetSessionChecksForTests,
@@ -123,6 +123,17 @@ async function viaHono(method: string) {
     return seen as { sub?: string } | null;
 }
 
+/** As on a runtime with no `process` global, such as a Cloudflare Worker without Node.js compatibility. */
+async function withoutProcess<T>(run: () => Promise<T>): Promise<T> {
+    const saved = globalThis.process;
+    (globalThis as { process?: unknown }).process = undefined;
+    try {
+        return await run();
+    } finally {
+        globalThis.process = saved;
+    }
+}
+
 const listPath = (aud: string) =>
     `/api/integrator/revocations?project_key=${encodeURIComponent(PROJECT)}&aud=${encodeURIComponent(aud)}`;
 
@@ -187,6 +198,38 @@ describe('server helpers · sessions ended everywhere', () => {
         expect(feedCalls).toHaveLength(0);
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0]![0])).toContain('OC_SIGNING_SECRET');
+    });
+
+    it('stays quiet outside production while it checks nothing', async () => {
+        vi.stubEnv('OC_SIGNING_SECRET', '');
+        vi.stubEnv('NODE_ENV', 'development');
+        ended[SITE] = { [`rh:${SITE}`]: ISSUED + 1 };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        expect((await viaNext('POST'))?.sub).toBe('acct-1');
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('says once that it checks nothing on a runtime with no process, where the secret cannot be read', async () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        ended[SITE] = { [`rh:${SITE}`]: ISSUED + 1 };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const [a, b] = [await token(), await token()];
+        expect((await withoutProcess(() => viaNext('POST', a)))?.sub).toBe('acct-1');
+        expect((await withoutProcess(() => viaNext('POST', b)))?.sub).toBe('acct-1');
+        expect(feedCalls).toHaveLength(0);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]![0])).toContain('no `process`');
+        expect(String(warn.mock.calls[0]![0])).toContain('Node.js compatibility');
+    });
+
+    it('with no process, refuses an ended session through the check it is given, and says nothing', async () => {
+        ended[SITE] = { [`rh:${SITE}`]: ISSUED + 1 };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const revocation = integratorRevocationCheck({ projectKey: PROJECT, signingSecret: SECRET })!;
+        const jwt = await token();
+        expect(await withoutProcess(() => viaNext('POST', jwt, { revocation }))).toBeNull();
+        expect(feedCalls).toHaveLength(1);
+        expect(warn).not.toHaveBeenCalled();
     });
 
     it('turns off with revocation: false', async () => {
