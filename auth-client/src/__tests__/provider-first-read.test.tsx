@@ -11,7 +11,8 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OcSessionProvider, useOcSession } from '../provider';
-import { TAB_SESSION_HEADER, writeTabSession } from '../tab-session';
+import { readTabSession, TAB_SESSION_HEADER, writeTabSession } from '../tab-session';
+import type { OcAuthConfig } from '../types';
 
 const ACCOUNT = { id: 'acct-1', did_oc: 'did:oc:first-read', display_name: 'Ada' };
 
@@ -19,7 +20,8 @@ let meCalls: RequestInit[] = [];
 function serveMe(answer: () => Response) {
     meCalls = [];
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-        if (String(url).endsWith('/api/auth/me')) {
+        // The provider's own read; a multi-account page also reads the roster from ochk.io.
+        if (String(url) === '/api/auth/me') {
             meCalls.push(init ?? {});
             return answer();
         }
@@ -29,14 +31,17 @@ function serveMe(answer: () => Response) {
 
 const signedIn = () => Response.json({ account: ACCOUNT });
 
-function mount(firstRead?: () => Promise<Response> | null | undefined) {
+function mount(
+    firstRead?: () => Promise<Response> | null | undefined,
+    config: OcAuthConfig = { multiAccount: false }
+) {
     let state: ReturnType<typeof useOcSession> | null = null;
     function Probe() {
         state = useOcSession();
         return null;
     }
     render(
-        <OcSessionProvider config={{ multiAccount: false }} firstRead={firstRead}>
+        <OcSessionProvider config={config} firstRead={firstRead}>
             <Probe />
         </OcSessionProvider>
     );
@@ -122,13 +127,24 @@ describe('OcSessionProvider · firstRead', () => {
         serveMe(signedIn);
         // A good signed-out answer, but sent without the pin: taken, it would show this tab signed out.
         const firstRead = vi.fn(() => Promise.resolve(Response.json({ account: null })));
-        const session = mount(firstRead);
+        const session = mount(firstRead, { multiAccount: true });
         await waitFor(() => expect(session().status).toBe('authenticated'));
         expect(firstRead).toHaveBeenCalledTimes(1);
         expect(meCalls).toHaveLength(1);
         expect((meCalls[0]!.headers as Record<string, string>)[TAB_SESSION_HEADER]).toBe(
             'pinned-token'
         );
+    });
+
+    it('is taken on a one-account page, which removes the old pin first', async () => {
+        writeTabSession({ token: 'pinned-token', didOc: 'did:oc:first-read' });
+        serveMe(signedIn);
+        const firstRead = vi.fn(() => Promise.resolve(signedIn()));
+        const session = mount(firstRead);
+        await waitFor(() => expect(session().status).toBe('authenticated'));
+        expect(firstRead).toHaveBeenCalledTimes(1);
+        expect(meCalls).toHaveLength(0);
+        expect(readTabSession()).toBeNull();
     });
 
     it('without it, the first check reads as before', async () => {
