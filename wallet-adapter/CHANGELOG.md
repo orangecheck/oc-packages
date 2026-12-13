@@ -9,6 +9,18 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-14
+
+### Changed
+
+- Takes `@orangecheck/keys` ^0.10.0, from ^0.9.0. `@orangecheck/keys/page`
+  gains the two wallet purposes in 0.10.0, which only ochk.app may ask for; the
+  handshake and every name this package imports are the same, so the
+  `orangecheck` adapter sends and reads the same frames. A site on this
+  adapter that takes keys ^0.10.0 itself locks one copy of keys. A site still
+  on keys ^0.9.0 locks a second copy under the adapter until it moves; either
+  copy works, since the page module holds no state.
+
 ## [0.9.2] — 2026-12-09
 
 ### Changed
