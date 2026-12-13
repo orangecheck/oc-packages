@@ -26,6 +26,12 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 - **`readSignStart` refuses a `text_sha256` on a purpose that is not a wallet
   one** (`attempt_invalid`), so the window and ochk.io never disagree on what
   is signed.
+- **`SIGN_PURPOSES` and `mayAsk('parent', …)` now admit the wallet purposes.**
+  A route that takes either as its allow-list, such as ochk.io's
+  `POST sign/ticket`, refuses `wallet_link` and `wallet_unlink` itself
+  (`purpose_refused`): those tickets come only from the wallet-link routes,
+  each bound to its row (WALLET-LINK-NOTE D2). The window still refuses a
+  wallet start with no record id, so nothing is signed either way.
 
 ## [0.9.2] — 2026-12-09
 

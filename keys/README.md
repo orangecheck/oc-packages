@@ -1158,6 +1158,9 @@ Each text ends in one LF and has no other line. ochk.io builds a wallet
 record, not the page, and a wallet record carries no time for the window to
 check, so the window signs only the record whose id ochk.io's sign start
 answered: a page that sends another record for the same account is refused.
+The window reads start's answer, then runs `signable` with that id before it
+shows the prompt, and signs with the same context, so a refused text never
+reaches the passkey.
 
 - **`signable(purpose, text, { didOc, address, now, textSha256 })`** checks a
   text against that set; `now` is Unix milliseconds, and `textSha256` is the
