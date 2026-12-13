@@ -284,6 +284,24 @@ export function installTabLinkDecorator(authOrigin: string): () => void {
 }
 
 /**
+ * Remove a well-formed `#oc-as=<did>` from the address bar and adopt
+ * nothing. Returns the did it removed, else null; any other fragment stays.
+ */
+export function stripTabAccountHint(): string | null {
+    if (typeof window === 'undefined') return null;
+    const m = OC_AS_HINT_RE.exec(window.location.hash.replace(/^#/, ''));
+    if (!m || !isDidOc(m[1])) return null;
+    try {
+        const url = new URL(window.location.href);
+        url.hash = '';
+        window.history.replaceState(window.history.state, '', url.toString());
+    } catch {
+        // cosmetic only
+    }
+    return m[1];
+}
+
+/**
  * On load, if the URL carries `#oc-as=<did>`, adopt that account for
  * THIS tab: mint a pin for it via the host's `/api/auth/tab` (which
  * re-validates the did is in this browser's roster) and stash it in
@@ -298,19 +316,9 @@ export function installTabLinkDecorator(authOrigin: string): () => void {
  * lingers in history/bookmarks or re-fires on reload.
  */
 export async function consumeTabAccountHint(authOrigin: string): Promise<string | null> {
-    if (typeof window === 'undefined') return null;
-    const frag = window.location.hash.replace(/^#/, '');
-    const m = OC_AS_HINT_RE.exec(frag);
-    if (!m || !isDidOc(m[1])) return null;
-    const did = m[1];
     // Strip the fragment regardless of what happens next.
-    try {
-        const url = new URL(window.location.href);
-        url.hash = '';
-        window.history.replaceState(window.history.state, '', url.toString());
-    } catch {
-        // cosmetic only
-    }
+    const did = stripTabAccountHint();
+    if (!did) return null;
     // Already pinned to the hinted account (same-tab nav, or a same-origin
     // new tab that cloned sessionStorage) → nothing to mint.
     const existing = readTabSession();
