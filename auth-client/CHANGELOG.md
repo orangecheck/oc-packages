@@ -18,7 +18,9 @@ this file tracks the package's TS / Node / runtime API surface.
   `sessionStorage`. `refresh`, `trySignOut`, `setDisplayIdentity` and
   `switchAccount` send no `x-oc-tab-session` header, and `switchAccount`
   stores no pin from the host's answer: the tab follows the session cookie.
-  With `multiAccount` on, the default, nothing changes.
+  It also removes a well-formed `#oc-as=<did>` that a multi-account site's
+  links add, adopting nothing, before any page code reads the address; any
+  other fragment stays. With `multiAccount` on, the default, nothing changes.
 
 ## [2.53.1] — 2026-12-05
 

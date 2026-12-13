@@ -112,7 +112,25 @@ afterEach(() => {
     cleanup();
     vi.clearAllMocks();
     window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
 });
+
+/** A child that records the address fragment as its own mount effect sees it. */
+function hashSeenByChild(config: OcAuthConfig) {
+    const seen: string[] = [];
+    function HashProbe() {
+        React.useEffect(() => {
+            seen.push(window.location.hash);
+        }, []);
+        return null;
+    }
+    render(
+        <OcSessionProvider config={config}>
+            <HashProbe />
+        </OcSessionProvider>
+    );
+    return seen;
+}
 
 const ONE_ACCOUNT: OcAuthConfig = { multiAccount: false };
 
@@ -149,6 +167,30 @@ describe('OcSessionProvider · multiAccount off keeps no tab pin', () => {
         const sw = calls.find((c) => path(c) === '/api/auth/switch');
         expect(sw).toBeDefined();
         expect(headerOf(sw?.init, TAB_SESSION_HEADER)).toBeNull();
+    });
+
+    it('removes an #oc-as hint before page code reads the address, and adopts nothing', async () => {
+        window.history.replaceState(null, '', `/unlock#oc-as=${DID_B}`);
+        const calls = setupFetch(ACCOUNT_A);
+        const seen = hashSeenByChild(ONE_ACCOUNT);
+
+        expect(seen).toEqual(['']);
+        expect(window.location.pathname).toBe('/unlock');
+        expect(window.location.hash).toBe('');
+        await waitFor(() => expect(calls.map(path)).toContain('/api/auth/me'));
+        expect(calls.map(path)).not.toContain('/api/auth/tab');
+        expect(readTabSession()).toBeNull();
+    });
+
+    it('keeps any other fragment, a malformed hint included', async () => {
+        for (const hash of ['#v1.abc', '#oc-as=not-a-did', `#section-oc-as=${DID_B}`]) {
+            window.history.replaceState(null, '', `/unlock${hash}`);
+            setupFetch(ACCOUNT_A);
+            const seen = hashSeenByChild(ONE_ACCOUNT);
+            expect(seen, hash).toEqual([hash]);
+            expect(window.location.hash, hash).toBe(hash);
+            cleanup();
+        }
     });
 
     it('sends no pin on any request, even one that appears after mount', async () => {

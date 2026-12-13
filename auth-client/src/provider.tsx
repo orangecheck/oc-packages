@@ -23,6 +23,7 @@ import {
     installTabFetchInterceptor,
     installTabLinkDecorator,
     readTabSession,
+    stripTabAccountHint,
     TAB_SESSION_HEADER,
     tabSessionHeader,
     writeTabSession,
@@ -282,8 +283,12 @@ export function OcSessionProvider({
         if (typeof window !== 'undefined') {
             consumeTabAdoptMarker();
             restoreReturnFragment();
-            // One account: a pin an earlier page left is a token script can read. It goes first.
-            if (!cfg.multiAccount) clearTabSession();
+            // One account: a pin an earlier page left is a token script can read. It goes first,
+            // and so does a multi-account site's #oc-as hint, which nothing here adopts.
+            if (!cfg.multiAccount) {
+                clearTabSession();
+                stripTabAccountHint();
+            }
         }
         return null;
     });
