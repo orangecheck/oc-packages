@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.20.0] — 2026-12-14
+
 - `CodeTabs` takes `label`, the name read for its row of tabs ("Language",
   "Request"); without one the row is "Code examples". `InstallTabs` names its
   row "Package manager".
