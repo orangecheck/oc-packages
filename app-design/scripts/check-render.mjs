@@ -182,11 +182,16 @@ const html = (el) => renderToStaticMarkup(el);
     check(fence.includes('class="oca-f">npm<'), 'mdx pre: an unprocessed fence is not highlighted at render');
 }
 
-// CodeTabs: one well, a tab per version, the first shown.
+// CodeTabs: one well, a tab per version, the first shown, its row of tabs named by the caller.
 {
     const out = html(h(C.InstallTabs, { pkg: '@orangecheck/stamp-core' }));
     check((out.match(/role="tab"/g) ?? []).length === 3, 'InstallTabs: not three tabs');
     check(out.includes('npm') && out.includes('aria-selected="true"'), 'InstallTabs: no tab is selected');
+    const listName = (markup) => /<[^>]*role="tablist"[^>]*>/.exec(markup)?.[0].match(/aria-label="([^"]*)"/)?.[1];
+    const items = [{ label: 'curl', lang: 'bash', code: 'curl x' }, { label: 'Node', lang: 'js', code: 'fetch(x)' }];
+    check(listName(out) === 'Package manager', `InstallTabs: its tabs are named ${listName(out)}, not Package manager`);
+    check(listName(html(h(C.CodeTabs, { items }))) === 'Code examples', 'CodeTabs: with no label its tabs are not named Code examples');
+    check(listName(html(h(C.CodeTabs, { items, label: 'Language' }))) === 'Language', 'CodeTabs: its tabs do not take the label it is given');
 }
 
 // SearchButton: its name is its visible word.

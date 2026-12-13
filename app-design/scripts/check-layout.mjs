@@ -3947,7 +3947,7 @@ try {
                     return [b.dataset.box, s ? { role: s.getAttribute('role'), name: s.getAttribute('aria-label') } : null];
                 })
             );
-            const want = { unnamed: null, mdx: 'Parameters', api: 'Options', diagram: 'A flow', tabs: 'Desk', 'tabs-bare': 'Tabs', protocols: 'Protocols', codetabs: 'Versions', code: 'A long line', 'hash-text': 'Fees', sectioned: null };
+            const want = { unnamed: null, mdx: 'Parameters', api: 'Options', diagram: 'A flow', tabs: 'Desk', 'tabs-bare': 'Tabs', protocols: 'Protocols', codetabs: 'Code examples', code: 'A long line', 'hash-text': 'Fees', sectioned: null };
             const off = got.filter(([k, s]) => !s || s.role !== (want[k] === null ? null : 'region') || s.name !== want[k]);
             check(ready && got.length === 11 && off.length === 0, `[700] a ScrollFade that scrolls takes focus with no region name, or not the one it should have: ${JSON.stringify(off)}`);
             await c.close();

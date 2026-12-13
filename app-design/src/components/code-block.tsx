@@ -344,6 +344,7 @@ export function CodeTabs({
     items,
     syncKey,
     defaultValue,
+    label = 'Code examples',
     maxLines,
     className,
 }: {
@@ -351,6 +352,8 @@ export function CodeTabs({
     syncKey?: string;
     /** The label shown first. Default: the first item. */
     defaultValue?: string;
+    /** The row of tabs' name, read before its tabs: "Language", "Request". Default: "Code examples". */
+    label?: string;
     maxLines?: number;
     className?: string;
 }) {
@@ -370,8 +373,8 @@ export function CodeTabs({
             className={cn(FRAME, className)}
         >
             <div className="flex h-11 items-center justify-between gap-3 border-b border-[var(--oca-code-line)] pl-2 pr-2">
-                <ScrollFade fade="var(--oca-code-surface)" label="Versions" className="min-w-0 flex-1">
-                    <TabsPrimitive.List aria-label="Versions" className="flex w-max items-center gap-0.5">
+                <ScrollFade fade="var(--oca-code-surface)" label={label} className="min-w-0 flex-1">
+                    <TabsPrimitive.List aria-label={label} className="flex w-max items-center gap-0.5">
                         {items.map((it) => (
                             <TabsPrimitive.Trigger
                                 key={it.label}
@@ -420,5 +423,5 @@ export function InstallTabs({ pkg, dev = false, className }: { pkg: string; dev?
         { label: 'yarn', code: `yarn add ${dev ? '--dev ' : ''}${pkg}`, lang: 'bash' },
         { label: 'pnpm', code: `pnpm add ${dev ? '--save-dev ' : ''}${pkg}`, lang: 'bash' },
     ];
-    return <CodeTabs items={items} syncKey="package-manager" className={className} />;
+    return <CodeTabs items={items} syncKey="package-manager" label="Package manager" className={className} />;
 }
