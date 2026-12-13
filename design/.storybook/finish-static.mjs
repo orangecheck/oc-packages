@@ -4,15 +4,17 @@
  * "<title>storybook - Storybook</title>" and no description; manager-head's
  * script renames the tab only once JavaScript runs, so a link preview or a
  * crawler saw "storybook - Storybook". This rewrites the built index.html's
- * head and copies the share card beside it. It fails the build when the
- * template moves, rather than ship the old head unnoticed.
+ * head, copies the share card and the 404 page beside it, and writes robots.txt
+ * and a sitemap naming the one canonical page. It fails the build when the
+ * template moves, rather than ship the old head unnoticed. A path argument
+ * finishes that folder instead (scripts/check-finish-static.mjs).
  */
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, '..', 'storybook-static');
+const out = process.argv[2] ? resolve(process.argv[2]) : join(here, '..', 'storybook-static');
 const file = join(out, 'index.html');
 
 const TITLE = 'orangecheck design system';
@@ -39,6 +41,7 @@ const head = [
     `<meta property="og:image" content="${URL}og.png" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(TITLE)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
 ].join('\n    ');
 html = html.replace(title, head);
@@ -49,4 +52,12 @@ if ((html.match(/<meta name="theme-color" media="\(prefers-color-scheme: (light|
 }
 writeFileSync(file, html);
 copyFileSync(join(here, 'og.png'), join(out, 'og.png'));
-console.log(`✓ finish-static: index.html names "${TITLE}", with its description, canonical, card and theme-color pair`);
+// Vercel serves a static output's 404.html for any address it does not hold.
+copyFileSync(join(here, '404.html'), join(out, '404.html'));
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${URL}sitemap.xml\n`);
+// Every story opens on this one page (?path=…), which is its canonical, so the sitemap names only it.
+writeFileSync(
+    join(out, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n    <url><loc>${URL}</loc></url>\n</urlset>\n`
+);
+console.log(`✓ finish-static: index.html names "${TITLE}", with its description, canonical, card and theme-color pair; 404.html, robots.txt and sitemap.xml beside it`);
