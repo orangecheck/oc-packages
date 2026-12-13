@@ -581,7 +581,27 @@ describe('sign', () => {
                 copies: [{ id: fromB64url(COPY.credential_id!), credential_id: COPY.credential_id, transports: ['internal'], copy: COPY }],
                 bundle: null,
                 challenge: CHALLENGE,
+                text_sha256: null,
             },
+        });
+        expect(readSignStart({ ...start(), text_sha256: null }, SIGN_EXPECT, 'device_bind')).toMatchObject({ ok: true });
+    });
+
+    it('reads a wallet link’s or unlink’s start with the id of the record ochk.io built, and refuses one without it', () => {
+        const id = 'ab'.repeat(32);
+        for (const purpose of ['wallet_link', 'wallet_unlink'] as const) {
+            const c = { ...start(), purpose, text_sha256: id };
+            const read = readSignStart(c, SIGN_EXPECT, purpose);
+            expect(read.ok && [read.start.purpose, read.start.text_sha256]).toEqual([purpose, id]);
+            for (const text_sha256 of [undefined, null, '', id.toUpperCase(), id.slice(2), `${id}00`, 1]) {
+                expect(readSignStart({ ...c, text_sha256 }, SIGN_EXPECT, purpose)).toEqual({ ok: false, reason: 'attempt_invalid' });
+            }
+        }
+        // A record id on another purpose's start: ochk.io and the window disagree on what is signed.
+        expect(readSignStart({ ...start(), text_sha256: id }, SIGN_EXPECT, 'device_bind')).toEqual({ ok: false, reason: 'attempt_invalid' });
+        expect(readSignStart({ ...start(), purpose: 'wallet_link', text_sha256: id }, SIGN_EXPECT, 'device_bind')).toEqual({
+            ok: false,
+            reason: 'attempt_invalid',
         });
     });
 

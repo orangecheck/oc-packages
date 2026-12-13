@@ -1140,23 +1140,31 @@ judge itself.
 
 ## §11 Signing for a page
 
-After a takeover, a page can ask the key window to sign one of three texts
+After a takeover, a page can ask the key window to sign one of five texts
 with the identity address. The window opens the key with a lock passkey and
 hands the signature back to the page. Nothing else crosses: the page gives a
-ticket and the text it built, and the window gives back a signature over a
-text from a closed set.
+ticket and the text it or ochk.io built, and the window gives back a
+signature over a text from a closed set.
 
 | purpose | who may ask | the text |
 |---|---|---|
 | `reproof` | ochk.app (the row's `parent`) | OC Attest SPEC A.1 `orangecheck-auth`: the account's address, `audience` its did:oc, `purpose: sudo`, no other extension, at most ten minutes long, not expired, issued no more than two minutes ahead |
 | `device_bind` | a `signers` origin (chat.ochk.io, vault.ochk.io) | OC Lock §3.2 v3 (`oc-lock:device-bind:v3`): the account's address, `device_pk` and `nostr_pk` as 64 lowercase hex, `device_id` as 32, `created_at` within ten minutes of the window's clock |
 | `device_revoke` | a `signers` origin | OC Lock §3.5 v2 (`oc-lock:device-revoke:v2`): the account's address, `device_id` as 32 lowercase hex, `revoked_at` within ten minutes |
+| `wallet_link` | ochk.app | KEY-HOLDER §2.6 (`oc-attest-key:wallet-link:v1`) naming the account's did:oc and address, as `walletLinkRecord` writes it, and exactly the record whose id sign start named |
+| `wallet_unlink` | ochk.app | KEY-HOLDER §2.7 (`oc-attest-key:wallet-unlink:v1`), on the same terms, as `walletUnlinkRecord` writes it |
 
-Each text ends in one LF and has no other line.
+Each text ends in one LF and has no other line. ochk.io builds a wallet
+record, not the page, and a wallet record carries no time for the window to
+check, so the window signs only the record whose id ochk.io's sign start
+answered: a page that sends another record for the same account is refused.
 
-- **`signable(purpose, text, { didOc, address, now })`** checks a text
-  against that set; `now` is Unix milliseconds. It answers `purpose_refused`
-  for another purpose and `text_refused` for any other text.
+- **`signable(purpose, text, { didOc, address, now, textSha256 })`** checks a
+  text against that set; `now` is Unix milliseconds, and `textSha256` is the
+  record id sign start named, which a wallet purpose needs. It answers
+  `purpose_refused` for another purpose and `text_refused` for any other
+  text. A wallet purpose's context without a record id in lowercase hex is a
+  TypeError.
 - **`signFor(purpose, text, key, ctx)`** also refuses a key of another
   address (`wrong_account`). Otherwise it returns `signMessage`'s signature
   over the text's bytes.
@@ -1179,14 +1187,18 @@ Each text ends in one LF and has no other line.
     keeps a copy of the handshake.
 - **ochk.io's side** is in `FRAME_ROUTES.sign` (`ticket`, `start`).
   `readSignStart` reads start's answer: the account's lock copies, the
-  unlock's challenge, and `opener`, the origin the ticket was issued to. It
-  answers `wrong_opener` when that is not the window's opener.
+  unlock's challenge, `opener`, the origin the ticket was issued to, and
+  `text_sha256`, the id of the wallet record ochk.io built for a wallet
+  purpose (null for the others). It answers `wrong_opener` when the opener is
+  not the window's, and `attempt_invalid` for a wallet purpose without a
+  record id or another purpose with one.
 
 Vectors `kg01` (accepted, with their signatures) and `kg02` (each refusal
 alone) are in `keys-v1.json`. keys' tests rebuild every accepted text with
-the builders the pages use, sdk `issueChallenge` and lock-device
-`buildBindingStatement` and `buildRevocationStatement`, so a builder that
-drifts fails here.
+the builders the pages and ochk.io use, sdk `issueChallenge`, lock-device
+`buildBindingStatement` and `buildRevocationStatement`, and
+`walletLinkRecord` and `walletUnlinkRecord`, so a builder that drifts fails
+here.
 
 ## Using it
 

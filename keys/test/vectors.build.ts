@@ -46,6 +46,7 @@ import {
     CUSTODIAL_TRUST,
     identitySign,
     issuerRecord,
+    parseRecord,
     possessionSign,
     publicationTags,
     recordId,
@@ -227,6 +228,8 @@ const signAt = (ms: number, fraction = false) => {
     return fraction ? s : `${s.slice(0, 19)}Z`;
 };
 const SIGN_CTX = { did_oc: DID_A, address: KEYS_A.address, now: SIGN_NOW };
+/** A kg02 case: the window's context gains the record id sign start named for a wallet purpose. */
+type SignCase = { name: string; input: { purpose: string; text: string; ctx: object }; expected: { ok: false; reason: string } };
 const AUTH_ACK_LINE = 'ack: I authorize this session under the OrangeCheck auth challenge.';
 type ReproofFields = { address: string; nonce: string; issued_at: string; expires_at: string; audience: string; purpose: string };
 const reproofText = (f: ReproofFields, extra = '') =>
@@ -3534,16 +3537,29 @@ export async function buildVectors(): Promise<unknown> {
                 id: 'kg01',
                 category: 'sign',
                 description:
-                    "the three texts the key window signs for A at its clock, each built as the page builds it, and the signature by A's identity address over its bytes",
-                cases: (
-                    [
-                        ['reproof', REPROOF, reproofText(REPROOF)],
-                        ['device_bind', BIND, bindText(BIND)],
-                        ['device_revoke', REVOKE, revokeText(REVOKE)],
-                    ] as const
-                ).map(([purpose, fields, text]) => ({
+                    "the five texts the key window signs for A at its clock, each built as the page or ochk.io builds it, and the signature by A's identity address over its bytes; a wallet link or unlink only with the record id sign start named",
+                cases: [
+                    ...(
+                        [
+                            ['reproof', REPROOF, reproofText(REPROOF)],
+                            ['device_bind', BIND, bindText(BIND)],
+                            ['device_revoke', REVOKE, revokeText(REVOKE)],
+                        ] as const
+                    ).map(([purpose, fields, text]) => ({ purpose, fields: fields as object, text, ctx: SIGN_CTX as object })),
+                    ...(
+                        [
+                            ['wallet_link', linkA],
+                            ['wallet_unlink', unlinkA],
+                        ] as const
+                    ).map(([purpose, text]) => ({
+                        purpose,
+                        fields: parseRecord(text)!,
+                        text,
+                        ctx: { ...SIGN_CTX, text_sha256: recordId(text) },
+                    })),
+                ].map(({ purpose, fields, text, ctx }) => ({
                     name: purpose,
-                    input: { purpose, text, ctx: SIGN_CTX, fields },
+                    input: { purpose, text, ctx, fields },
                     expected: { ok: true, address: KEYS_A.address, signature: signMessage(KEYS_A.address, text, KEYS_A.addressKey) },
                 })),
             },
@@ -3625,11 +3641,35 @@ export async function buildVectors(): Promise<unknown> {
                         ],
                         ['a v1 revocation', 'device_revoke', revokeText(REVOKE, 'v1'), 'text_refused'],
                     ] as const
-                ).map(([name, purpose, text, reason]) => ({
-                    name,
-                    input: { purpose, text, ctx: SIGN_CTX },
-                    expected: { ok: false, reason },
-                })),
+                )
+                    .map(([name, purpose, text, reason]): SignCase => ({
+                        name,
+                        input: { purpose, text, ctx: SIGN_CTX },
+                        expected: { ok: false, reason },
+                    }))
+                    .concat(
+                        (
+                            [
+                                ["a link of A's wallet to B", 'wallet_link', linkAWalletToB, recordId(linkAWalletToB)],
+                                ["B's unlink of A's link", 'wallet_unlink', strangerUnlink, recordId(strangerUnlink)],
+                                ['another link than the one sign start named', 'wallet_link', linkA, recordId(linkEarlyA)],
+                                ['a link asked as an unlink', 'wallet_unlink', linkA, recordId(linkA)],
+                                ['an unlink asked as a link', 'wallet_link', unlinkA, recordId(unlinkA)],
+                                ['a re-proof asked as a link', 'wallet_link', reproofText(REPROOF), recordId(reproofText(REPROOF))],
+                                ['a link with two LFs at the end', 'wallet_link', `${linkA}\n`, recordId(`${linkA}\n`)],
+                                [
+                                    'a link whose wallet is its own address',
+                                    'wallet_link',
+                                    linkA.replace(`wallet: ${WALLET_A.address}\n`, `wallet: ${KEYS_A.address}\n`),
+                                    recordId(linkA.replace(`wallet: ${WALLET_A.address}\n`, `wallet: ${KEYS_A.address}\n`)),
+                                ],
+                            ] as const
+                        ).map(([name, purpose, text, id]): SignCase => ({
+                            name,
+                            input: { purpose, text, ctx: { ...SIGN_CTX, text_sha256: id } },
+                            expected: { ok: false, reason: 'text_refused' },
+                        }))
+                    ),
             },
 
             {

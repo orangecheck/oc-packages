@@ -434,7 +434,12 @@ describe('authorize vectors', () => {
 });
 
 describe('sign vectors', () => {
-    const ctxOf = (c: Any) => ({ didOc: c.ctx.did_oc, address: c.ctx.address, now: c.ctx.now });
+    const ctxOf = (c: Any) => ({
+        didOc: c.ctx.did_oc,
+        address: c.ctx.address,
+        now: c.ctx.now,
+        ...(c.ctx.text_sha256 === undefined ? {} : { textSha256: c.ctx.text_sha256 }),
+    });
 
     it.each<Case>(flat('sign'))('$label', (c: Any) => {
         const i = c.input;

@@ -8,6 +8,25 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-13
+
+### Added
+
+- **The key window signs a wallet link or unlink** (README §11). `SIGN_PURPOSES`
+  gains `wallet_link` and `wallet_unlink`, which only ochk.app may ask for. The
+  text is a KEY-HOLDER §2.6 or §2.7 record for the window's account, and exactly
+  the one whose id sign start named: `SignContext.textSha256` carries that id
+  and `readSignStart` reads it as `text_sha256`. Vectors `kg01` and `kg02` hold
+  both purposes and their refusals.
+
+### Changed
+
+- **`SignPurpose` has five members.** A consumer with an exhaustive
+  `Record<SignPurpose, …>` adds the two wallet purposes when it moves to 0.10.0.
+- **`readSignStart` refuses a `text_sha256` on a purpose that is not a wallet
+  one** (`attempt_invalid`), so the window and ochk.io never disagree on what
+  is signed.
+
 ## [0.9.2] — 2026-12-09
 
 ### Changed
