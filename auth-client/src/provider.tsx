@@ -23,8 +23,10 @@ import {
     installTabFetchInterceptor,
     installTabLinkDecorator,
     readTabSession,
+    TAB_SESSION_HEADER,
     tabSessionHeader,
     writeTabSession,
+    type OcTabSession,
 } from './tab-session';
 import { isSeveralSessionsAnswer, SWITCH_SEVERAL_SESSIONS_TEXT } from './refusal';
 
@@ -211,6 +213,16 @@ async function fetchHostRoster(cfg: Required<OcAuthConfig>): Promise<OcAccountSu
     }
 }
 
+/** The provider's one read of the tab pin. With one account there is none: the cookie decides. */
+function tabPin(multiAccount: boolean): OcTabSession | null {
+    return multiAccount ? readTabSession() : null;
+}
+
+function tabPinHeader(multiAccount: boolean): Record<string, string> {
+    const pin = tabPin(multiAccount);
+    return pin ? { [TAB_SESSION_HEADER]: pin.token } : {};
+}
+
 function normalizeAccount(raw: MeResponse['account']): OcAccount | null {
     if (!raw) return null;
     const didOc = raw.did_oc ?? raw.didOc;
@@ -270,6 +282,8 @@ export function OcSessionProvider({
         if (typeof window !== 'undefined') {
             consumeTabAdoptMarker();
             restoreReturnFragment();
+            // One account: a pin an earlier page left is a token script can read. It goes first.
+            if (!cfg.multiAccount) clearTabSession();
         }
         return null;
     });
@@ -327,7 +341,7 @@ export function OcSessionProvider({
     const refresh = React.useCallback(async () => {
         if (typeof window === 'undefined') return;
         try {
-            let pin = readTabSession();
+            let pin = tabPin(cfg.multiAccount);
             const take = firstReadRef.current;
             firstReadRef.current = undefined;
             let started: Promise<Response> | null = null;
@@ -346,7 +360,7 @@ export function OcSessionProvider({
                 (await fetch(cfg.mePath, {
                     method: 'GET',
                     credentials: 'include',
-                    headers: { Accept: 'application/json', ...tabSessionHeader() },
+                    headers: { Accept: 'application/json', ...tabPinHeader(cfg.multiAccount) },
                     signal: timeoutSignal(ME_TIMEOUT_MS),
                 }));
             // Per-tab · 401 with a pin present means the pinned token is
@@ -481,7 +495,7 @@ export function OcSessionProvider({
                     // Per-tab · carry the pin so scope='current' signs out
                     // the account THIS tab is operating as, not whichever
                     // account the shared cookie happens to point at.
-                    headers: { ...tabSessionHeader() },
+                    headers: { ...tabPinHeader(cfg.multiAccount) },
                     // `keepalive` lets the logout round-trip complete even if
                     // the caller hard-navigates away in the same tick (e.g.
                     // `<OcAccountMenu>` redirects home immediately on sign-out).
@@ -521,7 +535,7 @@ export function OcSessionProvider({
             setStatus('anonymous');
             return { ok: true };
         },
-        [cfg.authOrigin, cfg.logoutPath, refresh]
+        [cfg.authOrigin, cfg.logoutPath, cfg.multiAccount, refresh]
     );
     // The long-standing call: same type, but it no longer reports "signed out" when
     // the auth host did not end the session. trySignOut says what happened.
@@ -538,7 +552,7 @@ export function OcSessionProvider({
             const res = await fetch(`${cfg.authOrigin}/api/auth/switch`, {
                 method: 'POST',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/json', ...tabSessionHeader() },
+                headers: { 'Content-Type': 'application/json', ...tabPinHeader(cfg.multiAccount) },
                 body: JSON.stringify({ did_oc: didOc }),
             });
             if (!res.ok) {
@@ -560,13 +574,14 @@ export function OcSessionProvider({
             // the shared cookie — the default for FUTURE tabs — but other
             // open tabs keep their own pins and are not yanked. Pin to the
             // did the SERVER minted for (merge-graph collapse may differ
-            // from the requested did).
+            // from the requested did). With one account the tab keeps no pin:
+            // it follows the cookie the switch just set.
             try {
                 const body = (await res.json()) as {
                     token?: string;
                     account?: { did_oc?: string };
                 };
-                if (typeof body.token === 'string' && body.account?.did_oc) {
+                if (cfg.multiAccount && typeof body.token === 'string' && body.account?.did_oc) {
                     writeTabSession({ token: body.token, didOc: body.account.did_oc });
                     setTabPinned(true);
                 }
@@ -578,7 +593,7 @@ export function OcSessionProvider({
             // swap is symmetric).
             await refresh();
         },
-        [cfg.authOrigin, refresh]
+        [cfg.authOrigin, cfg.multiAccount, refresh]
     );
 
     const addAccountUrl = React.useCallback(
@@ -601,7 +616,7 @@ export function OcSessionProvider({
             const res = await fetch(`${cfg.authOrigin}/api/auth/account`, {
                 method: 'PATCH',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/json', ...tabSessionHeader() },
+                headers: { 'Content-Type': 'application/json', ...tabPinHeader(cfg.multiAccount) },
                 body: JSON.stringify({ display_identity: kind }),
             });
             if (!res.ok) {
@@ -623,7 +638,7 @@ export function OcSessionProvider({
                     token?: string;
                     account?: { did_oc?: string };
                 };
-                const pin = readTabSession();
+                const pin = tabPin(cfg.multiAccount);
                 if (
                     pin &&
                     typeof body.token === 'string' &&
@@ -636,7 +651,7 @@ export function OcSessionProvider({
             }
             await refresh();
         },
-        [cfg.authOrigin, refresh]
+        [cfg.authOrigin, cfg.multiAccount, refresh]
     );
 
     // Read through the store, not from the window as this renders: a server-rendered

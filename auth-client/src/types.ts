@@ -244,9 +244,10 @@ export interface OcAuthConfig {
     logoutPath?: string;
     /**
      * Multi-account and per-tab pinning against the auth host. Defaults to
-     * `true`. A site that holds its own single session cookie (ochk.app)
-     * sets `false`: no tab pins, no account hints or link stamping, and no
-     * roster fetched from the host.
+     * `true`. A site whose session is one cookie (ochk.app, the tool sites)
+     * sets `false`: the provider removes a tab pin an earlier page left as
+     * it mounts, no request carries one, and there are no account hints,
+     * link stamping or roster fetched from the host.
      */
     multiAccount?: boolean;
 }

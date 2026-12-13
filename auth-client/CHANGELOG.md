@@ -9,6 +9,17 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.54.0] — 2026-12-14
+
+### Changed
+
+- With `multiAccount: false`, `OcSessionProvider` keeps no tab pin. As it
+  mounts, before any session read, it removes a pin an earlier page left in
+  `sessionStorage`. `refresh`, `trySignOut`, `setDisplayIdentity` and
+  `switchAccount` send no `x-oc-tab-session` header, and `switchAccount`
+  stores no pin from the host's answer: the tab follows the session cookie.
+  With `multiAccount` on, the default, nothing changes.
+
 ## [2.53.1] — 2026-12-05
 
 ### Added
