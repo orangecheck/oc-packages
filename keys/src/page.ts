@@ -2,19 +2,22 @@
 // purposes and who may ask each, and the reason words. It imports nothing, so a page loads it without the curve code,
 // and the window reads the same request and answers with the same functions, so neither side can rename a field alone.
 
-/** What the window signs for: a re-proof on ochk.app, or a device's bind or revocation on chat.ochk.io or vault.ochk.io. */
-export const SIGN_PURPOSES = ['reproof', 'device_bind', 'device_revoke'] as const;
+/**
+ * What the window signs for: a re-proof or a wallet link or unlink on ochk.app, or a device's bind or revocation on
+ * chat.ochk.io or vault.ochk.io.
+ */
+export const SIGN_PURPOSES = ['reproof', 'device_bind', 'device_revoke', 'wallet_link', 'wallet_unlink'] as const;
 export type SignPurpose = (typeof SIGN_PURPOSES)[number];
 
 /** Who opened the window: the row's `parent` (ochk.app), or an origin in its `signers`. */
 export type SignOpener = 'parent' | 'signer';
 
 const ASKS: Readonly<Record<SignOpener, readonly SignPurpose[]>> = {
-    parent: ['reproof'],
+    parent: ['reproof', 'wallet_link', 'wallet_unlink'],
     signer: ['device_bind', 'device_revoke'],
 };
 
-/** Whether `opener` may ask the window to sign for `purpose`. ochk.app binds no device, and a signer re-proves nothing. */
+/** Whether `opener` may ask the window to sign for `purpose`. ochk.app binds no device, and a signer re-proves or links nothing. */
 export function mayAsk(opener: SignOpener, purpose: unknown): purpose is SignPurpose {
     const asks: readonly unknown[] = opener === 'parent' || opener === 'signer' ? ASKS[opener] : [];
     return asks.includes(purpose);
@@ -82,7 +85,7 @@ export function signRequest(
         throw new TypeError('signRequest: expect must name the did_oc and the address');
     }
     if (!(SIGN_PURPOSES as readonly unknown[]).includes(a.purpose)) {
-        throw new TypeError('signRequest: purpose must be reproof, device_bind or device_revoke');
+        throw new TypeError(`signRequest: purpose must be one of ${SIGN_PURPOSES.join(', ')}`);
     }
     if (!isText(a.text)) throw new TypeError(`signRequest: text must be 1 to ${TEXT_MAX} characters`);
     return {

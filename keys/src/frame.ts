@@ -414,12 +414,15 @@ export interface FrameSignStart {
     bundle: LockBundle | null;
     /** The unlock's get() challenge, 16 bytes or more. ochk.io never sees the assertion. */
     challenge: Uint8Array;
+    /** For a wallet link or unlink, the id of the record ochk.io built for the ticket; null for the other purposes. */
+    text_sha256: string | null;
 }
 
 /**
  * Reads sign start's answer: `wrong_account` for another account than `expect` names, `wrong_opener` for a ticket
  * issued to another origin than the one that opened the window, and `attempt_invalid` for anything else it refuses,
- * a missing opener or another purpose than the one asked included.
+ * a missing opener, another purpose than the one asked, a wallet purpose's missing record id, or a record id for
+ * another purpose included.
  */
 export function readSignStart(
     v: unknown,
@@ -433,6 +436,8 @@ export function readSignStart(
     if (typeof v.opener !== 'string' || !isOrigin(v.opener)) return bad;
     if (v.did_oc !== expect.did_oc || v.address !== expect.address) return { ok: false, reason: 'wrong_account' };
     if (v.opener !== expect.opener) return { ok: false, reason: 'wrong_opener' };
+    const wallet = purpose === 'wallet_link' || purpose === 'wallet_unlink';
+    if (wallet ? typeof v.text_sha256 !== 'string' || !HEX64.test(v.text_sha256) : v.text_sha256 != null) return bad;
     const get: Record<string, unknown> = isObject(v.get) ? v.get : {};
     const challenge = typeof get.challenge === 'string' ? fromB64url(get.challenge) : null;
     if (!challenge || challenge.length < FINISH_CHALLENGE_MIN) return bad;
@@ -442,7 +447,17 @@ export function readSignStart(
     if (!copies) return bad;
     return {
         ok: true,
-        start: { sign_id: v.sign_id, purpose, opener: v.opener, did_oc: v.did_oc, address: v.address, copies, bundle, challenge },
+        start: {
+            sign_id: v.sign_id,
+            purpose,
+            opener: v.opener,
+            did_oc: v.did_oc,
+            address: v.address,
+            copies,
+            bundle,
+            challenge,
+            text_sha256: wallet ? (v.text_sha256 as string) : null,
+        },
     };
 }
 

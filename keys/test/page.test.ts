@@ -24,16 +24,17 @@ const SIG = 'AkcwRAIgQ2Zm+/0=';
 const JUNK: unknown[] = [undefined, null, 0, 'sign', [], [ARGS], () => ARGS, new Date(0)];
 
 describe('who may ask for what', () => {
-    it('lets ochk.app ask for a re-proof only, and a signer for a bind or a revocation only', () => {
+    it('lets ochk.app ask for a re-proof or a wallet link or unlink only, and a signer for a bind or a revocation only', () => {
         const table = (['parent', 'signer', 'other', 'constructor', '__proto__'] as const).map((o) =>
             SIGN_PURPOSES.map((p) => mayAsk(o as never, p))
         );
+        expect(SIGN_PURPOSES).toEqual(['reproof', 'device_bind', 'device_revoke', 'wallet_link', 'wallet_unlink']);
         expect(table).toEqual([
-            [true, false, false],
-            [false, true, true],
-            [false, false, false],
-            [false, false, false],
-            [false, false, false],
+            [true, false, false, true, true],
+            [false, true, true, false, false],
+            [false, false, false, false, false],
+            [false, false, false, false, false],
+            [false, false, false, false, false],
         ]);
         for (const p of ['login', '', undefined, 'REPROOF']) expect(mayAsk('parent', p)).toBe(false);
     });

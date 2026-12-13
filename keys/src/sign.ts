@@ -1,10 +1,10 @@
-// The closed set of texts the key window signs (README §11): a re-proof challenge for ochk.app, and a device's bind or
-// revocation for chat.ochk.io and vault.ochk.io. The page builds the text with the code that builds it today; the
-// window only checks that it is exactly one of these, for the account it opened, and signs it.
+// The closed set of texts the key window signs (README §11): a re-proof challenge and a wallet link or unlink for
+// ochk.app, and a device's bind or revocation for chat.ochk.io and vault.ochk.io. The page or ochk.io builds the text;
+// the window only checks that it is exactly one of these, for the account it opened, and signs it.
 import { signMessage } from '@orangecheck/bip322';
 
 import { SIGN_PURPOSES, type SignPurpose } from './page';
-import { isDidOc, isMainnetP2wpkh, type AddressKey } from './records';
+import { isDidOc, isMainnetP2wpkh, parseRecord, recordId, type AddressKey } from './records';
 
 /** OC Attest SPEC A.1's ack line. */
 const AUTH_ACK = 'I authorize this session under the OrangeCheck auth challenge.';
@@ -25,6 +25,8 @@ export interface SignContext {
     didOc: string;
     address: string;
     now: number;
+    /** For a wallet link or unlink: the record id ochk.io's sign start named (README §11), the only text it may sign. */
+    textSha256?: string;
 }
 
 export type SignCheck = { ok: true } | { ok: false; reason: 'purpose_refused' | 'text_refused' };
@@ -101,23 +103,39 @@ function revoke(text: string, { address, now }: SignContext): boolean {
     return a === address && HEX_16_BYTES.test(deviceId!) && t !== null && Math.abs(t - now) <= STATEMENT_SKEW_MS;
 }
 
+/** KEY-HOLDER §2.6 or §2.7, for this account, and exactly the record ochk.io built for the ticket. */
+function walletRecord(type: 'wallet-link' | 'wallet-unlink') {
+    return (text: string, { didOc, address, textSha256 }: SignContext): boolean => {
+        const r = parseRecord(text);
+        if (r?.type !== type) return false;
+        return r.didOc === didOc && r.address === address && recordId(text) === textSha256;
+    };
+}
+
+const WALLET_PURPOSES: readonly SignPurpose[] = ['wallet_link', 'wallet_unlink'];
+
 const CHECKS: Record<SignPurpose, (text: string, ctx: SignContext) => boolean> = {
     reproof,
     device_bind: bind,
     device_revoke: revoke,
+    wallet_link: walletRecord('wallet-link'),
+    wallet_unlink: walletRecord('wallet-unlink'),
 };
 
 /**
- * Whether the window may sign `text` for `purpose`, for the account in `ctx`: exactly one of the three forms, in its
- * canonical bytes, ending in one LF. `purpose_refused` for a purpose that is not one of the three, and `text_refused`
- * for any text that is not exactly its form. A context that names no account, or no clock, is the caller's mistake: a
- * TypeError.
+ * Whether the window may sign `text` for `purpose`, for the account in `ctx`: exactly one of the five forms, in its
+ * canonical bytes, ending in one LF. `purpose_refused` for a purpose that is not one of the five, and `text_refused`
+ * for any text that is not exactly its form. A context that names no account, or no clock, or a wallet purpose's
+ * context with no record id, is the caller's mistake: a TypeError.
  */
 export function signable(purpose: SignPurpose, text: string, ctx: SignContext): SignCheck {
     if (!isDidOc(ctx?.didOc)) throw new TypeError('signable: ctx.didOc must be did:oc: and 32 lowercase hex digits');
     if (!isMainnetP2wpkh(ctx.address)) throw new TypeError('signable: ctx.address must be a mainnet P2WPKH address');
     if (typeof ctx.now !== 'number' || !Number.isFinite(ctx.now)) throw new TypeError('signable: ctx.now must be Unix ms');
     if (!(SIGN_PURPOSES as readonly unknown[]).includes(purpose)) return { ok: false, reason: 'purpose_refused' };
+    if (WALLET_PURPOSES.includes(purpose) && !(typeof ctx.textSha256 === 'string' && HEX_32_BYTES.test(ctx.textSha256))) {
+        throw new TypeError('signable: ctx.textSha256 must be the record id, 64 lowercase hex digits');
+    }
     if (typeof text !== 'string' || !CHECKS[purpose](text, ctx)) return { ok: false, reason: 'text_refused' };
     return { ok: true };
 }
