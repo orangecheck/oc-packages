@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `CodeTabs` takes `label`, the name read for its row of tabs ("Language",
+  "Request"); without one the row is "Code examples". `InstallTabs` names its
+  row "Package manager".
+
 ## [2.19.0] — 2026-11-20
 
 The brand's check is `@orangecheck/mark` 0.4.0's: the same chevron with its
