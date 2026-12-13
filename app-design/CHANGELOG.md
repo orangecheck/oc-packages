@@ -5,6 +5,10 @@
 - `CodeTabs` takes `label`, the name read for its row of tabs ("Language",
   "Request"); without one the row is "Code examples". `InstallTabs` names its
   row "Package manager".
+- The family registry lists cosign as showing OC Attest and OC Stamp, so
+  ochk.io names both under Apps. A founder can sign the campaign and its
+  updates as OC Stamps, and the verified-Bitcoiner badge is an OC Attest
+  attestation.
 
 ## [2.19.0] — 2026-11-20
 
