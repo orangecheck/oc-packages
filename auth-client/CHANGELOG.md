@@ -20,7 +20,11 @@ this file tracks the package's TS / Node / runtime API surface.
   stores no pin from the host's answer: the tab follows the session cookie.
   It also removes a well-formed `#oc-as=<did>` that a multi-account site's
   links add, adopting nothing, before any page code reads the address; any
-  other fragment stays. With `multiAccount` on, the default, nothing changes.
+  other fragment stays. With `multiAccount` on, the default, the pin and the
+  hint's adoption work as before.
+- On every site, a `#oc-as` hint that is back in the address after a render
+  is removed again and never adopted. Next.js writes back the address it
+  loaded with once it hydrates a dynamic or query page, hint included.
 
 ## [2.53.1] — 2026-12-05
 

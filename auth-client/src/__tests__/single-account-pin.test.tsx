@@ -170,12 +170,13 @@ describe('OcSessionProvider · multiAccount off keeps no tab pin', () => {
     });
 
     it('removes an #oc-as hint before page code reads the address, and adopts nothing', async () => {
-        window.history.replaceState(null, '', `/unlock#oc-as=${DID_B}`);
+        window.history.replaceState(null, '', `/unlock?q=1#oc-as=${DID_B}`);
         const calls = setupFetch(ACCOUNT_A);
         const seen = hashSeenByChild(ONE_ACCOUNT);
 
         expect(seen).toEqual(['']);
         expect(window.location.pathname).toBe('/unlock');
+        expect(window.location.search).toBe('?q=1');
         expect(window.location.hash).toBe('');
         await waitFor(() => expect(calls.map(path)).toContain('/api/auth/me'));
         expect(calls.map(path)).not.toContain('/api/auth/tab');
@@ -191,6 +192,27 @@ describe('OcSessionProvider · multiAccount off keeps no tab pin', () => {
             expect(window.location.hash, hash).toBe(hash);
             cleanup();
         }
+    });
+
+    it('removes the hint again when a router writes the loaded address back after mount', async () => {
+        window.history.replaceState(null, '', `/reveal/abc#oc-as=${DID_B}`);
+        const calls = setupFetch(ACCOUNT_A);
+        const session = mount(ONE_ACCOUNT);
+        await waitFor(() => expect(session()?.account?.didOc).toBe(DID_A));
+        expect(window.location.hash).toBe('');
+
+        // What Next.js does once it hydrates a dynamic page: the address it read at load, then a render.
+        window.history.replaceState(null, '', `/reveal/abc?id=abc#oc-as=${DID_B}`);
+        await act(async () => {
+            await session()?.refresh();
+        });
+
+        expect(window.location.pathname).toBe('/reveal/abc');
+        expect(window.location.search).toBe('?id=abc');
+        expect(window.location.hash).toBe('');
+        expect(calls.map(path)).not.toContain('/api/auth/tab');
+        expect(readTabSession()).toBeNull();
+        expect(session()?.account?.didOc).toBe(DID_A);
     });
 
     it('sends no pin on any request, even one that appears after mount', async () => {
@@ -229,6 +251,27 @@ describe('OcSessionProvider · multiAccount off keeps no tab pin', () => {
 });
 
 describe('OcSessionProvider · multiAccount on keeps the tab pin', () => {
+    it('adopts a hint once, and removes the copy a router writes back after mount', async () => {
+        window.history.replaceState(null, '', `/reveal/abc?q=1#oc-as=${DID_B}`);
+        const calls = setupFetch(ACCOUNT_A);
+        const session = mount({ multiAccount: true });
+        // The tab route also pins a tab with no body; an adoption names the did.
+        const adoptions = () =>
+            calls.filter((c) => path(c) === '/api/auth/tab' && String(c.init?.body ?? '').includes(DID_B));
+        await waitFor(() => expect(calls.map(path)).toContain('/api/auth/me'));
+        expect(window.location.hash).toBe('');
+        expect(adoptions()).toHaveLength(1);
+
+        window.history.replaceState(null, '', `/reveal/abc?q=1#oc-as=${DID_B}`);
+        await act(async () => {
+            await session()?.refresh();
+        });
+
+        expect(window.location.search).toBe('?q=1');
+        expect(window.location.hash).toBe('');
+        expect(adoptions()).toHaveLength(1);
+    });
+
     it.each([
         ['set to true', { multiAccount: true } as OcAuthConfig],
         ['left at its default', undefined],

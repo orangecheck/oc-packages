@@ -467,6 +467,13 @@ export function OcSessionProvider({
         };
     }, [refresh, cfg.authOrigin, cfg.multiAccount]);
 
+    // Next.js writes back the address it loaded with once it hydrates a dynamic
+    // or query page, hint included. A hint seen after any render is that copy,
+    // never a new link, so it goes again and nothing adopts it.
+    React.useEffect(() => {
+        stripTabAccountHint();
+    });
+
     // A link that brings the browser back here keeps this page's fragment
     // in the tab, since its return_to cannot carry it.
     React.useEffect(() => keepFragmentOnReturnLinks(), []);
