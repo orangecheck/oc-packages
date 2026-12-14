@@ -8,6 +8,15 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+### Added — the intake marker (OC Chat 0.8.0, SPEC §8.3.1, §8.5)
+
+- `DescriptorContent.intake?: true` and `isIntakeChannel(descriptor)`, true
+  only for the boolean `true` (vector `vc28`). A source client posts there
+  under a throwaway identity by default, and as its user everywhere else.
+- `verifyDescriptor` refuses an admin-signed supersede that makes a channel an
+  intake channel or an ordinary one, `E_CH_UNAUTHORIZED`, as it does a change
+  of `status` or `successor_channel_id`. The founder may make either change.
+
 ### Documentation
 
 - The write quorum and read floor cite OC Lock SPEC §3.3 and §3.5, where they

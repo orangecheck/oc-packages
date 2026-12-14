@@ -14,6 +14,7 @@ import {
     checkWritePolicy,
     descriptorDtag,
     descriptorId,
+    isIntakeChannel,
     evaluateWriteProof,
     isBitcoinAddress,
     orderChannelPosts,
@@ -479,6 +480,77 @@ describe('channels — close/retire (§8.3.8)', () => {
         });
         const ev = buildDescriptorEvent({ deviceSk: FOUNDER_DEVICE, content: reopened });
         const r = await verifyDescriptor(reopened, ev, { priorEpoch: closed, isBound: boundReal });
+        expect(r.ok).toBe(true);
+    });
+});
+
+describe('channels — the intake marker (§8.5)', () => {
+    // Supersedes of vDescV2 as the reference client builds them, the marker set or not.
+    const next = (createdAt: number, supersedes: string, intake: unknown, title = 'Bitcoin Talk') => {
+        const c = buildDescriptorContent({
+            founderAddress: FOUNDER,
+            founderInboxPubkey: founderInbox,
+            slug: 'bitcoin-talk',
+            write: UTXO_FLOOR,
+            admins: [FOUNDER, ADMIN2],
+            title,
+            description: 'a public channel',
+            createdAt,
+            supersedes,
+        });
+        return (intake === undefined ? c : { ...c, intake }) as DescriptorContent;
+    };
+    const marked = next(1733700000, descriptorId(vDescV2), true);
+
+    it('only the boolean true marks an intake channel', () => {
+        expect(isIntakeChannel(marked)).toBe(true);
+        expect(isIntakeChannel(vDescV2)).toBe(false);
+        expect(isIntakeChannel(next(1733700000, descriptorId(vDescV2), false))).toBe(false);
+        expect(isIntakeChannel(next(1733700000, descriptorId(vDescV2), 'true'))).toBe(false);
+        expect(isIntakeChannel(next(1733700000, descriptorId(vDescV2), 1))).toBe(false);
+    });
+
+    it('the marker is content: descriptor_id covers it', () => {
+        expect(descriptorId(marked)).not.toBe(descriptorId(next(1733700000, descriptorId(vDescV2), undefined)));
+    });
+
+    it('the founder may make a channel an intake channel', async () => {
+        const ev = buildDescriptorEvent({ deviceSk: FOUNDER_DEVICE, content: marked });
+        const r = await verifyDescriptor(marked, ev, { priorEpoch: vDescV2, isBound: boundReal });
+        expect(r.ok).toBe(true);
+    });
+
+    it('an ADMIN cannot make a channel an intake channel', async () => {
+        const ev = buildDescriptorEvent({ deviceSk: ADMIN_DEVICE, content: marked });
+        const r = await verifyDescriptor(marked, ev, { priorEpoch: vDescV2, isBound: boundReal });
+        expect(r).toEqual({ ok: false, error: 'E_CH_UNAUTHORIZED' });
+    });
+
+    it('an ADMIN cannot drop the marker, which would have sources post as themselves', async () => {
+        const dropped = next(1733800000, descriptorId(marked), undefined);
+        const ev = buildDescriptorEvent({ deviceSk: ADMIN_DEVICE, content: dropped });
+        const r = await verifyDescriptor(dropped, ev, { priorEpoch: marked, isBound: boundReal });
+        expect(r).toEqual({ ok: false, error: 'E_CH_UNAUTHORIZED' });
+    });
+
+    it('the founder may drop the marker', async () => {
+        const dropped = next(1733800000, descriptorId(marked), undefined);
+        const ev = buildDescriptorEvent({ deviceSk: FOUNDER_DEVICE, content: dropped });
+        const r = await verifyDescriptor(dropped, ev, { priorEpoch: marked, isBound: boundReal });
+        expect(r.ok).toBe(true);
+    });
+
+    it('an ADMIN may edit an intake channel that stays one', async () => {
+        const edited = next(1733800000, descriptorId(marked), true, 'Tips');
+        const ev = buildDescriptorEvent({ deviceSk: ADMIN_DEVICE, content: edited });
+        const r = await verifyDescriptor(edited, ev, { priorEpoch: marked, isBound: boundReal });
+        expect(r.ok).toBe(true);
+    });
+
+    it('an ADMIN may write intake: false on an ordinary channel, which stays one', async () => {
+        const unmarked = next(1733800000, descriptorId(vDescV2), false);
+        const ev = buildDescriptorEvent({ deviceSk: ADMIN_DEVICE, content: unmarked });
+        const r = await verifyDescriptor(unmarked, ev, { priorEpoch: vDescV2, isBound: boundReal });
         expect(r.ok).toBe(true);
     });
 });
