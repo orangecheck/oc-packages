@@ -20,8 +20,8 @@
  *   edge, lower down, clear of the steps, and the account fits its screen
  *   above the tab bar, in text of 12px or more; at 390 and 320 it is not
  *   drawn; at every width the page does not widen.
- * - Served and hydrated below the fold under reduced motion, SignInDemo's
- *   window shows its first screen when scrolled to, with nothing held.
+ * - Served and hydrated under reduced motion, above the fold or below it,
+ *   SignInDemo's window shows its first screen when seen, with nothing held.
  * - The Slider says its value in words, moves by key and is a 44px target;
  *   focused from the keyboard, it and a step button draw a ring at least
  *   2px wide. CostDemo steps through the site's stops in the site's words; its number
@@ -656,13 +656,23 @@ try {
             await close();
         }
 
-        // Served and hydrated under reduced motion, the demo rests on its first step.
+        // Served and hydrated under reduced motion, the demo rests on its first step, shown, with nothing held.
         {
             const { p, close } = await open('demo', { reduced: true, ssr: true });
             await p.waitForTimeout(STEP * 1.5);
             const s = await demo(p);
             const errors = await p.evaluate(() => window.__mismatch);
             check(s.mode === 'still' && s.step === 0 && errors.length === 0, `SignInDemo served and hydrated under reduced motion: ${JSON.stringify(s)}, hydration errors ${JSON.stringify(errors)}`);
+            const v = await p.evaluate(() => {
+                const root = document.querySelector('[data-demo-mode]');
+                const view = document.querySelector('[data-demo-view]');
+                return {
+                    held: root.getAnimations({ subtree: true }).filter((a) => a.playState === 'paused').length,
+                    opacity: getComputedStyle(view).opacity,
+                    text: view.innerText.trim().length,
+                };
+            });
+            check(v.held === 0 && v.opacity === '1' && v.text > 0, `SignInDemo served and hydrated above the fold under reduced motion: ${JSON.stringify(v)}`);
             await close();
         }
 
