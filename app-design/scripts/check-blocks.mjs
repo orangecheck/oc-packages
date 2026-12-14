@@ -17,9 +17,11 @@
  *   picture, its wake holds in a hidden tab, and nothing runs once it rests.
  *   Under reduced motion it is awake from the first frame, with nothing
  *   animated, also when served and hydrated. At 1440 it laps the window's
- *   edge, lower down, clear of the steps; at 390 and 320 it sits under the
- *   steps inside the column; at every width the account fits its screen above
- *   the tab bar, in text of 12px or more, and the page does not widen.
+ *   edge, lower down, clear of the steps, and the account fits its screen
+ *   above the tab bar, in text of 12px or more; at 390 and 320 it is not
+ *   drawn; at every width the page does not widen.
+ * - Served and hydrated below the fold under reduced motion, SignInDemo's
+ *   window shows its first screen when scrolled to, with nothing held.
  * - The Slider says its value in words, moves by key and is a 44px target;
  *   focused from the keyboard, it and a step button draw a ring at least
  *   2px wide. CostDemo steps through the site's stops in the site's words; its number
@@ -126,7 +128,7 @@ try {
         const p = await ctx.newPage();
         await p.goto(`${page}?b=${b}${off ? '&off' : ''}${ssr ? '&ssr' : ''}${dark ? '&dark' : ''}`);
         await p.waitForSelector('[data-hydrated]', { state: 'attached' });
-        await p.waitForSelector({ demo: '[data-demo-mode]', phone: '[data-demo-phone]', cost: '[data-cost-demo]', own: '[data-cost-demo]', path: '[data-line]', pathlong: '[data-line]', bento: '[data-bento-tone]', headings: '[data-bento-tone]', art: '[data-halftone] img', dither: '[data-dither-mark]', edge: '[data-cost-demo]', zero: '[data-cost-demo]' }[b] ?? 'table');
+        await p.waitForSelector({ demo: '[data-demo-mode]', phone: '[data-demo-phone]', cost: '[data-cost-demo]', own: '[data-cost-demo]', path: '[data-line]', pathlong: '[data-line]', bento: '[data-bento-tone]', headings: '[data-bento-tone]', art: '[data-halftone] img', dither: '[data-dither-mark]', edge: '[data-cost-demo]', zero: '[data-cost-demo]' }[b] ?? 'table', { state: b === 'phone' ? 'attached' : 'visible' });
         return { p, close: () => ctx.close() };
     };
     const demo = (p) => p.evaluate(() => {
@@ -578,6 +580,8 @@ try {
                 const box = (el) => el.getBoundingClientRect();
                 const root = document.querySelector('[data-demo-mode]');
                 const phone = document.querySelector('[data-demo-phone]');
+                const page = [document.documentElement.scrollWidth, document.documentElement.clientWidth];
+                if (getComputedStyle(phone).display === 'none') return { state: phone.dataset.demoPhone, mode: root.dataset.demoMode, animations: 0, drawn: false, page };
                 if (!phone.querySelector('[data-demo-phone-home]')) return { state: phone.dataset.demoPhone, mode: root.dataset.demoMode, animations: null };
                 const device = phone.querySelector('[data-demo-phone-home]').parentElement.getBoundingClientRect();
                 const home = phone.querySelector('[data-demo-phone-home]');
@@ -588,7 +592,8 @@ try {
                     state: phone.dataset.demoPhone,
                     mode: root.dataset.demoMode,
                     animations: window.__animated.filter((e) => phone.contains(e)).length,
-                    page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+                    drawn: true,
+                    page,
                     root: box(root).toJSON(),
                     win: box(document.querySelector('[data-frame]')).toJSON(),
                     // The steps as drawn: their buttons, not the list's box, which runs under the phone's lap.
@@ -606,14 +611,16 @@ try {
                 continue;
             }
             check(r.page[0] <= r.page[1], `[${width}] SignInDemo phone: the page is ${r.page[0]}px wide in a ${r.page[1]}px window`);
+            // Narrower than lg the window tells it alone: a phone under the steps slept through most of the play.
+            check(r.drawn === width >= 1024, `[${width}] SignInDemo phone: drawn ${r.drawn}, wanted ${width >= 1024}`);
+            if (!r.drawn) {
+                await close();
+                continue;
+            }
             check(r.clear && r.sides, `[${width}] SignInDemo phone: the account runs into the tab bar (${r.clear}) or past the screen's sides (${r.sides})`);
             check(r.small.length === 0, `[${width}] SignInDemo phone: text under 12px: ${r.small.join(', ')}`);
-            if (width >= 1024) {
-                check(r.phone.left < r.win.right && r.phone.right > r.win.right && r.phone.top > r.win.top, `[${width}] SignInDemo phone: not lapping the window's edge, lower down (phone ${JSON.stringify(r.phone)}, window ${JSON.stringify(r.win)})`);
-                check(r.steps.right <= r.phone.left, `[${width}] SignInDemo phone: the steps run under the phone (steps end ${r.steps.right}, phone starts ${r.phone.left})`);
-            } else {
-                check(r.phone.top >= r.steps.bottom && r.phone.left >= r.root.left - 0.5 && r.phone.right <= r.root.right + 0.5, `[${width}] SignInDemo phone: not under the steps inside the column (phone ${JSON.stringify(r.phone)}, steps ${JSON.stringify(r.steps)}, column ${JSON.stringify(r.root)})`);
-            }
+            check(r.phone.left < r.win.right && r.phone.right > r.win.right && r.phone.top > r.win.top, `[${width}] SignInDemo phone: not lapping the window's edge, lower down (phone ${JSON.stringify(r.phone)}, window ${JSON.stringify(r.win)})`);
+            check(r.steps.right <= r.phone.left, `[${width}] SignInDemo phone: the steps run under the phone (steps end ${r.steps.right}, phone starts ${r.phone.left})`);
             await close();
         }
         // Served and hydrated under reduced motion, the phone shows the account, still.
@@ -625,6 +632,27 @@ try {
                 return { state: phone.dataset.demoPhone, animations: window.__animated.filter((e) => phone.contains(e)).length, errors: window.__mismatch };
             });
             check(s.state === 'awake' && s.animations === 0 && s.errors.length === 0, `SignInDemo phone served and hydrated under reduced motion: ${JSON.stringify(s)}`);
+            await close();
+        }
+
+        // Served and hydrated below the fold under reduced motion, as a site's home serves it: the first effect sees the
+        // server's "not still", starts the screen's fade and holds it off screen; once still, nothing may stay held.
+        {
+            const { p, close } = await open('demo', { reduced: true, ssr: true, off: true });
+            await p.waitForTimeout(STEP);
+            await p.locator('[data-demo-view]').scrollIntoViewIfNeeded();
+            await p.waitForTimeout(STEP);
+            const v = await p.evaluate(() => {
+                const root = document.querySelector('[data-demo-mode]');
+                const view = document.querySelector('[data-demo-view]');
+                return {
+                    mode: root.dataset.demoMode,
+                    held: root.getAnimations({ subtree: true }).filter((a) => a.playState === 'paused').length,
+                    opacity: getComputedStyle(view).opacity,
+                    text: view.innerText.trim().length,
+                };
+            });
+            check(v.mode === 'still' && v.held === 0 && v.opacity === '1' && v.text > 0, `SignInDemo served and hydrated below the fold under reduced motion: ${JSON.stringify(v)}`);
             await close();
         }
 
