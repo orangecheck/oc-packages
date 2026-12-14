@@ -5,9 +5,9 @@
 ## [2.20.1] — 2026-12-14
 
 - `SignInDemo` under reduced motion shows its first screen when the page was
-  served and hydrated with the demo below the fold. Before, the screen's
-  fade-up was held at its first frame and the window stayed blank. Once
-  autoplay is over for good, nothing it held stays held.
+  served and hydrated, wherever the demo sits on the page. Before, the
+  screen's fade-up was held at its first frame and the window stayed blank.
+  Once autoplay is over for good, nothing it held stays held.
 - `SignInDemo`'s phone is drawn from lg only. Under the steps on a narrow
   screen it slept through most of the play, a dark block below the window.
 
