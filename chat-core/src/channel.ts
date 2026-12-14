@@ -125,6 +125,9 @@ export interface DescriptorContent {
     /** §8.3.8 optional pointer to a replacement channel a closed channel succeeds
      *  to. A user-confirmed link, never an auto-redirect. */
     successor_channel_id?: string | null;
+    /** §8.5 an intake channel. OMITTED otherwise. Only the boolean true marks
+     *  one (isIntakeChannel), and only the founder changes it (verifyDescriptor). */
+    intake?: true;
 }
 
 /** Self-contained, height-anchored UTXO write-proof (§8.3.3). Verified OFFLINE
@@ -216,6 +219,11 @@ export function policyRootedMatches(write: ChannelWrite): boolean {
  *  test)? Only utxo-floor in v1 (pay-to-post is the deferred kind-30115 one). */
 export function isRootedPolicy(policy: WritePolicy): boolean {
     return policy === 'utxo-floor';
+}
+
+/** §8.5: whether a descriptor marks an intake channel. Only the boolean true does. */
+export function isIntakeChannel(d: DescriptorContent): boolean {
+    return (d as { intake?: unknown }).intake === true;
 }
 
 export function roleOf(address: string, d: DescriptorContent): Role {
@@ -410,7 +418,8 @@ export async function verifyDescriptor(
     // prior.admins ⊆ next.admins), and it cannot CLOSE or RE-OPEN the channel
     // (§8.3.8 status change is founder-only — an admin nuking a channel others
     // rely on is exactly the coup we forbid). Only the founder may do either, and
-    // only the founder may set or change successor_channel_id, at any status.
+    // only the founder may set or change successor_channel_id, at any status, or
+    // make the channel an intake channel or an ordinary one (§8.5).
     for (const addr of prior.admins) {
         if (await isBound(event.pubkey, addr)) {
             const nextAdmins = new Set(content.admins);
@@ -421,6 +430,9 @@ export async function verifyDescriptor(
                 return { ok: false, error: 'E_CH_UNAUTHORIZED' };
             }
             if ((prior.successor_channel_id ?? null) !== (content.successor_channel_id ?? null)) {
+                return { ok: false, error: 'E_CH_UNAUTHORIZED' };
+            }
+            if (isIntakeChannel(prior) !== isIntakeChannel(content)) {
                 return { ok: false, error: 'E_CH_UNAUTHORIZED' };
             }
             return {

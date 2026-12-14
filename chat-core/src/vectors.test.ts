@@ -1,8 +1,9 @@
 // The oc-chat-protocol vectors for the artifacts this package verifies: the
 // directory d-tag and listing id (vc07, vc08), channel ids and the write gate
-// (vc14–vc17), session step-up (vc18), version coordinates and reads (vc19) and
-// version bindings at a fork (vc20). vc18–vc20 carry real BIP-322, Schnorr and
-// Ed25519 signatures; only the relays are served from the vector.
+// (vc14–vc17), session step-up (vc18), version coordinates and reads (vc19),
+// version bindings at a fork (vc20) and the intake marker (vc28). vc18–vc20
+// carry real BIP-322, Schnorr and Ed25519 signatures; only the relays are
+// served from the vector.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +19,7 @@ import {
     descriptorDtag,
     descriptorId,
     evaluateWriteProof,
+    isIntakeChannel,
     policyRootedMatches,
     postDtag,
     postId,
@@ -133,6 +135,19 @@ describeVector('vc14–vc17 — channel ids and the write gate (SPEC §8.3)', ()
             expect(got.verdict, key).toBe(want.verdict);
             if ('meets_age' in want) expect(got.meetsAge, key).toBe(want.meets_age);
             if ('meets_value' in want) expect(got.meetsValue, key).toBe(want.meets_value);
+        }
+    });
+});
+
+describeVector('vc28 — the intake marker (SPEC §8.3.1, §8.5)', () => {
+    it('gives each case its own descriptor_id; only the boolean true marks an intake channel', () => {
+        const v = load('vc28-intake-marker.json');
+        expect(channelId(v.inputs.founder_address, v.inputs.slug)).toBe(v.expected.channel_id);
+        expect(v.cases).toHaveLength(4);
+        for (const c of v.cases) {
+            const d = c.descriptor as DescriptorContent;
+            expect(descriptorId(d)).toBe(c.expected.descriptor_id);
+            expect(isIntakeChannel(d)).toBe(c.expected.is_intake);
         }
     });
 });
