@@ -8,6 +8,8 @@ and [Semantic Versioning](https://semver.org/). Wire rules live in the
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-12-14
+
 ### Added — the intake marker (OC Chat 0.8.0, SPEC §8.3.1, §8.5)
 
 - `DescriptorContent.intake?: true` and `isIntakeChannel(descriptor)`, true
