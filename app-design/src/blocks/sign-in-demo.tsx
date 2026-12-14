@@ -22,10 +22,10 @@ import { DemoPhone, signInDemoPhone, type SignInDemoPhoneCopy } from './sign-in-
  * ink or burnt band they take its colours; the window keeps the product
  * surface's own.
  *
- * With `phone`, a phone stands beside the window (under it, on a phone's
- * screen): the account in your hand. It rests dark while the window signs
- * in and wakes on the account's Home at the last step; under reduced motion
- * it shows the account, still. It is a picture too.
+ * With `phone`, a phone stands beside the window, from lg (narrower, the
+ * window tells it alone): the account in your hand. It rests dark while the
+ * window signs in and wakes on the account's Home at the last step; under
+ * reduced motion it shows the account, still. It is a picture too.
  */
 
 export interface SignInDemoScreenState {
@@ -144,12 +144,16 @@ export function SignInDemo({
         };
     }, [active, index, duration, last]);
 
-    // Every animation inside (the bar's fill, the typing, the cursor's glide) holds while autoplay holds.
+    // Every animation inside (the bar's fill, the typing, the cursor's glide) holds while autoplay holds. Once autoplay
+    // is over for good (reduced motion, or a reader took over), nothing it held stays held: a screen's fade held at its
+    // first frame would leave the window blank.
     useEffect(() => {
         const root = rootRef.current;
-        if (!root || effective !== 'auto') return;
+        if (!root) return;
         for (const a of root.getAnimations({ subtree: true })) {
-            if (active) {
+            if (effective !== 'auto') {
+                if (a.playState === 'paused') a.cancel();
+            } else if (active) {
                 if (a.playState === 'paused') a.play();
             } else if (a.playState === 'running') a.pause();
         }
@@ -260,7 +264,7 @@ export function SignInDemo({
             {/* The stage is a depiction, Try again included: it sits on the window, so it reads the page's colours too. */}
             <div ref={stageRef} data-oca-depict="" className={cn('relative', phoneCopy && 'lg:col-start-1 lg:row-start-1')} onClick={onStageClick}>
                 <BrowserFrame variant="paper" glow url={url}>
-                    <div ref={viewRef} aria-hidden className="flex h-[25rem] items-center justify-center bg-oca-surface px-4 pb-10 text-oca-surface-foreground md:h-[27rem]">
+                    <div ref={viewRef} aria-hidden data-demo-view="" className="flex h-[25rem] items-center justify-center bg-oca-surface px-4 pb-10 text-oca-surface-foreground md:h-[27rem]">
                         {screen}
                     </div>
                 </BrowserFrame>
@@ -323,7 +327,8 @@ export function SignInDemo({
                     copy={phoneCopy}
                     awake={awake}
                     wake={wake}
-                    className="mt-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-ml-12 lg:mt-10 lg:self-start"
+                    // From lg only: stacked under the steps it would sleep through most of the play, a dark block on a phone.
+                    className="hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-ml-12 lg:mt-10 lg:flex lg:self-start"
                 />
             ) : null}
         </div>
