@@ -1500,7 +1500,14 @@ try {
                 'ul',
                 { className: 'mx-auto max-w-[40rem] divide-y divide-border rounded-2xl border border-border bg-card' },
                 h(C.ListRow, { lines: 'all', stackBelow: 'sm', title: h('span', { 'data-st': 'title' }, BC1Q), description: 'Eligible: 0.5 BTC held since block 814,210', trailing: badge('badge') }),
-                h(C.ListRow, { lines: 'all', title: h('span', { 'data-st': 'title-plain' }, BC1Q), description: 'Eligible: 0.5 BTC held since block 814,210', trailing: badge('badge-plain') })
+                h(C.ListRow, { lines: 'all', title: h('span', { 'data-st': 'title-plain' }, BC1Q), description: 'Eligible: 0.5 BTC held since block 814,210', trailing: badge('badge-plain') }),
+                h(C.ListRow, {
+                    lines: 'all',
+                    title: h('span', { 'data-st': 'title-meta' }, 'Adding a wallet: the wallet was just added or stopped somewhere'),
+                    meta: h('span', { 'data-st': 'meta' }, 'Last Dec 15, 2026, 01:05 UTC'),
+                    description: '17 in the last 7 days, 17 in the last 24 hours.',
+                    trailing: badge('badge-meta'),
+                })
             )
         )
     );
@@ -2042,6 +2049,13 @@ try {
             });
             if (width < 640) check(st.lines <= 2 && st.colW >= st.rowW - 1 && st.under && st.aligned, `[${width}] ListRow stackBelow="sm": the long title keeps ${st.colW}px of ${st.rowW} and wraps to ${st.lines} lines, the badge ${st.under ? 'under' : 'beside'} it`);
             else check(st.same && !st.under, `[${width}] ListRow stackBelow="sm": a desk's row changed (${JSON.stringify(st)})`);
+            // lines="all" with a full date in meta: the title keeps 10rem, the date drops under it rather than squeeze it to a word a line.
+            const sm = await p.evaluate(() => {
+                const r = (k) => document.querySelector(`[data-st="${k}"]`).getBoundingClientRect();
+                return { titleW: Math.round(r('title-meta').width), metaUnder: r('meta').top >= r('title-meta').bottom - 1, level: Math.abs(r('meta').top - r('title-meta').top) <= 4 };
+            });
+            if (width < 640) check(sm.titleW >= 160 && sm.metaUnder, `[${width}] ListRow lines="all": a title beside a full date keeps ${sm.titleW}px, the date ${sm.metaUnder ? 'under' : 'beside'} it`);
+            else check(sm.level && !sm.metaUnder, `[${width}] ListRow lines="all": a desk's date left the title's line (${JSON.stringify(sm)})`);
             // A product's footer with seven groups still fits a phone, every link kept.
             await visit(p, productFooter);
             const pf = await p.evaluate(async () => {
