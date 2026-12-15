@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.20.2] — 2026-12-15
+
+- `ListRow` with `lines="all"` keeps its title at least 10rem wide beside
+  `meta`. A long meta, a full date on a phone, drops under the title instead
+  of squeezing it to a word a line. On a desk nothing moves.
+
 ## [2.20.1] — 2026-12-14
 
 - `SignInDemo` under reduced motion shows its first screen when the page was

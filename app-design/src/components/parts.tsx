@@ -120,7 +120,7 @@ export function ListRow({
     title: ReactNode;
     /** A short line over the title: its kind, a state, a date. */
     eyebrow?: ReactNode;
-    /** At the title's right: a time, a count. */
+    /** At the title's right: a time, a count. With `lines="all"`, under the title when beside it the title would keep less than 10rem. */
     meta?: ReactNode;
     /** One line under the title, cut to fit. */
     description?: ReactNode;
@@ -245,12 +245,13 @@ export function ListRow({
                             {eyebrow}
                         </span>
                     ) : null}
-                    <span className="flex min-w-0 items-baseline justify-between gap-3">
+                    {/* Wrapped in full, a title keeps 10rem beside its meta; a long meta (a full date) drops under it. */}
+                    <span className={cn('flex min-w-0 items-baseline justify-between', lines === 'all' ? 'flex-wrap gap-x-3' : 'gap-3')}>
                         <span
                             className={cn(
                                 'text-foreground',
                                 lg ? 'text-[1.125rem] leading-snug tracking-[-0.01em]' : 'text-[0.9375rem]',
-                                lines === 'all' ? 'min-w-0 [overflow-wrap:anywhere]' : 'truncate',
+                                lines === 'all' ? 'min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere]' : 'truncate',
                                 unread ? 'font-semibold' : lg ? 'font-normal' : 'font-medium'
                             )}
                         >
