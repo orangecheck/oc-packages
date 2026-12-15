@@ -56,6 +56,9 @@
  *   height to a thumb and to a mouse.
  * - A tool site's Docs link is in its phone menu, a 44px target, when the
  *   tools are the tab bar.
+ * - A wrapped ListRow title (lines="all") keeps 10rem beside its meta: a
+ *   full date drops under it, and so does a short one that would leave the
+ *   title 3rem to 9rem; a desk keeps both on one line.
  * - A ListRow with lines="all" wraps its title and line in full, stays
  *   44px at least, and keeps its picture and its end level with the title.
  * - A bare border, border-b or divide-y draws in the hairline, not in the
@@ -1507,6 +1510,13 @@ try {
                     meta: h('span', { 'data-st': 'meta' }, 'Last Dec 15, 2026, 01:05 UTC'),
                     description: '17 in the last 7 days, 17 in the last 24 hours.',
                     trailing: badge('badge-meta'),
+                }),
+                h(C.ListRow, {
+                    lines: 'all',
+                    title: h('span', { 'data-st': 'title-short' }, 'Moving a key: the key moved to another device and back again'),
+                    meta: h('span', { 'data-st': 'meta-short' }, 'Dec 15, 01:05'),
+                    description: '2 in the last 7 days.',
+                    trailing: badge('badge-short'),
                 })
             )
         )
@@ -2056,6 +2066,23 @@ try {
             });
             if (width < 640) check(sm.titleW >= 160 && sm.metaUnder, `[${width}] ListRow lines="all": a title beside a full date keeps ${sm.titleW}px, the date ${sm.metaUnder ? 'under' : 'beside'} it`);
             else check(sm.level && !sm.metaUnder, `[${width}] ListRow lines="all": a desk's date left the title's line (${JSON.stringify(sm)})`);
+            // A short date that would leave the title 3rem to 9rem drops under it too: the floor is 10rem, not whatever the full date leaves.
+            const ss = await p.evaluate(() => {
+                const el = (k) => document.querySelector(`[data-st="${k}"]`);
+                const item = el('title-short').parentElement;
+                const line = item.parentElement;
+                const meta = el('meta-short').getBoundingClientRect();
+                const title = el('title-short').getBoundingClientRect();
+                return {
+                    basis: parseFloat(getComputedStyle(item).flexBasis),
+                    room: Math.round(line.getBoundingClientRect().width - parseFloat(getComputedStyle(line).columnGap) - meta.width),
+                    metaUnder: meta.top >= title.bottom - 1,
+                    level: Math.abs(meta.top - title.top) <= 4,
+                };
+            });
+            check(ss.basis >= 160, `[${width}] ListRow lines="all": the title's basis is ${ss.basis}px, under its 10rem floor`);
+            if (width < 640) check(ss.room >= 48 && ss.room < 160 && ss.metaUnder, `[${width}] ListRow lines="all": a short date leaves ${ss.room}px beside the title (the fixture needs 48 to 159), the date ${ss.metaUnder ? 'under' : 'beside'} it`);
+            else check(ss.level && !ss.metaUnder, `[${width}] ListRow lines="all": a desk's short date left the title's line (${JSON.stringify(ss)})`);
             // A product's footer with seven groups still fits a phone, every link kept.
             await visit(p, productFooter);
             const pf = await p.evaluate(async () => {
