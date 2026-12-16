@@ -49,11 +49,12 @@ function Probe() {
     state = useOcSession();
     return null;
 }
-async function mount() {
+/** A tool site mounts one cookie (multiAccount off); the provider's default keeps a pin per tab. */
+async function mount(multiAccount = false) {
     state = null;
     await act(async () => {
         render(
-            <OcSessionProvider config={{ multiAccount: false }}>
+            <OcSessionProvider config={{ multiAccount }}>
                 <Probe />
             </OcSessionProvider>
         );
@@ -78,10 +79,20 @@ describe('auth-client against the kit handler', () => {
         expect(s.account?.didOc).toBe('did:oc:aa');
     });
 
-    it('a dead tab pin is dropped and the tab recovers on the cookie', async () => {
+    it('one cookie: a pin an earlier page left is dropped before the read, which goes on the cookie alone', async () => {
         cookie = await mint(keys, 'did:oc:aa');
         sessionStorage.setItem('oc_tab_session', JSON.stringify({ token: 'dead', didOc: 'did:oc:old' }));
         const s = await mount();
+        expect(s.status).toBe('authenticated');
+        expect(s.account?.didOc).toBe('did:oc:aa');
+        expect(sessionStorage.getItem('oc_tab_session')).toBeNull();
+        expect(calls).toEqual([{ path: '/api/auth/me', tab: false, status: 200 }]);
+    });
+
+    it('a pin per tab: a dead pin is answered 401, dropped, and the tab recovers on the cookie', async () => {
+        cookie = await mint(keys, 'did:oc:aa');
+        sessionStorage.setItem('oc_tab_session', JSON.stringify({ token: 'dead', didOc: 'did:oc:old' }));
+        const s = await mount(true);
         expect(s.status).toBe('authenticated');
         expect(s.account?.didOc).toBe('did:oc:aa');
         expect(sessionStorage.getItem('oc_tab_session')).toBeNull();
