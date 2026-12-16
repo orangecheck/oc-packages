@@ -119,7 +119,7 @@
   },
   "devDependencies": {
     "@orangecheck/app-design": "^2.0.0",
-    "@orangecheck/auth-client": "^2.32.3",
+    "@orangecheck/auth-client": "^2.54.0",
     "@orangecheck/auth-core": "^2.33.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

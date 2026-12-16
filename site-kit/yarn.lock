@@ -589,10 +589,10 @@
     sonner "^2.0.7"
     tailwind-merge "^3.3.1"
 
-"@orangecheck/auth-client@^2.32.3":
-  version "2.53.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/auth-client/-/auth-client-2.53.1.tgz#f151f763ded30cb0399a98673136d3d0d476b42e"
-  integrity sha512-1JxgqZw1o7kSn/mGfIerQZucLWrppUeiANSyNGA2ju7PvqR6eRXlJlyF/xZ+OCWbBbol0rdRAsa/DKUe7z57ig==
+"@orangecheck/auth-client@^2.54.0":
+  version "2.54.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/auth-client/-/auth-client-2.54.0.tgz#ae1f166e4412d939c0839b7ceb9552577663f0d7"
+  integrity sha512-GasoFloQaHMaykgSICAXrnX2XWWNE0id2JdP0kMvtfOJZq/YxhFQLHwWw64x+n9Oi9HeJyfWc7KTxfhpBl82jw==
   dependencies:
     "@orangecheck/bip322" "^1.2.0"
     "@orangecheck/wallet-adapter" "^0.9.0"
