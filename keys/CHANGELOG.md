@@ -20,7 +20,7 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   request that opened it. Each tag is still its own subscription, and a tag's
   read still waits for every relay asked, up to its deadline. Within a call, a
   relay that refuses the handshake is dialled once more half a second later,
-  as the process's pool does on every other runtime.
+  as nostr-core's pools do on every other runtime.
 
 ### Added
 
