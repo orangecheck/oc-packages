@@ -20,7 +20,12 @@ this file tracks the package's TS / Node / runtime API surface.
   `fetch_redirect_error` it refuses `"error"`, so no page size was read there.
 - `relayMaxLimit` keeps what a read found, and shares a read under way among a
   process's callers, except on Cloudflare Workers: there a fetch belongs to the
-  request that made it, so each request reads its own until one has read it.
+  request that made it, so each call reads its own until one has read it. A
+  caller that reads several times in one request shares the read itself, as
+  keys 0.10.3 does for a judge call.
+
+- `relayMaxLimit` lets go of the body of an answer it does not read, so the
+  answer holds no connection after it, one of the six a Workers request keeps.
 
 ### Added
 

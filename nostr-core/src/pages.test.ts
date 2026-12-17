@@ -565,6 +565,21 @@ describe("relayMaxLimit: the page size a relay's NIP-11 document declares", () =
     expect([moved.mock.calls.length, opaque.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it("lets go of the body of an answer it does not read, a redirect's or an error's", async () => {
+    let cancelled = 0;
+    const body = () =>
+      new ReadableStream({
+        cancel() {
+          cancelled++;
+        },
+      });
+    for (const status of [301, 404, 503]) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(body(), { status })));
+      expect(await relayMaxLimit(`wss://nip11-unread-${status}.example`)).toBeUndefined();
+    }
+    await vi.waitFor(() => expect(cancelled).toBe(3));
+  });
+
   /** A fetch that answers `max_limit` once `open` is called. */
   const held = (maxLimit: number) => {
     let open!: () => void;

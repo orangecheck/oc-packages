@@ -383,8 +383,8 @@ function nip11Url(url: string): string {
  * is, as any answer but a 2xx, a document that cannot be read. What a read
  * found is kept for the life of the process; a failed read is tried again next
  * time. A process's callers share one read per relay while it is under way,
- * except on Cloudflare Workers, where each request reads its own until one
- * has read it.
+ * except on Cloudflare Workers, where each call reads its own until one has
+ * read it, so no call waits on a read another request started.
  */
 export function relayMaxLimit(url: string, timeoutMs = 3000): Promise<number | undefined> {
   if (declaredLimits.has(url)) return Promise.resolve(declaredLimits.get(url));
@@ -401,7 +401,11 @@ export function relayMaxLimit(url: string, timeoutMs = 3000): Promise<number | u
         redirect: "manual",
         signal: ctrl.signal,
       });
-      if (!res.ok) throw new Error(`NIP-11 ${res.status}`);
+      if (!res.ok) {
+        // Unread, its body would hold the connection, one of the six a Workers request keeps open.
+        void res.body?.cancel().catch(() => undefined);
+        throw new Error(`NIP-11 ${res.status}`);
+      }
       const doc = (await res.json()) as { limitation?: { max_limit?: unknown } } | null;
       const n = doc?.limitation?.max_limit;
       const limit = typeof n === "number" && Number.isFinite(n) && n > 0 ? n : undefined;
