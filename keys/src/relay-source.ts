@@ -116,8 +116,9 @@ export interface RelaySourceOptions {
  */
 export function relaySource(o: RelaySourceOptions): KeyHolderSource {
     const relays = distinctRelays(o.relays ?? DEFAULT_RELAYS);
-    return {
-        read: async (tag, issuers, since) => {
+    const reader =
+        (pick: () => Query | undefined): KeyHolderSource['read'] =>
+        async (tag, issuers, since) => {
             const filter: Filter = { kinds: [30078], '#t': [tag] };
             // This read's signature checks and checked events, so a copy the early look checked costs nothing again.
             const checks: SignatureChecks = new Map();
@@ -138,7 +139,7 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
                 return addressSignedWith(checks, tag.slice(D_TAG_PREFIX.length), keys, copies);
             };
             const look = since ? earlyLook(copyOf, standingOf, since, issuers) : null;
-            const base = o.query ?? defaultQuery();
+            const base = pick();
             const query: Query | undefined = look
                 ? async (f, rs, ms) => {
                       const res = await (base ?? queryEvents)(f, rs, ms);
@@ -190,6 +191,17 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
                 })
             );
             return { complete, records };
+        };
+    const read = reader(() => o.query ?? defaultQuery());
+    return {
+        read,
+        // On Cloudflare Workers a socket belongs to the request that opened it: each judge call gets a pool of its own,
+        // closed when the call ends, so its reads share one socket per relay and stay inside the runtime's six open
+        // connections a request. Each tag is still its own subscription, as it is through the process's pool.
+        call: () => {
+            if (o.query || !requestScopedSockets()) return { read, end: () => undefined };
+            const pool = createRelayPool({ idleMs: PROCESS_POOL_IDLE_MS, redialMs: PROCESS_POOL_REDIAL_MS, backoffMs: 0, overflow: 'direct' });
+            return { read: reader(() => pool.query), end: () => pool.close() };
         },
         blockHash: async (height) => {
             const h = await o.headers.getHeaderAt(height);

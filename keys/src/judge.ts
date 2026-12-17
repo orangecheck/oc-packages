@@ -43,6 +43,11 @@ export interface KeyHolderSource {
     read: (tag: string, issuers?: Promise<readonly string[]>, since?: (height: number) => void) => Promise<RecordLookup>;
     /** The hash of the block at `height` on the caller's header chain, or undefined where it has none. */
     blockHash: (height: number) => Promise<string | undefined> | string | undefined;
+    /**
+     * A `read` for one judge call, ended once the call has its verdicts: where a socket belongs to the request that
+     * opened it, the call's reads share theirs this way. Absent, or if it throws, the call reads through `read`.
+     */
+    call?: () => { read: KeyHolderSource['read']; end: () => void };
 }
 
 export interface KeyHolderJudgeOptions extends KeyHolderSource {
@@ -94,18 +99,37 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
             else active--;
         }
     };
-    const read = (tag: string, issuers: Promise<readonly string[]> | undefined, since: (height: number) => void): Promise<RecordLookup> =>
-        limited(async () => {
-            try {
-                const l = await o.read(tag, issuers, since);
-                return l && typeof l.complete === 'boolean' && Array.isArray(l.records) ? l : SHORT;
-            } catch {
-                return SHORT;
-            }
-        });
+    const reader =
+        (from: KeyHolderSource['read']) =>
+        (tag: string, issuers: Promise<readonly string[]> | undefined, since: (height: number) => void): Promise<RecordLookup> =>
+            limited(async () => {
+                try {
+                    const l = await from(tag, issuers, since);
+                    return l && typeof l.complete === 'boolean' && Array.isArray(l.records) ? l : SHORT;
+                } catch {
+                    return SHORT;
+                }
+            });
+    const scope = (): { read: KeyHolderSource['read']; end: () => void } => {
+        try {
+            const s = o.call?.();
+            if (s && typeof s.read === 'function' && typeof s.end === 'function') return s;
+        } catch {
+            // No scope for this call: it reads through the source's own read.
+        }
+        return { read: o.read, end: () => undefined };
+    };
+    const ended = (s: { end: () => void }) => () => {
+        try {
+            s.end();
+        } catch {
+            // A scope that cannot end changes no verdict.
+        }
+    };
 
-    // What one call reads, memoized for that call only.
-    const call = (): KeyHolderJudge => {
+    // What one call reads, memoized for that call only, through its own scope.
+    const call = (s: { read: KeyHolderSource['read'] }): KeyHolderJudge => {
+        const read = reader(s.read);
         const hashes = new Map<number, string | undefined>();
         // Blocks whose read threw: the chain gave no answer, which is not a block it lacks.
         const unanswered = new Set<number>();
@@ -187,10 +211,17 @@ export function keyHolderJudge(o: KeyHolderJudgeOptions): KeyHolderJudges {
         };
     };
     const judgeMany: KeyHolderJudgeMany = (signatures) => {
-        const judge = call();
-        return Promise.all(signatures.map((s) => judge(s.address, s.evidence)));
+        const s = scope();
+        const judge = call(s);
+        return Promise.all(signatures.map((g) => judge(g.address, g.evidence))).finally(ended(s));
     };
-    const judge = Object.assign((address: string, evidence?: SignatureEvidence) => call()(address, evidence), { judgeMany });
+    const judge = Object.assign(
+        (address: string, evidence?: SignatureEvidence) => {
+            const s = scope();
+            return call(s)(address, evidence).finally(ended(s));
+        },
+        { judgeMany }
+    );
     return { judge, judgeMany };
 }
 

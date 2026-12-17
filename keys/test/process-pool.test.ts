@@ -5,6 +5,7 @@ import type { BlockHeaderSource } from '@orangecheck/stamp-ots';
 
 import { hostKeyHolder } from '../src/host';
 import { D_TAG_PREFIX } from '../src/records';
+import { relayJudge } from '../src/read';
 import { PROCESS_POOL_IDLE_MS, relaySource } from '../src/relay-source';
 import type { KeyHolderRuleLine } from '../src/rule';
 
@@ -268,5 +269,37 @@ describe('relaySource where a socket belongs to the request that opened it', () 
         expect((await read(urls, ISSUER, undefined, 3_000)).complete).toBe(true);
         expect(Date.now() - t0).toBeLessThan(1_000);
         expect(rs.map((r) => r.connections)).toEqual([2, 2, 2, 2, 2]);
+    });
+
+    it("shares one socket per relay among one judge call's reads on Cloudflare Workers, closed when the call ends", async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-call');
+        const rs = urls.map((u) => relay(u, { requestBound: true }));
+        const { judge, judgeMany } = relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000 });
+        const first = await judge(ADDRESS);
+        expect(first.reason).not.toBe('unread');
+        // The issuer's tag and the address's: two subscriptions, one socket a relay, under the runtime's six.
+        expect(rs.map((r) => [r.connections, r.reqs])).toEqual(urls.map(() => [1, 2]));
+        expect(rs.flatMap((r) => r.sockets).every((s) => s.closed)).toBe(true);
+        // A later request's call dials afresh and reads in full: no socket outlives the call that opened it.
+        request++;
+        const t0 = Date.now();
+        expect(await judge(ADDRESS)).toEqual(first);
+        expect(Date.now() - t0).toBeLessThan(1_000);
+        expect(rs.map((r) => r.connections)).toEqual([2, 2, 2, 2, 2]);
+        // A batch: the issuer's tag and each address's, three subscriptions on the call's one socket a relay.
+        request++;
+        const batch = await judgeMany([ISSUER, ADDRESS].map((address) => ({ address })));
+        expect(batch.map((v) => v.reason)).not.toContain('unread');
+        expect(rs.map((r) => [r.connections, r.reqs])).toEqual(urls.map(() => [3, 7]));
+    });
+
+    it("leaves a call off Workers on the process's pool: one socket a relay, kept open for the next", async () => {
+        const urls = fresh('node-call');
+        const rs = urls.map((u) => relay(u));
+        expect((await relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000 }).judge(ADDRESS)).reason).not.toBe('unread');
+        // The process's pool, as before: one socket a relay, left open for the next call.
+        expect(rs.map((r) => r.connections)).toEqual([1, 1, 1, 1, 1]);
+        expect(rs.flatMap((r) => r.sockets).some((s) => s.closed)).toBe(false);
     });
 });

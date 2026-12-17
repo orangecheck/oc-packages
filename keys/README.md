@@ -724,8 +724,13 @@ skipped in a later call; a read that finds a socket's
 subscriptions all taken gets a socket of its own. In a page that shares
 nostr-core's pool, the read uses that pool instead. On Cloudflare Workers
 (`navigator.userAgent` is `Cloudflare-Workers`, or `WebSocketPair` is defined)
-there is no pool: a socket belongs to the request that opened it, so each read
-dials its own. The root entry loads
+there is no process pool: a socket belongs to the request that opened it, so
+each judge call gets a pool of its own, closed when the call ends. The call's
+reads share one socket per relay, each tag still its own subscription, so a
+call over the five default relays opens five sockets, inside the six a Workers
+request keeps open. A `KeyHolderSource` gives a call such a scope with its
+optional `call`; with none, or one that throws, the call reads through `read`.
+The root entry loads
 neither nostr-core nor stamp-ots.
 
 ```ts
