@@ -294,6 +294,33 @@ describe('relaySource where a socket belongs to the request that opened it', () 
         expect(rs.map((r) => [r.connections, r.reqs])).toEqual(urls.map(() => [3, 7]));
     });
 
+    it("redials a relay that refused the handshake once within a call on Workers, as the process's pool does", async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-redial');
+        const rs = urls.map((u, i) => relay(u, { requestBound: true, refuseFirst: i === 0 ? 1 : 0 }));
+        expect((await relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000 }).judge(ADDRESS)).reason).not.toBe('unread');
+        // Refused, dialled once more half a second later, and both tags asked on the one socket that opened.
+        expect(rs[0]!.connections).toBe(2);
+        expect(rs[0]!.dials[1]! - rs[0]!.refusedAt[0]!).toBeGreaterThanOrEqual(499);
+        expect(rs[0]!.reqs).toBe(2);
+        expect(rs.slice(1).map((r) => r.connections)).toEqual([1, 1, 1, 1]);
+    });
+
+    it("reads a caller's own query on Workers, with no socket of its own", async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-own');
+        const rs = urls.map((u) => relay(u, { requestBound: true }));
+        const tags: string[] = [];
+        const query = async (f: { '#t'?: string[] }, asked: readonly string[]) => {
+            tags.push(...(f['#t'] ?? []));
+            return { events: [], relayStatus: asked.map((r) => ({ relay: r, eose: true, events: 0, rejected: 0 })) };
+        };
+        const v = await relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000, query: query as never }).judge(ADDRESS);
+        expect(v.reason).not.toBe('unread');
+        expect([...new Set(tags)].sort()).toEqual([D_TAG_PREFIX + ADDRESS, 'oc-attest-key-issuer'].sort());
+        expect(rs.map((r) => r.connections)).toEqual([0, 0, 0, 0, 0]);
+    });
+
     it("leaves a call off Workers on the process's pool: one socket a relay, kept open for the next", async () => {
         const urls = fresh('node-call');
         const rs = urls.map((u) => relay(u));
