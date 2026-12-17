@@ -22,6 +22,8 @@ interface Relay {
     refuseAt: number[];
     /** Past its refusals, a handshake that never completes and never fails. */
     dead: boolean;
+    /** A socket takes sends only in the request that opened it, as on Cloudflare Workers. */
+    requestBound: boolean;
     hold: boolean;
     sockets: FakeSocket[];
     dials: number[];
@@ -36,6 +38,7 @@ function relay(url: string, cfg: Partial<Relay> = {}): Relay {
         refuseAfterMs: 0,
         refuseAt: [],
         dead: false,
+        requestBound: false,
         hold: false,
         sockets: [],
         dials: [],
@@ -46,6 +49,9 @@ function relay(url: string, cfg: Partial<Relay> = {}): Relay {
     return r;
 }
 
+/** The request now running, for a relay whose sockets are bound to one. */
+let request = 0;
+
 class FakeSocket {
     onopen: (() => void) | null = null;
     onmessage: ((ev: { data: string }) => void) | null = null;
@@ -54,6 +60,7 @@ class FakeSocket {
     closed = false;
     private readonly r: Relay;
     private readonly held: string[] = [];
+    private readonly request = request;
     constructor(readonly url: string) {
         this.r = relays.get(url)!;
         const n = ++this.r.connections;
@@ -71,6 +78,7 @@ class FakeSocket {
         } else if (!this.r.dead) queueMicrotask(() => this.onopen?.());
     }
     send(raw: string) {
+        if (this.r.requestBound && this.request !== request) throw new Error('Cannot perform I/O on behalf of a different request.');
         const frame = JSON.parse(raw) as unknown[];
         if (frame[0] !== 'REQ') return;
         this.r.reqs++;
@@ -235,5 +243,30 @@ describe('relaySource with no query of its own', () => {
         expect(rs.map((r) => r.connections)).toEqual([2, 2, 2, 2, 2]);
         for (const r of rs) for (const s of r.sockets) s.release();
         expect((await Promise.all(reads)).every((l) => l.complete)).toBe(true);
+    });
+});
+
+describe('relaySource where a socket belongs to the request that opened it', () => {
+    it("leaves a later request's read short through the process's pool, without a Workers signal", async () => {
+        const urls = fresh('bound');
+        urls.forEach((u) => relay(u, { requestBound: true }));
+        expect((await read(urls)).complete).toBe(true);
+        request++;
+        expect((await read(urls, ISSUER, undefined, 300)).complete).toBe(false);
+    });
+
+    it.each([
+        ['navigator.userAgent', () => vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' })],
+        ['WebSocketPair', () => vi.stubGlobal('WebSocketPair', class {})],
+    ])('dials its own sockets for each read on Cloudflare Workers, told by %s', async (by, workers) => {
+        workers();
+        const urls = fresh(`workers-${by.length}`);
+        const rs = urls.map((u) => relay(u, { requestBound: true }));
+        expect((await read(urls)).complete).toBe(true);
+        request++;
+        const t0 = Date.now();
+        expect((await read(urls, ISSUER, undefined, 3_000)).complete).toBe(true);
+        expect(Date.now() - t0).toBeLessThan(1_000);
+        expect(rs.map((r) => r.connections)).toEqual([2, 2, 2, 2, 2]);
     });
 });

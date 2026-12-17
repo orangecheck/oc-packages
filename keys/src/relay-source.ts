@@ -56,10 +56,11 @@ let processPool: RelayPool | undefined;
  * handshake gets one redial, only while the read's deadline leaves room for it, because one refused relay can leave a
  * read short of the floor. What is read and counted is still what fresh sockets read: an answer on the redial is that
  * relay's own answer. No relay that refused is skipped in a later read (no backoff), a read that finds every
- * subscription taken gets a socket of its own, and each record is still read again each call.
+ * subscription taken gets a socket of its own, and each record is still read again each call. On Cloudflare Workers no
+ * pool: a socket there belongs to the request that opened it, so each read dials its own.
  */
 function defaultQuery(): Query | undefined {
-    if (relayPoolEnabled()) return undefined;
+    if (relayPoolEnabled() || requestScopedSockets()) return undefined;
     processPool ??= createRelayPool({
         idleMs: PROCESS_POOL_IDLE_MS,
         redialMs: PROCESS_POOL_REDIAL_MS,
@@ -67,6 +68,15 @@ function defaultQuery(): Query | undefined {
         overflow: 'direct',
     });
     return processPool.query;
+}
+
+/**
+ * Cloudflare Workers, where a later request cannot send on a socket an earlier one opened and waits out its deadline
+ * instead (workerd, 2026-12-17: every second call in a warm isolate came back unread at 4 s).
+ */
+function requestScopedSockets(): boolean {
+    const g = globalThis as { navigator?: { userAgent?: unknown }; WebSocketPair?: unknown };
+    return g.navigator?.userAgent === 'Cloudflare-Workers' || typeof g.WebSocketPair === 'function';
 }
 
 export interface RelaySourceOptions {

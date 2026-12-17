@@ -127,6 +127,28 @@ describe('relaySource', () => {
         expect((await at(RELAYS.slice(0, 2))).complete).toBe(false);
     });
 
+    it('reads a copy only the slowest relay serves, though its other holder answers at once and empty', async () => {
+        // Published to two relays, the write quorum; one (as the issuer's own relay could) now answers empty. A read
+        // that ended at the floor would miss the copies and read the address as unbound (ruling 2026-12-09).
+        const address = served(tag, input.lookup.records);
+        const issuer = served(ISSUER_TAG, file.issuer.lookup.records);
+        const { headers } = chainOf({ ...address.roots, ...issuer.roots });
+        const query = async (filter: Filter, relays: readonly string[]) => {
+            const relay = relays[0]!;
+            const ofAddress = (filter['#t'] ?? []).includes(tag);
+            if (ofAddress && relay === RELAYS[4]) await new Promise((go) => setTimeout(go, 300));
+            const held = ofAddress ? (relay === RELAYS[4] ? address.events : []) : issuer.events;
+            const sent = held.filter((e) => matchFilter(e, filter));
+            return { events: sent, relayStatus: [{ relay, eose: true, events: sent.length, rejected: 0 }] };
+        };
+        const src = relaySource({ headers, relays: RELAYS, query });
+        const lookup = await src.read(tag);
+        expect(lookup.complete).toBe(true);
+        expect(lookup.records).toHaveLength(input.lookup.records.length);
+        const { judge } = keyHolderJudge({ issuer: file.issuer.named, read: src.read, blockHash: (h) => file.chain.headers[String(h)] });
+        for (const c of ks02.cases) expect(await judge(input.address, c.evidence)).toEqual(c.expected);
+    }, 10_000);
+
     it('gives anchor null to a copy with no proof and to one whose proof does not check, and the read stays complete', async () => {
         const [binding, takeover] = input.lookup.records;
         const events = [event(tag, binding.envelope), event(tag, { ...takeover.envelope, ots: proof(takeover.anchor.digest, 977105) })];
