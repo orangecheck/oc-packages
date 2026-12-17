@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [2.20.3] — 2026-12-17
+
+- `StepGrid` sets four steps two by two from md and four across from xl.
+  Before, three went across and the fourth sat alone under them.
+
 ## [2.20.2] — 2026-12-15
 
 - `ListRow` with `lines="all"` keeps its title at least 10rem wide beside

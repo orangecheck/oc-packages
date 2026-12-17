@@ -29,7 +29,15 @@ export interface StepGridProps {
 const pad = (n: number) => String(n + 1).padStart(2, '0');
 
 export function StepGrid({ items, look = 'cards', className }: StepGridProps) {
-    const cols = items.length >= 3 ? 'md:grid-cols-3' : items.length === 2 ? 'md:grid-cols-2' : '';
+    // Four steps go two by two, then four across from xl, so none sits alone on a row.
+    const cols =
+        items.length === 4
+            ? 'md:grid-cols-2 xl:grid-cols-4'
+            : items.length >= 3
+              ? 'md:grid-cols-3'
+              : items.length === 2
+                ? 'md:grid-cols-2'
+                : '';
     return (
         // On `line` the steps touch from md, so their rules meet as one; each keeps its gap as padding.
         <ol className={cn('grid', look === 'line' ? 'gap-y-14 md:gap-x-0' : 'gap-4 md:gap-5', cols, className)}>

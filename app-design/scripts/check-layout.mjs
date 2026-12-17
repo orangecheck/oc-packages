@@ -1160,6 +1160,20 @@ try {
                             ],
                         })
                     ),
+                    // Four steps on the same line: two by two, then four across.
+                    h(
+                        C.Section,
+                        { 'data-steps': 'line4', space: 'sm' },
+                        h(C.StepGrid, {
+                            look: 'line',
+                            items: [
+                                { title: 'Hold a key', body: 'In your keychain, a key file or your browser.' },
+                                { title: 'Run one server', body: 'On your own host, or one we run in a region you choose.' },
+                                { title: 'Make the shared keys with the others', body: 'It runs once, with everyone.' },
+                                { title: 'Keep it running', body: 'Upgrades agreed with the others, and alerts answered.' },
+                            ],
+                        })
+                    ),
                     // PackageCard's tiles, white, ink and orange, as ochk.app's /apps sets them.
                     h(
                         C.Section,
@@ -2833,6 +2847,52 @@ try {
             // frame between its rules, or a card inside its border), its square on that box's axis, and the
             // page never scrolls sideways.
             if (width === 1440) {
+                // A StepGrid line's steps, measured against their list: each rule's ends, top and height, its step's
+                // left, its node's offset and size, and whether the numeral is above the rule and the title under the node.
+                const stepRules = (c, key) =>
+                    c.evaluate((key) => {
+                        const r = (el) => el.getBoundingClientRect();
+                        const ol = document.querySelector(`[data-steps="${key}"] ol`);
+                        const o = r(ol);
+                        const x = (v) => Math.round((v - o.left) * 10) / 10;
+                        return [...ol.children].map((li) => {
+                            const rule = li.querySelector('[data-oca-step-rule]');
+                            const a = r(rule);
+                            const n = r(rule.firstElementChild);
+                            return {
+                                left: x(a.left),
+                                right: x(a.right),
+                                top: Math.round(a.top * 10) / 10,
+                                h: a.height,
+                                li: x(r(li).left),
+                                node: [Math.round((n.left - a.left) * 10) / 10, Math.round(((n.top + n.bottom) / 2 - (a.top + a.bottom) / 2) * 10) / 10, n.width, n.height],
+                                order: r(li.querySelector('.oca-label')).bottom <= a.top && r(li.querySelector('h3')).top >= n.bottom,
+                                width: Math.round(o.width * 10) / 10,
+                            };
+                        });
+                    }, key);
+                // `cols` steps to a row. Each is a 1px rule with a 10px square node at its left, numeral, rule, title.
+                // A row's steps start at one height, under the row before; each rule runs from its step's left to the
+                // next step's rule, the row's last to the list's right edge, so a row reads as one line.
+                const stepLine = (w, line, n, cols) => {
+                    check(line.length === n, `[${w}] StepGrid line (${n}): ${line.length} steps drawn, not ${n}`);
+                    for (const [i, s] of line.entries()) {
+                        check(s.h === 1 && Math.abs(s.node[0]) <= 0.5 && Math.abs(s.node[1]) <= 0.5 && s.node[2] === 10 && s.node[3] === 10 && s.order, `[${w}] StepGrid line (${n}), step ${i + 1}: its rule, node or order is off (a 1px rule; a 10px node at its left, on it; numeral, rule, title): ${JSON.stringify(s)}`);
+                        const col = i % cols;
+                        const next = col < cols - 1 ? line[i + 1] : undefined;
+                        const meets = next ? Math.abs(s.right - next.left) <= 0.5 : Math.abs(s.right - s.width) <= 0.5;
+                        check(Math.abs(s.top - line[i - col].top) <= 0.5 && (i < cols || s.top > line[i - cols].top) && Math.abs(s.left - s.li) <= 0.5 && (col > 0 || Math.abs(s.left) <= 0.5) && meets, `[${w}] StepGrid line (${n}), step ${i + 1}: not one line on its row of ${cols}: ${JSON.stringify(s)}${next ? ` then ${JSON.stringify(next)}` : ''}`);
+                    }
+                };
+                // Where the columns change: two by two up to 1279, four across at 1280.
+                for (const w of [768, 1279, 1280]) {
+                    const c = await browser.newPage({ viewport: { width: w, height: 900 } });
+                    await visit(c, bars);
+                    await c.evaluate(() => document.fonts.ready);
+                    stepLine(w, await stepRules(c, 'line'), 3, 3);
+                    stepLine(w, await stepRules(c, 'line4'), 4, w >= 1280 ? 4 : 2);
+                    await c.close();
+                }
                 for (const w of [320, 390, 1440]) {
                     const c = await browser.newPage({ viewport: { width: w, height: 900 }, isMobile: w < 768, hasTouch: w < 768 });
                     await visit(c, bars);
@@ -2898,40 +2958,9 @@ try {
                         else check(s.leadTop >= 19 && s.leadTop <= 21, `[${w}] SectionHeading split (${s.k}): the lead is not 20px under the title (${s.leadTop}px)`);
                     }
                     check(shell.length === 2, `[${w}] Section bar: ${shell.length} shells drawn, not 2`);
-                    // StepGrid line: from 768 the steps' rules meet as one across the grid, on one line; below it each
-                    // step's rule spans the column. Each step's node is a 10px square on its rule at the step's left,
-                    // its numeral above the rule and its title under the node.
-                    const line = await c.evaluate(() => {
-                        const r = (el) => el.getBoundingClientRect();
-                        const ol = document.querySelector('[data-steps="line"] ol');
-                        const o = r(ol);
-                        const x = (v) => Math.round((v - o.left) * 10) / 10;
-                        return [...ol.children].map((li) => {
-                            const rule = li.querySelector('[data-oca-step-rule]');
-                            const a = r(rule);
-                            const n = r(rule.firstElementChild);
-                            return {
-                                left: x(a.left),
-                                right: x(a.right),
-                                top: Math.round(a.top * 10) / 10,
-                                h: a.height,
-                                li: x(r(li).left),
-                                node: [Math.round((n.left - a.left) * 10) / 10, Math.round(((n.top + n.bottom) / 2 - (a.top + a.bottom) / 2) * 10) / 10, n.width, n.height],
-                                order: r(li.querySelector('.oca-label')).bottom <= a.top && r(li.querySelector('h3')).top >= n.bottom,
-                                width: Math.round(o.width * 10) / 10,
-                            };
-                        });
-                    });
-                    check(line.length === 3, `[${w}] StepGrid line: ${line.length} steps drawn, not 3`);
-                    for (const [i, s] of line.entries()) {
-                        check(s.h === 1 && Math.abs(s.node[0]) <= 0.5 && Math.abs(s.node[1]) <= 0.5 && s.node[2] === 10 && s.node[3] === 10 && s.order, `[${w}] StepGrid line, step ${i + 1}: its rule, node or order is off (a 1px rule; a 10px node at its left, on it; numeral, rule, title): ${JSON.stringify(s)}`);
-                        if (w >= 768) {
-                            const next = line[i + 1];
-                            check(Math.abs(s.top - line[0].top) <= 0.5 && Math.abs(s.left - s.li) <= 0.5 && (next ? Math.abs(s.right - next.left) <= 0.5 : Math.abs(s.right - s.width) <= 0.5), `[${w}] StepGrid line, step ${i + 1}: its rule does not meet the next as one line: ${JSON.stringify(s)}${next ? ` then ${JSON.stringify(next)}` : ''}`);
-                        } else {
-                            check(Math.abs(s.left) <= 0.5 && Math.abs(s.right - s.width) <= 0.5 && (i === 0 || s.top > line[i - 1].top), `[${w}] StepGrid line, step ${i + 1}: below 768 its rule does not span the column, under the last: ${JSON.stringify(s)}`);
-                        }
-                    }
+                    // StepGrid line: three steps go three across from 768; four go two by two, then four across from 1280.
+                    stepLine(w, await stepRules(c, 'line'), 3, w >= 768 ? 3 : 1);
+                    stepLine(w, await stepRules(c, 'line4'), 4, w >= 1280 ? 4 : w >= 768 ? 2 : 1);
                     // PackageCard tiles: square, padded 24 (32 from 768), each on its tone's ground with its title and
                     // note readable there, the 40px icon at the top left and the label at the top right inside that
                     // padding; the first two side by side from 1024, stacked below it.
