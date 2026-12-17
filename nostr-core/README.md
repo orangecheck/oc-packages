@@ -67,6 +67,13 @@ relay still open then is `cut_off` and the read `truncated`. Only a `complete`
 relay says what it does not hold. A relay that caps below 100 without declaring
 it is not told apart.
 
+A page size once read is kept for the process's life; a read that failed is
+tried again next time, and a redirect, as any answer but a 2xx, is no page
+size. Calls in a process share one read per relay while it is under way. On
+Cloudflare Workers, where a fetch belongs to the request that made it
+(`requestScopedSockets()` says so), each request reads its own until one has
+read it.
+
 ## One socket per relay
 
 In a browser, every call on the page shares one WebSocket per relay. Each

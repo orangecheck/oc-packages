@@ -10,6 +10,23 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.4] — 2026-12-17
+
+### Changed
+
+- `relayMaxLimit` asks with `redirect: "manual"` and reads any answer but a
+  2xx, a 3xx included, as no page size, which is what `redirect: "error"` did.
+  Cloudflare Workers takes `"manual"` with no compatibility flag; without
+  `fetch_redirect_error` it refuses `"error"`, so no page size was read there.
+- `relayMaxLimit` keeps what a read found, and shares a read under way among a
+  process's callers, except on Cloudflare Workers: there a fetch belongs to the
+  request that made it, so each request reads its own until one has read it.
+
+### Added
+
+- `requestScopedSockets()`: whether a socket or fetch belongs to the request
+  that opened it, as on Cloudflare Workers.
+
 ## [0.9.3] — 2026-12-09
 
 ### Changed
