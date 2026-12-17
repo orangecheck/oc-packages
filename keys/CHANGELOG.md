@@ -8,6 +8,24 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.2] — 2026-12-17
+
+### Changed
+
+- **On Cloudflare Workers one judge call shares one socket per relay.** A
+  call's issuer read and address read each dialled their own, ten sockets for
+  the five default relays, and a Workers request keeps six open, so the rest
+  waited behind them (100 to 600 ms, measured in production). Each call now has
+  a pool of its own, closed when the call ends, so no socket outlives the
+  request that opened it. Each tag is still its own subscription, and a tag's
+  read still waits for every relay asked, up to its deadline.
+
+### Added
+
+- `KeyHolderSource.call`, optional: a `read` for one judge call, ended once the
+  call has its verdicts. `relaySource` gives one on Workers; every other
+  runtime keeps the process's pool.
+
 ## [0.10.1] — 2026-12-17
 
 ### Fixed

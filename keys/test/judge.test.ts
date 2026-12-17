@@ -412,3 +412,60 @@ describe('keyHolderJudge since blocks a read names early', () => {
         }
     });
 });
+
+describe('a source that scopes each call', () => {
+    const taken = ks('ks02');
+    const other = addressFromPrivateKey(sha256(utf8('a second address')), 'p2wpkh');
+    const served: KeyHolderSource['read'] = async (tag) => (tag === ISSUER_TAG ? file.issuer.lookup : taken.lookup);
+    const plain = keyHolderJudge({ issuer: file.issuer.named, read: served, blockHash: chain });
+
+    it("reads each call through the scope its source gives that call, and ends it once the call's verdicts are in", async () => {
+        const log: string[] = [];
+        let n = 0;
+        const judges = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async () => (log.push('unscoped'), SHORT),
+            blockHash: chain,
+            call: () => {
+                const id = ++n;
+                return {
+                    read: (tag, issuers, since) => (log.push(`read ${id}`), served(tag, issuers, since)),
+                    end: () => void log.push(`end ${id}`),
+                };
+            },
+        });
+        expect(await judges.judge(taken.address)).toEqual(await plain.judge(taken.address));
+        // The issuer's tag and the address's, then the end, all in the call's one scope.
+        expect(log).toEqual(['read 1', 'read 1', 'end 1']);
+        log.length = 0;
+        const batch = [{ address: taken.address }, { address: other }];
+        expect(await judges.judgeMany(batch)).toEqual(await plain.judgeMany(batch));
+        // One scope for the batch: the issuer read once, each address's once, one end after the last verdict.
+        expect(log).toEqual(['read 2', 'read 2', 'read 2', 'end 2']);
+    });
+
+    it('reads through the source when a scope cannot be had, and keeps its verdict when one cannot end', async () => {
+        const unscoped = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: served,
+            blockHash: chain,
+            call: () => {
+                throw new Error('no scope');
+            },
+        });
+        expect(await unscoped.judge(taken.address)).toEqual(await plain.judge(taken.address));
+        const stuck = keyHolderJudge({
+            issuer: file.issuer.named,
+            read: async () => SHORT,
+            blockHash: chain,
+            call: () => ({
+                read: served,
+                end: () => {
+                    throw new Error('cannot end');
+                },
+            }),
+        });
+        expect(await stuck.judge(taken.address)).toEqual(await plain.judge(taken.address));
+        expect(await stuck.judgeMany([{ address: other }])).toEqual(await plain.judgeMany([{ address: other }]));
+    });
+});
