@@ -11,6 +11,7 @@ import {
   readPages,
   readRelays,
   relayMaxLimit,
+  requestScopedSockets,
   type Filter,
   type NostrEvent,
   type PageAnswer,
@@ -536,7 +537,76 @@ describe("relayMaxLimit: the page size a relay's NIP-11 document declares", () =
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]![0]).toBe("https://nip11-a.example");
     expect(new Headers(fetch.mock.calls[0]![1]!.headers).get("accept")).toBe("application/nostr+json");
-    expect(fetch.mock.calls[0]![1]!.redirect).toBe("error");
+    expect(fetch.mock.calls[0]![1]!.redirect).toBe("manual");
+  });
+
+  it("follows no redirect, asked so Workers takes it with no flag: a 3xx is no page size, read again", async () => {
+    const moved = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: false,
+      status: 301,
+      json: async () => ({ limitation: { max_limit: 300 } }),
+    }));
+    vi.stubGlobal("fetch", moved);
+    expect(await relayMaxLimit("wss://nip11-moved.example")).toBeUndefined();
+    expect(moved.mock.calls[0]![1]!.redirect).toBe("manual");
+    // A browser's answer to "manual": an opaque redirect, status 0 and no body.
+    const opaque = vi.fn(async () => ({
+      ok: false,
+      status: 0,
+      type: "opaqueredirect",
+      json: async () => {
+        throw new SyntaxError("no body");
+      },
+    }));
+    vi.stubGlobal("fetch", opaque);
+    expect(await relayMaxLimit("wss://nip11-moved.example")).toBeUndefined();
+    vi.stubGlobal("fetch", answer({ limitation: { max_limit: 40 } }));
+    expect(await relayMaxLimit("wss://nip11-moved.example")).toBe(40);
+    expect([moved.mock.calls.length, opaque.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  /** A fetch that answers `max_limit` once `open` is called. */
+  const held = (maxLimit: number) => {
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
+      await gate;
+      return { ok: true, status: 200, json: async () => ({ limitation: { max_limit: maxLimit } }) };
+    });
+    return { fetch, open };
+  };
+
+  it("shares one read per relay among a process's callers while it is under way", async () => {
+    const { fetch, open } = held(70);
+    vi.stubGlobal("fetch", fetch);
+    const url = "wss://nip11-shared.example";
+    const both = Promise.all([relayMaxLimit(url), relayMaxLimit(url)]);
+    open();
+    expect(await both).toEqual([70, 70]);
+    expect(await relayMaxLimit(url)).toBe(70);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("on Cloudflare Workers, shares what a read found but never a read under way", async () => {
+    vi.stubGlobal("WebSocketPair", class {});
+    const { fetch, open } = held(80);
+    vi.stubGlobal("fetch", fetch);
+    const url = "wss://nip11-workers.example";
+    const both = Promise.all([relayMaxLimit(url), relayMaxLimit(url)]);
+    // Each caller's own fetch, made as it asked.
+    expect(fetch).toHaveBeenCalledTimes(2);
+    open();
+    expect(await both).toEqual([80, 80]);
+    expect(await relayMaxLimit(url)).toBe(80);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a document that declares no limit as read, and asks no more", async () => {
+    const fetch = answer({ name: "no limitation" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await relayMaxLimit("wss://nip11-none.example")).toBeUndefined();
+    expect(await relayMaxLimit("wss://nip11-none.example")).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("no limit declared, or not a positive number: undefined", async () => {
@@ -581,5 +651,22 @@ describe("relayMaxLimit: the page size a relay's NIP-11 document declares", () =
     vi.stubGlobal("fetch", answer({ limitation: { max_limit: 50 } }));
     expect(await relayMaxLimit("wss://nip11-d.example")).toBe(50);
     expect(down).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("requestScopedSockets", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says a runtime ties sockets to their request by Workers' user agent or its WebSocketPair", () => {
+    expect(requestScopedSockets()).toBe(false);
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    expect(requestScopedSockets()).toBe(true);
+    vi.unstubAllGlobals();
+    vi.stubGlobal("WebSocketPair", class {});
+    expect(requestScopedSockets()).toBe(true);
+    vi.unstubAllGlobals();
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0" });
+    vi.stubGlobal("WebSocketPair", undefined);
+    expect(requestScopedSockets()).toBe(false);
   });
 });

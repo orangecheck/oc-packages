@@ -347,7 +347,19 @@ export async function readPages(
   };
 }
 
-const declaredLimits = new Map<string, Promise<number | undefined>>();
+/** Page sizes read, kept for the life of the process (on Cloudflare Workers, of the isolate). */
+const declaredLimits = new Map<string, number | undefined>();
+/** Reads under way, shared by a process's callers: never on Cloudflare Workers, where a fetch is its request's. */
+const reading = new Map<string, Promise<number | undefined>>();
+
+/**
+ * Whether a socket or fetch belongs to the request that opened it, as on
+ * Cloudflare Workers: another request cannot use it, nor wait on it.
+ */
+export function requestScopedSockets(): boolean {
+  const g = globalThis as { navigator?: { userAgent?: unknown }; WebSocketPair?: unknown };
+  return g.navigator?.userAgent === "Cloudflare-Workers" || typeof g.WebSocketPair === "function";
+}
 
 /**
  * Where relay `url`'s NIP-11 document is: a scheme the URL parser reads as ws
@@ -368,32 +380,41 @@ function nip11Url(url: string): string {
 /**
  * The `max_limit` relay `url`'s NIP-11 document declares, or undefined when it
  * declares none or the document cannot be read. A redirect is not followed: it
- * is a document that cannot be read. A declared limit is kept for the life of
- * the process; a failed read is tried again next time.
+ * is, as any answer but a 2xx, a document that cannot be read. What a read
+ * found is kept for the life of the process; a failed read is tried again next
+ * time. A process's callers share one read per relay while it is under way,
+ * except on Cloudflare Workers, where each request reads its own until one
+ * has read it.
  */
 export function relayMaxLimit(url: string, timeoutMs = 3000): Promise<number | undefined> {
-  const known = declaredLimits.get(url);
-  if (known) return known;
-  const read = (async (): Promise<number | undefined> => {
+  if (declaredLimits.has(url)) return Promise.resolve(declaredLimits.get(url));
+  const shared = !requestScopedSockets();
+  const under = shared ? reading.get(url) : undefined;
+  if (under) return under;
+  const read: Promise<number | undefined> = (async (): Promise<number | undefined> => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
+      // "manual", not "error": Workers refuses "error" without a compatibility flag.
       const res = await fetch(nip11Url(url), {
         headers: { Accept: "application/nostr+json" },
-        redirect: "error",
+        redirect: "manual",
         signal: ctrl.signal,
       });
       if (!res.ok) throw new Error(`NIP-11 ${res.status}`);
       const doc = (await res.json()) as { limitation?: { max_limit?: unknown } } | null;
       const n = doc?.limitation?.max_limit;
-      return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : undefined;
+      const limit = typeof n === "number" && Number.isFinite(n) && n > 0 ? n : undefined;
+      declaredLimits.set(url, limit);
+      return limit;
     } finally {
       clearTimeout(timer);
     }
-  })().catch(() => {
-    declaredLimits.delete(url);
-    return undefined;
-  });
-  declaredLimits.set(url, read);
+  })()
+    .catch((): undefined => undefined)
+    .finally(() => {
+      if (reading.get(url) === read) reading.delete(url);
+    });
+  if (shared) reading.set(url, read);
   return read;
 }
