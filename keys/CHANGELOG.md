@@ -18,7 +18,9 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
   waited behind them (100 to 600 ms, measured in production). Each call now has
   a pool of its own, closed when the call ends, so no socket outlives the
   request that opened it. Each tag is still its own subscription, and a tag's
-  read still waits for every relay asked, up to its deadline.
+  read still waits for every relay asked, up to its deadline. Within a call, a
+  relay that refuses the handshake is dialled once more half a second later,
+  as the process's pool does on every other runtime.
 
 ### Added
 
