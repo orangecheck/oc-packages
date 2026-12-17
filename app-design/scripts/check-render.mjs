@@ -966,6 +966,9 @@ const html = (el) => renderToStaticMarkup(el);
     check(steps[2]?.querySelector('h3')?.textContent.includes('in testing'), 'StepGrid line: a badge is not drawn beside its title');
     const cards = new JSDOM(html(h(C.StepGrid, { items }))).window.document.querySelector('ol');
     check(cls(cards).includes(' md:gap-5 ') && !cards.querySelector('[data-oca-step-rule]'), 'StepGrid: the default look is no longer cards');
+    // Four steps go two by two from md and four across from xl, never three and one.
+    const four = new JSDOM(html(h(C.StepGrid, { look: 'line', items: [...items, { title: 'Take it out', body: 'To any wallet.' }] }))).window.document.querySelector('ol');
+    check(cls(four).includes(' md:grid-cols-2 ') && cls(four).includes(' xl:grid-cols-4 ') && !cls(four).includes(' md:grid-cols-3 '), `StepGrid: four steps are not two by two, then four across: ${cls(four)}`);
 }
 
 // PackageCard: without a tone, the dark panel of packages exactly as 2.4.0 drew it; with one, a square tile in
