@@ -10,7 +10,7 @@
  * in the call itself rejects, with a TypeError, before anything is read or sent.
  */
 
-import { NO_REDIRECT, isRedirect } from './no-redirect';
+import { NO_REDIRECT, refuseRedirect } from './no-redirect';
 import { issuerOrigin } from './origin';
 import { inheritedKeys } from './own-options';
 
@@ -147,7 +147,7 @@ async function post(url: string, tokens: string[], timeoutMs: number): Promise<R
             body: JSON.stringify({ tokens }),
             signal: controller.signal,
         });
-        if (isRedirect(res)) throw new TypeError('redirected');
+        refuseRedirect(res);
         let body: unknown = null;
         try {
             body = await res.json();

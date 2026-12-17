@@ -209,6 +209,34 @@ describe('spendOnce · a token starts one session', () => {
     });
 });
 
+describe('a redirect from the auth host', () => {
+    it('is no answer on every call, and its body is let go unread', async () => {
+        let cancelled = 0;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                async () =>
+                    new Response(
+                        new ReadableStream({
+                            cancel() {
+                                cancelled++;
+                            },
+                        }),
+                        { status: 302, headers: { location: 'https://elsewhere.example/' } }
+                    )
+            )
+        );
+        expect(await revokeToken('t')).toEqual({ ok: false, reason: 'unavailable', status: 0 });
+        const { connectDelete } = await import('../server');
+        expect(await connectDelete({ apiKey: 'ck_live_x', userId: 'user-1' })).toEqual({
+            ok: false,
+            reason: 'unavailable',
+            status: 0,
+        });
+        await vi.waitFor(() => expect(cancelled).toBe(2));
+    });
+});
+
 describe('revokeToken · ending a token at ochk.io', () => {
     function stub(answer: Answer) {
         const calls: { url: string; init: RequestInit }[] = [];

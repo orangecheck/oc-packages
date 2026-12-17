@@ -5,7 +5,12 @@
  */
 export const NO_REDIRECT: RequestRedirect = 'manual';
 
-/** A redirect "manual" handed back, which the call reads as the network error "error" made it. */
-export function isRedirect(res: Response): boolean {
-    return res.status >= 300 && res.status < 400;
+/**
+ * Throws on any 3xx "manual" handed back, so the call reads it as no answer, as sdk-py does, and lets go of its
+ * body, which would hold the connection while unread.
+ */
+export function refuseRedirect(res: Response): void {
+    if (res.status < 300 || res.status >= 400) return;
+    void res.body?.cancel().catch(() => undefined);
+    throw new TypeError('redirected');
 }
