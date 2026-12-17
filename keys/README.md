@@ -722,7 +722,10 @@ later, as nostr-core's page pool does, while the read's deadline leaves room
 (and again each time it refuses after one of its sockets opened), and is never
 skipped in a later call; a read that finds a socket's
 subscriptions all taken gets a socket of its own. In a page that shares
-nostr-core's pool, the read uses that pool instead. The root entry loads
+nostr-core's pool, the read uses that pool instead. On Cloudflare Workers
+(`navigator.userAgent` is `Cloudflare-Workers`, or `WebSocketPair` is defined)
+there is no pool: a socket belongs to the request that opened it, so each read
+dials its own. The root entry loads
 neither nostr-core nor stamp-ots.
 
 ```ts

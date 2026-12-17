@@ -8,6 +8,17 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-12-17
+
+### Fixed
+
+- **On Cloudflare Workers each read dials its own relay sockets.** A socket
+  there belongs to the request that opened it, so a warm isolate's later call
+  could not use the process's pool and waited out its relay deadline, `unread`.
+  Workers is told by `navigator.userAgent` or a global `WebSocketPair`; every
+  other runtime keeps the pool. A tag's read still waits for every relay asked,
+  up to its deadline.
+
 ## [0.10.0] — 2026-12-13
 
 ### Added
