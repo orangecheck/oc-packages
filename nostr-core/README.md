@@ -71,8 +71,8 @@ A page size once read is kept for the process's life; a read that failed is
 tried again next time, and a redirect, as any answer but a 2xx, is no page
 size. Calls in a process share one read per relay while it is under way. On
 Cloudflare Workers, where a fetch belongs to the request that made it
-(`requestScopedSockets()` says so), each request reads its own until one has
-read it.
+(`requestScopedSockets()` says so), each call reads its own until one has read
+it; a caller that reads several times in one request shares the read itself.
 
 ## One socket per relay
 
