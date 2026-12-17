@@ -969,6 +969,12 @@ const html = (el) => renderToStaticMarkup(el);
     // Four steps go two by two from md and four across from xl, never three and one.
     const four = new JSDOM(html(h(C.StepGrid, { look: 'line', items: [...items, { title: 'Take it out', body: 'To any wallet.' }] }))).window.document.querySelector('ol');
     check(cls(four).includes(' md:grid-cols-2 ') && cls(four).includes(' xl:grid-cols-4 ') && !cls(four).includes(' md:grid-cols-3 '), `StepGrid: four steps are not two by two, then four across: ${cls(four)}`);
+    // Two steps go two across, and five or more three across, with no four-across row.
+    const many = (n) => new JSDOM(html(h(C.StepGrid, { items: Array.from({ length: n }, (_, i) => ({ title: `Step ${i + 1}`, body: 'One thing.' })) }))).window.document.querySelector('ol');
+    for (const [n, want] of [[2, 'md:grid-cols-2'], [5, 'md:grid-cols-3'], [6, 'md:grid-cols-3']]) {
+        const c = cls(many(n));
+        check(c.includes(` ${want} `) && !c.includes('xl:grid-cols-4') && (c.match(/ md:grid-cols-\d /g) ?? []).length === 1, `StepGrid: ${n} steps are not ${want} alone: ${c}`);
+    }
 }
 
 // PackageCard: without a tone, the dark panel of packages exactly as 2.4.0 drew it; with one, a square tile in
