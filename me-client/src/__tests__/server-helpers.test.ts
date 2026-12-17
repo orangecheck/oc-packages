@@ -217,8 +217,10 @@ describe('revokeToken · ending a token at ochk.io', () => {
             vi.fn(async (url: string, init: RequestInit) => {
                 calls.push({ url: String(url), init });
                 if (answer.status === 0) throw new TypeError('fetch failed');
-                // fetch with redirect: 'error' rejects on a redirect.
-                if (answer.status >= 300 && answer.status < 400) throw new TypeError('unexpected redirect');
+                // As fetch does with redirect 'manual': a redirect comes back as it is, never followed.
+                if (init.redirect !== 'manual' && answer.status >= 300 && answer.status < 400) {
+                    throw new Error(`asked redirect ${String(init.redirect)}`);
+                }
                 return respond(answer);
             })
         );
@@ -231,7 +233,7 @@ describe('revokeToken · ending a token at ochk.io', () => {
         expect(calls).toHaveLength(1);
         expect(calls[0]!.url).toBe(H.revoke.url);
         expect(calls[0]!.init.method).toBe('POST');
-        expect(calls[0]!.init.redirect).toBe('error');
+        expect(calls[0]!.init.redirect).toBe('manual');
         expect(new Headers(calls[0]!.init.headers).get('content-type')).toBe('application/json');
         const body = r.body as { tokens: unknown };
         expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ tokens: expand(body.tokens) });
@@ -326,7 +328,9 @@ describe('exchangeNativeCode · a native sign-in code traded for its token', () 
                 if (u !== X.url) throw new Error(`unexpected fetch ${u}`);
                 calls.push({ url: u, init });
                 if (a.status === 0) throw new TypeError('fetch failed');
-                if (a.status >= 300 && a.status < 400) throw new TypeError('unexpected redirect');
+                if (init.redirect !== 'manual' && a.status >= 300 && a.status < 400) {
+                    throw new Error(`asked redirect ${String(init.redirect)}`);
+                }
                 return respond(a);
             })
         );
@@ -337,7 +341,7 @@ describe('exchangeNativeCode · a native sign-in code traded for its token', () 
         const calls = stub({ status: 400, body: { ok: false, reason: 'invalid_grant' } });
         await call(X.input);
         expect(calls).toHaveLength(1);
-        expect(calls[0]!.init).toMatchObject({ method: 'POST', redirect: 'error' });
+        expect(calls[0]!.init).toMatchObject({ method: 'POST', redirect: 'manual' });
         expect(JSON.parse(String(calls[0]!.init.body))).toEqual(X.body);
     });
 

@@ -49,9 +49,9 @@ function answer(status: number, body: unknown, raw?: string, headers?: Record<st
         'fetch',
         vi.fn(async (url: string, init: RequestInit) => {
             sent.push({ url, init });
-            // As fetch does: with redirect 'error', a redirect is a network error.
-            if (init.redirect === 'error' && status >= 300 && status < 400) {
-                throw new TypeError('fetch failed: unexpected redirect');
+            // As fetch does with redirect 'manual': a redirect comes back as it is, never followed.
+            if (init.redirect !== 'manual' && status >= 300 && status < 400) {
+                throw new Error(`asked redirect ${String(init.redirect)}`);
             }
             return new Response(raw ?? JSON.stringify(body), {
                 status,
@@ -94,13 +94,23 @@ describe('what each call sends', () => {
             expect(sent[0]!.url).toBe(`https://ochk.io${r.path}`);
             expect(sent[0]!.init.method).toBe('POST');
             // A redirect is an error: the key and the body go to ochk.io only.
-            expect(sent[0]!.init.redirect).toBe('error');
+            expect(sent[0]!.init.redirect).toBe('manual');
             const headers = new Headers(sent[0]!.init.headers);
             expect(headers.get('authorization')).toBe(`Bearer ${KEY}`);
             expect(headers.get('content-type')).toBe('application/json');
             expect(JSON.parse(String(sent[0]!.init.body))).toEqual(r.body);
         });
     }
+});
+
+describe('a redirect', () => {
+    it('is read as no answer, whatever its body says, and never followed', async () => {
+        for (const body of [{ ok: true, result: 'deleted' }, { ok: false, reason: 'invalid_api_key' }]) {
+            answer(307, body, undefined, { location: 'https://elsewhere.example/api/connect/delete' });
+            expect(await call('delete', { user_id: 'user-1' })).toEqual({ ok: false, reason: 'unavailable', status: 0 });
+            expect(sent).toHaveLength(1);
+        }
+    });
 });
 
 describe('what each answer becomes', () => {
@@ -197,7 +207,7 @@ describe('the test stack, by origin', () => {
             else await connectClaimLink(opts);
             expect(sent).toHaveLength(1);
             expect(sent[0]!.url).toBe(`${TEST}${r.path}`);
-            expect(sent[0]!.init.redirect).toBe('error');
+            expect(sent[0]!.init.redirect).toBe('manual');
             expect(new Headers(sent[0]!.init.headers).get('authorization')).toBe(`Bearer ${KEY}`);
             expect(JSON.parse(String(sent[0]!.init.body))).toEqual(r.body);
         });

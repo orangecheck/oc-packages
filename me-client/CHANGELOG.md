@@ -10,6 +10,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.71.1] — 2026-12-17
+
 ### Added
 
 - `signInWithOcOutcome` names the opener policy when the sign-in window reads
@@ -27,6 +29,13 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ### Changed
 
+- `connectProvision`, `connectDelete`, `connectClaimLink`, `revokeToken` and
+  `exchangeNativeCode` ask fetch with `redirect: 'manual'`, and read a 3xx as
+  they read the network error `'error'` made it, so they run on Cloudflare
+  Workers with no compatibility flag: Workers refuses `'error'` unless
+  `fetch_redirect_error` is on, its default only from compatibility date
+  2026-12-22. A redirect is still never followed; the key, the tokens and the
+  code go to the auth host and nowhere else.
 - The README and the `checkSignInRule`, `withOcAuth`, `ocAuthExpress` and
   `ocAuthHono` examples read the audience from `process.env.OC_AUDIENCE`,
   with your domain when it is unset, never from the request's Origin or Host.

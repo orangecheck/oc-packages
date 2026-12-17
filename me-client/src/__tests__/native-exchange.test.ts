@@ -84,7 +84,7 @@ describe('exchangeNativeCode', () => {
         expect(await verifyOcToken(out.token, { audience: SITE })).toMatchObject({ azp: 'native' });
         expect(posts).toHaveLength(1);
         expect(posts[0]!.url).toBe('https://ochk.io/api/auth/native/token');
-        expect(posts[0]!.init).toMatchObject({ method: 'POST', redirect: 'error' });
+        expect(posts[0]!.init).toMatchObject({ method: 'POST', redirect: 'manual' });
         expect(JSON.parse(posts[0]!.init.body as string)).toEqual({
             grant_type: 'authorization_code',
             code: INPUT.code,

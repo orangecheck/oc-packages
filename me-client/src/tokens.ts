@@ -10,6 +10,7 @@
  * in the call itself rejects, with a TypeError, before anything is read or sent.
  */
 
+import { NO_REDIRECT, isRedirect } from './no-redirect';
 import { issuerOrigin } from './origin';
 import { inheritedKeys } from './own-options';
 
@@ -141,11 +142,12 @@ async function post(url: string, tokens: string[], timeoutMs: number): Promise<R
             method: 'POST',
             // The endpoint never redirects, so a redirect is an error: the tokens go
             // to the auth host and nowhere else.
-            redirect: 'error',
+            redirect: NO_REDIRECT,
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ tokens }),
             signal: controller.signal,
         });
+        if (isRedirect(res)) throw new TypeError('redirected');
         let body: unknown = null;
         try {
             body = await res.json();

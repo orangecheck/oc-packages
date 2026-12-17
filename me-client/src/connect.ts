@@ -22,6 +22,7 @@
 
 import { isDidOc } from '@orangecheck/auth-core/identifiers';
 
+import { NO_REDIRECT, isRedirect } from './no-redirect';
 import { inheritedKeys } from './own-options';
 
 /**
@@ -208,7 +209,7 @@ async function post(
             method: 'POST',
             // These endpoints never redirect, so a redirect is an error: the key and
             // the body go to that origin and nowhere else.
-            redirect: 'error',
+            redirect: NO_REDIRECT,
             headers: {
                 'content-type': 'application/json',
                 authorization: `Bearer ${apiKey}`,
@@ -216,6 +217,7 @@ async function post(
             body: JSON.stringify(body),
             signal: controller.signal,
         });
+        if (isRedirect(res)) throw new TypeError('redirected');
         let parsed: unknown = null;
         try {
             parsed = await res.json();
