@@ -21,7 +21,7 @@
 import type { RevocationCheck, SessionPayload } from '@orangecheck/auth-core';
 
 import { checkOcSession, checkOcToken, checkSignInRule, type WithOcAuthOptions } from './server';
-import { NO_REDIRECT } from './no-redirect';
+import { NO_REDIRECT, refuseRedirect } from './no-redirect';
 import { inheritedKeys } from './own-options';
 import { issuerOrigin } from './origin';
 
@@ -253,7 +253,7 @@ async function post(
     try {
         const res = await fetch(url, {
             method: 'POST',
-            // The endpoint never redirects: the code goes to the auth host and nowhere else. A 3xx is no 200.
+            // The endpoint never redirects: the code goes to the auth host and nowhere else.
             redirect: NO_REDIRECT,
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -265,6 +265,7 @@ async function post(
             }),
             signal: controller.signal,
         });
+        refuseRedirect(res);
         let body: TokenAnswer | null = null;
         try {
             const json: unknown = await res.json();

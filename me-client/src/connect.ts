@@ -22,7 +22,7 @@
 
 import { isDidOc } from '@orangecheck/auth-core/identifiers';
 
-import { NO_REDIRECT, isRedirect } from './no-redirect';
+import { NO_REDIRECT, refuseRedirect } from './no-redirect';
 import { inheritedKeys } from './own-options';
 
 /**
@@ -217,7 +217,7 @@ async function post(
             body: JSON.stringify(body),
             signal: controller.signal,
         });
-        if (isRedirect(res)) throw new TypeError('redirected');
+        refuseRedirect(res);
         let parsed: unknown = null;
         try {
             parsed = await res.json();

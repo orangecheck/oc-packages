@@ -30,12 +30,14 @@ this file tracks the package's TS / Node / runtime API surface.
 ### Changed
 
 - `connectProvision`, `connectDelete`, `connectClaimLink`, `revokeToken` and
-  `exchangeNativeCode` ask fetch with `redirect: 'manual'`, and read a 3xx as
-  they read the network error `'error'` made it, so they run on Cloudflare
-  Workers with no compatibility flag: Workers refuses `'error'` unless
-  `fetch_redirect_error` is on, its default only from compatibility date
-  2026-12-22. A redirect is still never followed; the key, the tokens and the
-  code go to the auth host and nowhere else.
+  `exchangeNativeCode` ask fetch with `redirect: 'manual'`, so they run on
+  Cloudflare Workers with no compatibility flag: Workers refuses `'error'`
+  unless `fetch_redirect_error` is on, its default only from compatibility
+  date 2026-12-22. A redirect is still never followed; the key, the tokens and
+  the code go to the auth host and nowhere else. Any 3xx now reads as no
+  answer, with status 0, as sdk-py reads it: a 300, 304 or 305, which
+  `'error'` passed through, no longer reports its own status or reason. Its
+  body is let go unread.
 - The README and the `checkSignInRule`, `withOcAuth`, `ocAuthExpress` and
   `ocAuthHono` examples read the audience from `process.env.OC_AUDIENCE`,
   with your domain when it is unset, never from the request's Origin or Host.

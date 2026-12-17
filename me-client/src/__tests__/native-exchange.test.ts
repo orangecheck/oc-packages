@@ -76,6 +76,25 @@ async function token(claims: Record<string, unknown> = {}, iss = ISSUER) {
 }
 
 describe('exchangeNativeCode', () => {
+    it('reads no body of a redirect, and lets it go', async () => {
+        let cancelled = 0;
+        answer = async () =>
+            new Response(
+                new ReadableStream({
+                    pull(c) {
+                        c.enqueue(new TextEncoder().encode(JSON.stringify({ ok: true, token: 'not-read' })));
+                        c.close();
+                    },
+                    cancel() {
+                        cancelled++;
+                    },
+                }),
+                { status: 302 }
+            );
+        expect(await exchangeNativeCode(INPUT, OPTS)).toMatchObject({ status: 'unavailable' });
+        await vi.waitFor(() => expect(cancelled).toBe(1));
+    });
+
     it('trades the code at the auth host and returns the token verified for your audience', async () => {
         const out = await exchangeNativeCode(INPUT, OPTS);
         expect(out.status).toBe('valid');

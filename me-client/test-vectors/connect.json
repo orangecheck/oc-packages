@@ -185,6 +185,13 @@
             "result": { "ok": false, "reason": "unavailable", "status": 0 }
         },
         {
+            "name": "provision: any 3xx is no answer, whatever its body says",
+            "call": "provision",
+            "status": 300,
+            "body": { "ok": false, "reason": "invalid_api_key" },
+            "result": { "ok": false, "reason": "unavailable", "status": 0 }
+        },
+        {
             "name": "delete: deleted",
             "call": "delete",
             "status": 200,
