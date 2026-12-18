@@ -460,6 +460,24 @@ describe("one bounded redial after a refused handshake", () => {
     expect(r.connections).toBe(4);
   });
 
+  it("redials a late refusal while the deadline still leaves more than redialMs", async () => {
+    // The case below from the other side: 60 ms left at the refusal is room for a 50 ms redial.
+    vi.useFakeTimers();
+    const late = relay("wss://late", { refuseFirst: 1, refuseAfterMs: 940 });
+    relay("wss://ok");
+    configureRelayPool({ redialMs: 50 });
+    let res: QueryResult | undefined;
+    void queryEvents({ kinds: [30078] }, ["wss://late", "wss://ok"], 1000).then((x) => (res = x));
+    await vi.advanceTimersByTimeAsync(940);
+    expect(late.connections).toBe(1);
+    expect(res).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(late.connections).toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(res!.relayStatus.find((s) => s.relay === "wss://late")!.eose).toBe(true);
+    expect(res!.events.map((e) => e.id)).toEqual([EV.id]);
+  });
+
   it("never redials a late refusal when the deadline leaves less than redialMs", async () => {
     vi.useFakeTimers();
     const late = relay("wss://late", { refuseFirst: 1, refuseAfterMs: 960 });
