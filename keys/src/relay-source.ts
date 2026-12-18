@@ -7,6 +7,7 @@ import {
     readRelays,
     relayMaxLimit,
     relayPoolEnabled,
+    requestScopedSockets,
     verifyEvent,
     type Filter,
     type NostrEvent,
@@ -70,15 +71,6 @@ function defaultQuery(): Query | undefined {
     return processPool.query;
 }
 
-/**
- * Cloudflare Workers, where a later request cannot send on a socket an earlier one opened and waits out its deadline
- * instead (workerd, 2026-12-17: every second call in a warm isolate came back unread at 4 s).
- */
-function requestScopedSockets(): boolean {
-    const g = globalThis as { navigator?: { userAgent?: unknown }; WebSocketPair?: unknown };
-    return g.navigator?.userAgent === 'Cloudflare-Workers' || typeof g.WebSocketPair === 'function';
-}
-
 export interface RelaySourceOptions {
     /** The first issuer, the address KEY-HOLDER §5 names: the judge's. */
     issuer: string;
@@ -116,8 +108,9 @@ export interface RelaySourceOptions {
  */
 export function relaySource(o: RelaySourceOptions): KeyHolderSource {
     const relays = distinctRelays(o.relays ?? DEFAULT_RELAYS);
+    const ownAsk = o.maxLimit ?? (o.query ? undefined : relayMaxLimit);
     const reader =
-        (pick: () => Query | undefined): KeyHolderSource['read'] =>
+        (pick: () => Query | undefined, ask = ownAsk): KeyHolderSource['read'] =>
         async (tag, issuers, since) => {
             const filter: Filter = { kinds: [30078], '#t': [tag] };
             // This read's signature checks and checked events, so a copy the early look checked costs nothing again.
@@ -149,7 +142,6 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
                   }
                 : base;
             // readRelays' page sizes, each asked as the read starts so it runs beside the relay's answer, not after it.
-            const ask = o.maxLimit ?? (o.query ? undefined : relayMaxLimit);
             const declared = new Map(ask ? relays.map((u) => [u, ask(u).catch((): undefined => undefined)] as const) : []);
             const r = await readRelays(filter, relays, {
                 ...(o.timeoutMs !== undefined ? { timeoutMs: o.timeoutMs } : {}),
@@ -201,7 +193,14 @@ export function relaySource(o: RelaySourceOptions): KeyHolderSource {
         call: () => {
             if (o.query || !requestScopedSockets()) return { read, end: () => undefined };
             const pool = createRelayPool({ idleMs: PROCESS_POOL_IDLE_MS, redialMs: PROCESS_POOL_REDIAL_MS, backoffMs: 0, overflow: 'direct' });
-            return { read: reader(() => pool.query), end: () => pool.close() };
+            // One page-size read per relay a call, its tags sharing it: there nostr-core shares no read under way across requests.
+            const asked = new Map<string, Promise<number | undefined>>();
+            const ask = (u: string) => {
+                let p = asked.get(u);
+                if (!p) asked.set(u, (p = relayMaxLimit(u)));
+                return p;
+            };
+            return { read: reader(() => pool.query, o.maxLimit ?? ask), end: () => pool.close() };
         },
         blockHash: async (height) => {
             const h = await o.headers.getHeaderAt(height);
