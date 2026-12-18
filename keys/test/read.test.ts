@@ -21,7 +21,7 @@ import { getEventHash, matchFilter, MIN_PAGE, type Filter, type NostrEvent } fro
 import { base64Encode, blockHashOf, serializeTimestamp, type BlockHeaderSource } from '@orangecheck/stamp-ots';
 
 import { ISSUER_TAG, keyHolderJudge } from '../src/judge';
-import { readFloor, relayJudge, TAG_HEADER_READS } from '../src/read';
+import { readFloor, relayJudge, TAG_HEADER_READS, WRITE_QUORUM } from '../src/read';
 import { EARLY_LOOKS, relaySource as source, type RelaySourceOptions } from '../src/relay-source';
 import { identityKeys } from '../src/derive';
 import { issueCustodialBinding } from '../src/issue';
@@ -95,7 +95,12 @@ function served(tag: string, records: Any[]): { events: NostrEvent[]; roots: Rec
 
 describe('readFloor', () => {
     it('is the number asked less the write quorum, plus one, and never under one', () => {
-        expect([1, 2, 3, 5, 7].map(readFloor)).toEqual([1, 1, 2, 4, 6]);
+        expect([1, 2, 3, 5, 7].map(readFloor)).toEqual([1, 1, 1, 3, 5]);
+    });
+
+    it("rests on key records' own write quorum of 3, so the floor and the quorum together exceed the relays asked", () => {
+        expect(WRITE_QUORUM).toBe(3);
+        for (let asked = WRITE_QUORUM; asked <= 7; asked++) expect(readFloor(asked) + WRITE_QUORUM).toBe(asked + 1);
     });
 });
 
@@ -119,16 +124,49 @@ describe('relaySource', () => {
         for (const c of ks02.cases) expect(await judge(input.address, c.evidence)).toEqual(c.expected);
     });
 
-    it('is complete at the read floor, four relays of five, and short of it at three', async () => {
+    it('is complete at the read floor, three relays of five, and short of it at two', async () => {
         const { events, roots } = served(tag, input.lookup.records);
         const { headers } = chainOf(roots);
         const at = (silent: string[]) => relaySource({ headers, relays: RELAYS, query: relaysHolding(events, silent) }).read(tag);
-        expect((await at(RELAYS.slice(0, 1))).complete).toBe(true);
-        expect((await at(RELAYS.slice(0, 2))).complete).toBe(false);
+        expect((await at(RELAYS.slice(0, 2))).complete).toBe(true);
+        expect((await at(RELAYS.slice(0, 3))).complete).toBe(false);
     });
 
-    it('reads a copy only the slowest relay serves, though its other holder answers at once and empty', async () => {
-        // Published to two relays, the write quorum; one (as the issuer's own relay could) now answers empty. A read
+    it('judges an address read from three relays of five, two never answering, as from all five', async () => {
+        const address = served(tag, input.lookup.records);
+        const issuer = served(ISSUER_TAG, file.issuer.lookup.records);
+        const { headers } = chainOf({ ...address.roots, ...issuer.roots });
+        // Two relays send nothing under either tag.
+        const src = relaySource({ headers, relays: RELAYS, query: relaysHolding([...address.events, ...issuer.events], RELAYS.slice(0, 2)) });
+        const lookup = await src.read(tag);
+        expect(lookup.complete).toBe(true);
+        expect(lookup.records).toHaveLength(input.lookup.records.length);
+        const { judge } = keyHolderJudge({ issuer: file.issuer.named, read: src.read, blockHash: (h) => file.chain.headers[String(h)] });
+        for (const c of ks02.cases) expect(await judge(input.address, c.evidence)).toEqual(c.expected);
+    });
+
+    it('judges an address read from two relays of five only in part: an acceptance is partial, a refusal unread', async () => {
+        const address = served(tag, input.lookup.records);
+        const issuer = served(ISSUER_TAG, file.issuer.lookup.records);
+        const { headers } = chainOf({ ...address.roots, ...issuer.roots });
+        const short = relaysHolding([...address.events, ...issuer.events], RELAYS.slice(0, 3));
+        const full = relaysHolding(issuer.events);
+        const blockHash = (h: number) => file.chain.headers[String(h)];
+        // Short of the floor under the address's tag alone: the issuer's is read in full.
+        const query = async (f: Filter, relays: readonly string[]) => ((f['#t'] ?? []).includes(tag) ? short : full)(f, relays);
+        const src = relaySource({ headers, relays: RELAYS, query });
+        expect((await src.read(tag)).complete).toBe(false);
+        const { judge } = keyHolderJudge({ issuer: file.issuer.named, read: src.read, blockHash });
+        for (const c of ks02.cases) {
+            expect(await judge(input.address, c.evidence)).toEqual(c.expected.accept ? { ...c.expected, read: 'partial' } : { accept: false, reason: 'unread' });
+        }
+        // Short under both tags, no issuer terms resolve: every signature is unread.
+        const both = keyHolderJudge({ issuer: file.issuer.named, read: relaySource({ headers, relays: RELAYS, query: short }).read, blockHash });
+        for (const c of ks02.cases) expect(await both.judge(input.address, c.evidence)).toEqual({ accept: false, reason: 'unread' });
+    });
+
+    it('reads a copy only the slowest relay serves, though its other holders answer at once and empty', async () => {
+        // Published to three relays, the write quorum; two (as the issuer's own relay could) now answer empty. A read
         // that ended at the floor would miss the copies and read the address as unbound (ruling 2026-12-09).
         const address = served(tag, input.lookup.records);
         const issuer = served(ISSUER_TAG, file.issuer.lookup.records);
@@ -367,13 +405,13 @@ describe('relaySource page sizes', () => {
         expect(asked).toEqual(RELAYS);
     });
 
-    it('cuts off a relay that sent the tag and declares a page size under MIN_PAGE, so two such leave it short of the floor', async () => {
+    it('cuts off a relay that sent the tag and declares a page size under MIN_PAGE, so three such leave it short of the floor', async () => {
         const { events, roots } = served(tag, input.lookup.records);
         const { headers } = chainOf(roots);
         const at = (small: string[]) =>
             relaySource({ headers, relays: RELAYS, query: relaysHolding(events), maxLimit: async (u) => (small.includes(u) ? MIN_PAGE - 1 : MIN_PAGE) }).read(tag);
-        expect((await at(RELAYS.slice(0, 1))).complete).toBe(true);
-        expect((await at(RELAYS.slice(0, 2))).complete).toBe(false);
+        expect((await at(RELAYS.slice(0, 2))).complete).toBe(true);
+        expect((await at(RELAYS.slice(0, 3))).complete).toBe(false);
     });
 
     it('takes a page size that fails as none declared, and leaves no rejection unheard, even for a relay that never answers', async () => {

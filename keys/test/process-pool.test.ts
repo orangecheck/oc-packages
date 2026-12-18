@@ -157,9 +157,9 @@ describe('relaySource with no query of its own', () => {
     });
 
     it('dials a relay that refused the handshake once more half a second later, and counts its answer', async () => {
-        // One relay never answers, as relay.primal.net did not on 2026-12-09, so the floor needs every other one.
+        // Two relays never answer, as relay.primal.net did not on 2026-12-09, so the floor of three needs every other one.
         const urls = fresh('redial');
-        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0, dead: i === 1 }));
+        const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0, dead: i === 1 || i === 2 }));
         expect((await read(urls)).complete).toBe(true);
         expect(rs[0]!.connections).toBe(2);
         expect(rs[0]!.reqs).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe('relaySource with no query of its own', () => {
     it('gives a relay that refuses again after its socket opened its own redial, as after a frozen process sat idle', async () => {
         // Dial 1 is refused and dial 2 opens; past the idle window by the clock the next read dials again: 3 is refused, 4 opens.
         const urls = fresh('again-idle');
-        const rs = urls.map((u, i) => relay(u, { refuseAt: i === 0 ? [1, 3] : [], dead: i === 1 }));
+        const rs = urls.map((u, i) => relay(u, { refuseAt: i === 0 ? [1, 3] : [], dead: i === 1 || i === 2 }));
         expect((await read(urls)).complete).toBe(true);
         expect(rs[0]!.connections).toBe(2);
         vi.useFakeTimers({ toFake: ['Date'] });
@@ -215,10 +215,10 @@ describe('relaySource with no query of its own', () => {
     });
 
     it("ends a late refusal's redial inside the read deadline, so a site's judgment stays inside its 5 s budget", async () => {
-        // A dead relay, and one that refuses at 2.5 s and whose redial never completes: the read waits out 4 s, no more.
+        // Two dead relays, and one that refuses at 2.5 s and whose redial never completes: the read waits out 4 s, no more.
         // The refusal sits a second clear of the 3.5 s past which no redial fits, so a busy box's late timer still redials.
         const urls = fresh('late');
-        const rs = urls.map((u, i) => relay(u, { dead: i <= 1, refuseFirst: i === 1 ? 1 : 0, refuseAfterMs: 2_500 }));
+        const rs = urls.map((u, i) => relay(u, { dead: i <= 2, refuseFirst: i === 1 ? 1 : 0, refuseAfterMs: 2_500 }));
         let line: KeyHolderRuleLine | undefined;
         const judge = await hostKeyHolder({
             rule: 'report',

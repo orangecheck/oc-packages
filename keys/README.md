@@ -466,9 +466,15 @@ complete read of the issuer tag. A context without `suspects` refuses
   refuse the person's own address. Anything else from it is `unavailable`,
   a conflict among the records in hand included (`kh06`, `kh21`). A read is complete when at least the read floor of the
   relays asked answered in full, each paged to its end, and none was cut off.
-  The floor is the number asked, less the write quorum of 2, plus one, and
-  never fewer than one: four of five (OC Pledge SPEC §11 item 15). ochk.io
-  publishes every record to at least two of the relays verifiers ask;
+  The floor is the number asked, less the write quorum of 3, plus one, and
+  never fewer than one: three of five (KEY-HOLDER §7). Key records carry a
+  write quorum of their own (KEY-HOLDER §9), so this floor is not OC Pledge
+  SPEC §11 item 15's. A record counts as published once three of the relays
+  verifiers ask, each asked alone, serve it back, or every one of them does
+  when verifiers ask fewer than three. The floor and the quorum together
+  exceed the relays asked, so a complete read reaches at least one relay
+  that holds each published record. ochk.io publishes every record to at
+  least three of the relays verifiers ask;
 - a binding or takeover counts only where a trusted issuer and the address's
   own key both signed it, and a retire where the issuer did. Anything else is
   ignored: anyone can publish under the address's tag, and the issuer alone
@@ -1136,7 +1142,7 @@ judge itself.
   once: nostr-core's DEFAULT_RELAYS when unset or empty. Relays are counted
   as the judge asks them, so two spellings of one relay (case, a trailing
   slash, `:443`) count once. An issuer of any other kind, fewer than
-  WRITE_QUORUM relays, or one that is not a wss URL leaves the judge
+  WRITE_QUORUM (three) relays, or one that is not a wss URL leaves the judge
   missing, which is unread under enforce, never a pass.
 - `headers` is blockstream.info's (`https://blockstream.info/api`, the same
   requests as mempool.space's), with a 4 s read (`HEADER_READ_MS`), unless the

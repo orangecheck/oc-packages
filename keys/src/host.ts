@@ -26,7 +26,7 @@ export interface HostKeyHolderOptions {
     /**
      * The relays asked, as a list or one string split at commas and spaces: nostr-core's DEFAULT_RELAYS when unset or
      * empty. Counted as the judge asks them, once per relay however spelled (case, a trailing slash, :443): fewer than
-     * WRITE_QUORUM, or one that is not a wss URL, leaves no judge.
+     * WRITE_QUORUM (three), or one that is not a wss URL, leaves no judge.
      */
     relays?: string | readonly string[] | null;
     /** Names the verifier in each log line. */
