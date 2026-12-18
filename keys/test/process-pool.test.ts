@@ -198,7 +198,8 @@ describe('relaySource with no query of its own', () => {
         const rs = urls.map((u, i) => relay(u, { refuseFirst: i === 0 ? 1 : 0, refuseAfterMs: 3_600 }));
         const start = Date.now();
         const lookup = await read(urls, ISSUER, undefined, 4000);
-        expect(Date.now() - start).toBeLessThan(3_850);
+        // Waiting out the deadline ends at 4 s at the earliest, however busy the box; ending at the refusal ends before it.
+        expect(Date.now() - start).toBeLessThan(3_950);
         expect(lookup.complete).toBe(true);
         expect(rs[0]!.connections).toBe(1);
     }, 10_000);
@@ -214,9 +215,10 @@ describe('relaySource with no query of its own', () => {
     });
 
     it("ends a late refusal's redial inside the read deadline, so a site's judgment stays inside its 5 s budget", async () => {
-        // A dead relay, and one that refuses at 3.4 s and whose redial never completes: the read waits out 4 s, no more.
+        // A dead relay, and one that refuses at 2.5 s and whose redial never completes: the read waits out 4 s, no more.
+        // The refusal sits a second clear of the 3.5 s past which no redial fits, so a busy box's late timer still redials.
         const urls = fresh('late');
-        const rs = urls.map((u, i) => relay(u, { dead: i <= 1, refuseFirst: i === 1 ? 1 : 0, refuseAfterMs: 3_400 }));
+        const rs = urls.map((u, i) => relay(u, { dead: i <= 1, refuseFirst: i === 1 ? 1 : 0, refuseAfterMs: 2_500 }));
         let line: KeyHolderRuleLine | undefined;
         const judge = await hostKeyHolder({
             rule: 'report',
