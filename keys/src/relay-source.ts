@@ -18,10 +18,10 @@ import { blockHashOf, verifiedAnchor, type BlockHeaderSource } from '@orangechec
 import { addressSignedWith, handoversReachedWith, ISSUER_TAG, type KeyHolderSource, type SignatureChecks } from './judge';
 import { anchorDigest, D_TAG_PREFIX, parseRecord, type Anchored } from './records';
 
-/** Relays that serve a record back before ochk.io counts it published (README §4). */
-export const WRITE_QUORUM = 2;
+/** Relays that serve a record back before ochk.io counts it published: key records' own write quorum (KEY-HOLDER §9). */
+export const WRITE_QUORUM = 3;
 
-/** How many of the relays asked must answer in full before an absence counts: four of five (README §4). */
+/** How many of the relays asked must answer in full before an absence counts: three of five (KEY-HOLDER §7). */
 export function readFloor(asked: number): number {
     return Math.max(1, asked - WRITE_QUORUM + 1);
 }

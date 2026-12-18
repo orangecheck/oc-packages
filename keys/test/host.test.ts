@@ -20,6 +20,7 @@ const NOT_ENFORCED = { accept: true, reason: 'not_enforced' } as const;
 const HEADERS = { getHeaderAt: vi.fn() } as never;
 const R1 = 'wss://relay.ochk.io';
 const R2 = 'wss://nos.lol';
+const R3 = 'wss://relay.primal.net';
 
 /** A judge that refuses every address, and its judgeMany, as relayJudge would give them. */
 function refusing() {
@@ -97,14 +98,27 @@ describe('hostKeyHolder', () => {
 
     it('takes relays as a list or one string split at commas and spaces, each asked once', async () => {
         refusing();
-        await hostKeyHolder({ ...base, rule: 'enforce', relays: ` ${R1}, ${R2}\n${R1} ` });
-        await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, ` ${R2}`, R1] });
-        await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, 'wss://RELAY.ochk.io:443/', R2, `${R2}/`] });
+        await hostKeyHolder({ ...base, rule: 'enforce', relays: ` ${R1}, ${R2}\n${R1} ${R3}` });
+        await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, ` ${R2}`, R1, R3] });
+        await hostKeyHolder({ ...base, rule: 'enforce', relays: [R1, 'wss://RELAY.ochk.io:443/', R2, `${R2}/`, R3] });
         expect(made.mock.calls.map(([o]) => o.relays)).toEqual([
-            [R1, R2],
-            [R1, R2],
-            [R1, R2],
+            [R1, R2, R3],
+            [R1, R2, R3],
+            [R1, R2, R3],
         ]);
+    });
+
+    it('builds the judge from three distinct relays, the write quorum, and none from two', async () => {
+        refusing();
+        const unknown = vi.fn();
+        const two = await hostKeyHolder({ ...base, relays: [R1, R2], rule: 'enforce', unknown });
+        expect(await two!(ADDRESS)).toEqual(UNREAD);
+        expect(unknown.mock.calls).toEqual([['relays']]);
+        expect(made).not.toHaveBeenCalled();
+        const three = await hostKeyHolder({ ...base, relays: [R1, R2, R3], rule: 'enforce', unknown });
+        expect(await three!(ADDRESS)).toEqual(HELD);
+        expect(made.mock.calls).toEqual([[{ issuer: ISSUER, headers: HEADERS, relays: [R1, R2, R3] }]]);
+        expect(unknown.mock.calls).toEqual([['relays']]);
     });
 
     it('leaves no judge for an issuer of another kind: unread under enforce, no refusal under report', async () => {
@@ -128,20 +142,22 @@ describe('hostKeyHolder', () => {
         expect(made).not.toHaveBeenCalled();
     });
 
-    it('leaves no judge for relays it cannot use: one alone, or any that is not a wss URL', async () => {
+    it('leaves no judge for relays it cannot use: fewer than three, or any that is not a wss URL', async () => {
         refusing();
         const unusable = [
             R1,
             [R1],
-            `${R1},https://nos.lol`,
-            [R1, 'ws://nos.lol'],
-            [R1, R2, 'wss://a b'],
-            [R1, 7],
-            // One relay, spelled two ways: the judge would ask it once.
-            [R1, 'wss://RELAY.ochk.io'],
-            [R1, `${R1}/`],
-            [R1, 'wss://relay.ochk.io:443'],
-            `${R1} WSS://Relay.Ochk.Io:443/`,
+            [R1, R2],
+            `${R1},${R2}`,
+            `${R1},${R2},https://nos.lol`,
+            [R1, R3, 'ws://nos.lol'],
+            [R1, R2, R3, 'wss://a b'],
+            [R1, R2, R3, 7],
+            // Two relays, one spelled two ways: the judge would ask it once.
+            [R1, R2, 'wss://RELAY.ochk.io'],
+            [R1, R2, `${R1}/`],
+            [R1, R2, 'wss://relay.ochk.io:443'],
+            `${R1} ${R2} WSS://Relay.Ochk.Io:443/`,
         ];
         for (const relays of unusable) {
             const unknown = vi.fn();

@@ -8,6 +8,23 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.4] — 2026-12-18
+
+### Changed
+
+- **A key-record read is complete with two of five relays not answering.**
+  Key records carry a write quorum of their own, 3 (OC Attest KEY-HOLDER 1.1.0
+  §9), so `WRITE_QUORUM` is 3 and `readFloor` is the number asked, less 3,
+  plus one, and never fewer than one: three of the five relays verifiers ask,
+  where it was four (KEY-HOLDER §7). The floor and the quorum together exceed
+  the relays asked, so a complete read reaches at least one relay holding each
+  published record. The floor rests on ochk.io publishing each record to at
+  least three of the relays verifiers ask. The records of every verb keep their
+  own quorum of 2.
+- `hostKeyHolder` builds a judge from three distinct relays (`WRITE_QUORUM`),
+  where it took two. A list of two leaves the judge missing, which is unread
+  under enforce, never a pass. Unset or empty, it is still nostr-core's five.
+
 ## [0.10.3] — 2026-12-17
 
 ### Changed
