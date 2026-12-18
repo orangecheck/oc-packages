@@ -730,8 +730,9 @@ reads share one socket per relay, each tag still its own subscription, so a
 call over the five default relays opens five sockets, inside the six a Workers
 request keeps open, and redials a relay that refuses the handshake as the
 process's pool does. An isolate's first call also reads each relay's page size
-(NIP-11), kept for the isolate's life once read; a relay whose read failed is
-read again next call. A `KeyHolderSource` gives a call such a scope with its
+(NIP-11), once for both its tags, kept for the isolate's life once read; a
+relay whose read failed is read again next call. A call never waits on a read
+another request started. A `KeyHolderSource` gives a call such a scope with its
 optional `call`; with none, or one that throws, the call reads through `read`.
 The root entry loads
 neither nostr-core nor stamp-ots.

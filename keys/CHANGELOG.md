@@ -8,6 +8,18 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.3] — 2026-12-17
+
+### Changed
+
+- On Cloudflare Workers a judge call reads each relay's page size (NIP-11) at
+  most once, its issuer read and address read sharing it, and never waits on a
+  read another request started: a fetch there belongs to the request that made
+  it. nostr-core 0.9.4 keeps what was read for the isolate's life, and asks
+  with `redirect: "manual"`, which Workers takes with no compatibility flag.
+  Requires `@orangecheck/nostr-core` ^0.9.4, whose `requestScopedSockets()`
+  now tells keys it is on Workers.
+
 ## [0.10.2] — 2026-12-17
 
 ### Changed

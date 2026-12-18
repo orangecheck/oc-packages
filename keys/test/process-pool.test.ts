@@ -248,6 +248,62 @@ describe('relaySource with no query of its own', () => {
 });
 
 describe('relaySource where a socket belongs to the request that opened it', () => {
+    /** Each NIP-11 read asked, by relay; each answers once `open` is called. */
+    const sizes = () => {
+        const asked: string[] = [];
+        let open!: () => void;
+        const gate = new Promise<void>((r) => (open = r));
+        vi.stubGlobal('fetch', async (u: string) => {
+            asked.push(String(u));
+            await gate;
+            return new Response(JSON.stringify({ limitation: { max_limit: 500 } }));
+        });
+        return { asked, open };
+    };
+
+    it("reads each relay's page size once a call on Workers, shared by its tags, and not again once read", async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-sizes');
+        urls.forEach((u) => relay(u, { requestBound: true }));
+        const { asked, open } = sizes();
+        const { judge } = relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000 });
+        const first = judge(ADDRESS);
+        await vi.waitFor(() => expect(asked).toHaveLength(5));
+        open();
+        expect((await first).reason).not.toBe('unread');
+        expect([...asked].sort()).toEqual(urls.map((u) => u.replace('wss:', 'https:')).sort());
+        request++;
+        expect((await judge(ADDRESS)).reason).not.toBe('unread');
+        expect(asked).toHaveLength(5);
+    });
+
+    it("asks a caller's own maxLimit on Workers, and reads no NIP-11 itself", async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-own-sizes');
+        urls.forEach((u) => relay(u, { requestBound: true }));
+        const { asked, open } = sizes();
+        open();
+        const own: string[] = [];
+        const maxLimit = async (u: string) => (own.push(u), 500);
+        expect((await relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000, maxLimit }).judge(ADDRESS)).reason).not.toBe('unread');
+        expect(new Set(own)).toEqual(new Set(urls));
+        expect(asked).toEqual([]);
+    });
+
+    it('lets two calls at once on Workers each read the page sizes, never one waiting on the other', async () => {
+        vi.stubGlobal('WebSocketPair', class {});
+        const urls = fresh('workers-two');
+        urls.forEach((u) => relay(u, { requestBound: true }));
+        const { asked, open } = sizes();
+        const { judge } = relayJudge({ issuer: ISSUER, headers, relays: urls, timeoutMs: 3_000 });
+        const both = Promise.all([judge(ADDRESS), judge(ADDRESS)]);
+        // Each call's own five, asked before either is answered.
+        await vi.waitFor(() => expect(asked).toHaveLength(10));
+        open();
+        expect((await both).map((v) => v.reason)).not.toContain('unread');
+        expect(new Set(urls.map((u) => asked.filter((a) => a === u.replace('wss:', 'https:')).length))).toEqual(new Set([2]));
+    });
+
     it("leaves a later request's read short through the process's pool, without a Workers signal", async () => {
         const urls = fresh('bound');
         urls.forEach((u) => relay(u, { requestBound: true }));
