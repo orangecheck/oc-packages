@@ -9,6 +9,14 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Added
+
+- `getAddress(id)` gives the active payment address of UniSat, Xverse, Leather,
+  OKX or Phantom, through the wallet's own connect prompt, so a page can name
+  the address before it builds the text to sign. A declined prompt is a
+  `WalletRejectedError`, a missing wallet a `WalletNotFoundError`, and `manual`,
+  `orangecheck` and `alby` throw a `TypeError` without asking a wallet.
+
 ## [0.9.3] — 2026-12-14
 
 ### Changed

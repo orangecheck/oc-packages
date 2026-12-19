@@ -119,6 +119,29 @@ Pass `{ paste: true }` where the page also offers to paste a signature, and the 
 
 ---
 
+## `getAddress(id)`
+
+Asks a wallet for its active payment address, through the wallet's own connect prompt, so a page can name the address in the text it then asks `getSigner` to sign.
+
+```ts
+import { getAddress, getSigner } from '@orangecheck/wallet-adapter';
+
+const address = await getAddress('xverse');
+const sign = getSigner('xverse', { address });
+```
+
+| Wallet  | Call                                                    | Address given                                 |
+| ------- | ------------------------------------------------------- | --------------------------------------------- |
+| UniSat  | `unisat.requestAccounts()` (else `getAccounts()`)       | The first, the wallet's active one            |
+| Xverse  | `request('wallet_connect', { addresses: ['payment'] })` | The one marked `payment`, which can be `3…`   |
+| Leather | `request('getAddresses')`                               | The BTC `p2wpkh` one, never taproot or Stacks |
+| OKX     | `okxwallet.bitcoin.connect()`                           | The one it answers                            |
+| Phantom | `phantom.bitcoin.requestAccounts()`                     | The one marked `payment`                      |
+
+Leather shows its prompt on every `getAddresses`, and `getSigner('leather')` asks it again to check the account, so the person sees it twice. A declined prompt throws `WalletRejectedError`, a wallet that is not installed `WalletNotFoundError`, and a wallet that answers no payment address an `Error`; none of them hands back an empty string. `manual`, `orangecheck` and `alby` have no address to give, so asking throws a `TypeError` and asks no wallet. The address is the wallet's answer, not a proof: only a signature that verifies for it, as `getSigner` checks, shows the person holds it.
+
+---
+
 ## `<OcWalletButton />` (React)
 
 Pre-built wallet picker that detects installed wallets, lets the user pick one, and calls `onSigned` with the signature.
