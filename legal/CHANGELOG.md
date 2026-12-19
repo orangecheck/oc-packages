@@ -8,6 +8,22 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
+## [0.7.42] — 2026-12-19
+
+### Changed — what ochk.io's Google user data section says about hashes, mail and removing an address
+
+- **How we store it** gives the Google account id, the encrypted address and
+  its one-way hashes in that order, and says there is one hash until the
+  address is proven and two after: Google proves a Gmail or Google Workspace
+  address, and a code we email proves any other.
+- **How we use it** names what ochk.app's switchable emails are about: money
+  on your account, projects you run there and a deletion you ask for.
+- **How long we keep it** and **how to delete it** say an address added after
+  sign-up, as when Google is linked to a wallet account, can be removed on its
+  own, with its hashes.
+- The claims test now also checks the own-sites sentence, the Google consent
+  sentence and the switch for ochk.app's emails.
+
 ## [0.7.41] — 2026-12-19
 
 ### Changed — what ochk.io's Google user data section says about email and deletion
