@@ -231,9 +231,9 @@
     "@scure/base" "^1.2.6"
 
 "@orangecheck/nostr-core@^0.9.1":
-  version "0.9.3"
-  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
-  integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
+  version "0.9.4"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.4.tgz#b1a85af2a61357d1f516e71162255e75b5fdac12"
+  integrity sha512-gln/+BUkgqT7KzFFglddWC9U2eRNc4vprvQbhG4gBEmtK3PVsNnhAYYxi00zp+Z1NIYEoY+piI2UjCJRUuXi1g==
   dependencies:
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"

@@ -323,9 +323,9 @@
     "@scure/base" "^1.2.6"
 
 "@orangecheck/keys@^0.10.0":
-  version "0.10.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.10.0.tgz#9215de906b65c92534b9a69a58c79e9fc2ef0e81"
-  integrity sha512-B+5LMTIUCKR16EvLVmU123VuDQwPmoMBuJwrdVW8BeLs6+9c7F2LpChnO0hoBpvSJos7fdPRq88IymNI1eqfhg==
+  version "0.10.4"
+  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.10.4.tgz#6aecafcce3b5714a490173121fc54c367ca4d853"
+  integrity sha512-RSqu09htPnJK96InzAxBv2cAO0traRgsJNRB9R2nHYe/e7wSJ5X33n9wW6c1RU4qAjbNzQSllPZARsr4mYMeFg==
   dependencies:
     "@hpke/core" "1.10.1"
     "@hpke/dhkem-x25519" "1.8.1"
@@ -334,16 +334,16 @@
     "@noble/hashes" "^1.8.0"
     "@orangecheck/auth-core" "^2.35.0"
     "@orangecheck/bip322" "^1.2.0"
-    "@orangecheck/nostr-core" "^0.9.3"
+    "@orangecheck/nostr-core" "^0.9.4"
     "@orangecheck/stamp-ots" "^0.7.0"
     "@scure/base" "^1.2.6"
     "@scure/bip32" "^1.7.0"
     "@scure/bip39" "^1.6.0"
 
-"@orangecheck/nostr-core@^0.9.3":
-  version "0.9.3"
-  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.3.tgz#423b29f0e1276403212847b2db7fba5ec6c2bdf4"
-  integrity sha512-T8uJ9i+kPRHDklr12ar40SMDaoRCQ5E/vbFY4FNng20E4eZjZC9ou0m4cfKTEgEbXw47Nv4IGNZ/NsjbhBEGug==
+"@orangecheck/nostr-core@^0.9.4":
+  version "0.9.4"
+  resolved "https://registry.yarnpkg.com/@orangecheck/nostr-core/-/nostr-core-0.9.4.tgz#b1a85af2a61357d1f516e71162255e75b5fdac12"
+  integrity sha512-gln/+BUkgqT7KzFFglddWC9U2eRNc4vprvQbhG4gBEmtK3PVsNnhAYYxi00zp+Z1NIYEoY+piI2UjCJRUuXi1g==
   dependencies:
     "@noble/curves" "^1.9.0"
     "@noble/hashes" "^1.8.0"
