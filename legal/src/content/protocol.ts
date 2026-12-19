@@ -288,17 +288,18 @@ const privacy: DocSpec = {
     metaDescription:
         'How OrangeCheck handles data and privacy. Holds no money, minimal data collection, no account required, privacy-preserving analytics only.',
     effective: '2025-09-30',
-    updated: '2026-12-09',
+    updated: '2026-12-19',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 9 December changed one of the relays its records go to and named the block explorers and relays our pages read from in your browser. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 19 December 2026.** We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 19 December changed one of the relays its records go to, named the block explorers and relays our pages read from in your browser, and set out in its own section what Google sign-in gives us and what we do with it. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
-                { k: "9 December", v: "ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev." },
-                { k: "9 December", v: "pages on attest, lock, vote, stamp, agent and pledge.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address." },
+                { k: "19 December", v: "a Google user data section says what Google sign-in gives us (your Google account id, your email address, whether Google verified it, and a Workspace account's domain; never your name or picture), and how we use, store, share, keep and delete it." },
+                { k: "19 December", v: "ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev." },
+                { k: "19 December", v: "pages on attest, lock, vote, stamp, agent and pledge.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address." },
                 { k: "7 December", v: "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open." },
                 { k: "7 December", v: "our server reads a coin that backs your account from blockstream.info as well as mempool.space; each sees the coin it asks about, not your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
@@ -355,6 +356,50 @@ const privacy: DocSpec = {
                         'No targeted advertising and no cross-site tracking',
                         'No third-party analytics trackers — privacy-preserving analytics only',
                     ],
+                },
+            ],
+        },
+        {
+            id: 'google-user-data',
+            heading: 'Google user data',
+            hint: 'what Google sign-in gives us, and what we do with it',
+            blocks: [
+                {
+                    kind: 'para',
+                    text: "This section covers what we receive when you sign in with Google, or link Google to your account, on ochk.io or on ochk.app (which signs you in through ochk.io). We ask Google for two scopes only, `openid` and `email`. We never ask for your name, your profile picture, your contacts or any other data in your Google account, so Google does not send them.",
+                },
+                {
+                    kind: 'bullets',
+                    items: [
+                        {
+                            k: 'what we receive',
+                            v: "an ID token signed by Google, holding your Google account id (the number Google uses for your account), your email address, whether Google has verified it, and, for a Google Workspace account, its domain. Google also returns an access token: we call no Google API with it and keep it nowhere. We ask for no refresh token, so we cannot reach your Google account once you are signed in",
+                        },
+                        {
+                            k: 'how we use it',
+                            v: "only to sign you in and run your account. The Google id finds your account, so a changed email address still reaches it. The email address finds an account you made earlier with the same address, when Google holds that mailbox (Gmail or Google Workspace); our own sites show it to you as your account's label unless you pick another; and we send it the codes you ask for, a notice when a passkey or a way to sign in is added to, moved from or removed from your account, and notice of a change to our Terms. Google must say the address is verified, or the sign-in is refused. The domain is read during sign-in and not stored. We do not use Google user data for advertising, to build a profile of you, or to develop, improve or train AI or machine-learning models",
+                        },
+                        {
+                            k: 'how we store it',
+                            v: "in ochk.io's database, hosted by our provider Supabase: your email address encrypted (AES-256-GCM, under a key kept outside the database), a one-way hash of it so we can find your account, and your Google account id. It travels only over HTTPS",
+                        },
+                        {
+                            k: 'whether we share it',
+                            v: "we never sell it, rent it or share it for advertising. A site you sign in to with orangecheck gets your orangecheck id (`did:oc`) and learns that you used Google and when, never your Google id; it gets your email address only if you choose to share it with that site, and you can stop sharing at any time from your account on ochk.app. Our providers handle it only to run ochk.io for us: Supabase stores it, Vercel runs the servers that read it, and Resend delivers the emails above. Our operators see it masked, and a whole address only after recording a written reason, to help you, keep the Service secure or meet a legal duty. We disclose it otherwise only where the law requires",
+                        },
+                        {
+                            k: 'how long we keep it',
+                            v: "while your account has it. Removing Google from your account deletes the Google id; removing the email address deletes the address, its hash and the Google id with it; deleting your account deletes all of them. What a deletion keeps is listed under data retention below: for an account first signed in up to and including 29 October 2026 (UTC), it includes the email our operators received naming your address",
+                        },
+                        {
+                            k: 'how to delete it',
+                            v: "on [your account page on ochk.app](https://ochk.app/me/account), remove Google or the email address from the ways you sign in (one has to stay), or delete your account; or ask at [[PRIVACY_CONTACT]]. A person completes a deletion, and we aim to do that within 48 hours. You can also remove our access in your Google Account at [myaccount.google.com/connections](https://myaccount.google.com/connections): that stops Google signing you in to orangecheck, but deletes nothing we hold",
+                        },
+                    ],
+                },
+                {
+                    kind: 'para',
+                    text: "OrangeCheck's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.",
                 },
             ],
         },

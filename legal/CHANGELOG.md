@@ -8,7 +8,19 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
-## [0.7.40] — 2026-12-09
+## [0.7.40] — 2026-12-19
+
+### Added — a Google user data section in ochk.io's Privacy policy
+
+The `protocol` profile's Privacy policy.
+
+- **Privacy.** A section headed "Google user data" (`#google-user-data`) says what Google
+  sign-in gives us for the two scopes ochk.io asks for, `openid` and `email`: the Google account
+  id, the email address, whether Google verified it, and a Workspace account's domain, never a
+  name or picture. It says how each is used, stored, shared, kept and deleted, that the access
+  token is kept nowhere and no refresh token is asked for, and that our use of information
+  received from Google APIs adheres to the Google API Services User Data Policy, including the
+  Limited Use requirements. The dated note at its top says so.
 
 ### Changed — one relay for identity key records, and what pages read from your browser
 
@@ -17,7 +29,7 @@ The `protocol` and `vault` profiles' Privacy policies.
 - **Privacy.** It said ochk.io publishes each binding, each takeover record and each record that
   retires a binding to relay.ochk.io, nos.lol, relay.primal.net, nostr.mom and nostr.oxtr.dev. It
   now names nostr-01.yakihonne.com in place of nostr.oxtr.dev; the other four are unchanged. The
-  dated note at its top says so, and the policy's updated date is 9 December 2026.
+  dated note at its top says so, and the policy's updated date is 19 December 2026.
 - **Privacy.** Its list of what your browser sends to others named no block explorer or relay
   for the verb sites' pages. It now says that pages on attest, lock, vote, stamp, agent and
   pledge.ochk.io read block headers, the block height or an address's coins from mempool.space or
@@ -27,8 +39,8 @@ The `protocol` and `vault` profiles' Privacy policies.
 - **Vault privacy.** It named no relay or block explorer. It now says that where the web app
   checks who holds a key (a device on your account, an import from another vault), your browser
   reads those records from the five relays and block headers from mempool.space or
-  blockstream.info, each of which sees your IP address. It has a 9 December dated note, and its
-  updated date is 9 December 2026.
+  blockstream.info, each of which sees your IP address. It has a 19 December dated note, and its
+  updated date is 19 December 2026.
 
 ## [0.7.39] — 2026-12-07
 
