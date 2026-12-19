@@ -218,17 +218,19 @@ function signWithXverse(opts: SignOptions): SignFn {
     );
     if (!provider?.request)
       throw new WalletNotFoundError("Xverse wallet not found on window.XverseProviders or window.BitcoinProvider");
-    // Xverse's RPC returns { status, result: { signature, ... } }.
+    // The window provider answers a JSON-RPC envelope, { jsonrpc, id, result } or
+    // { jsonrpc, id, error }; only sats-connect's own wrapper adds a `status`.
     const r = (await provider.request("signMessage", {
       address: opts.address,
       message,
       protocol: "BIP322",
-    })) as { status?: string; result?: { signature?: string }; error?: { code?: unknown } };
-    if (r.status !== "success" || !r.result?.signature) {
-      // Keep the wallet's code: -32000 is a declined request.
-      throw Object.assign(new Error(`Xverse signMessage failed: ${r.status ?? "unknown"}`), {
-        code: r.error?.code,
-      });
+    })) as { result?: { signature?: string }; error?: { code?: unknown; message?: unknown } };
+    if (!r?.result?.signature) {
+      // Keep the wallet's code and words: -32000 is a declined request.
+      throw Object.assign(
+        new Error(`Xverse signMessage failed: ${String(r?.error?.message ?? r?.error?.code ?? "no signature")}`),
+        { code: r?.error?.code },
+      );
     }
     return r.result.signature;
   };

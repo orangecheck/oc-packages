@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.9.4] — 2026-12-19
+
 ### Added
 
 - `getAddress(id)` gives the active payment address of UniSat, Xverse, Leather,
@@ -16,6 +18,13 @@ this file tracks the package's TS / Node / runtime API surface.
   the address before it builds the text to sign. A declined prompt is a
   `WalletRejectedError`, a missing wallet a `WalletNotFoundError`, and `manual`,
   `orangecheck` and `alby` throw a `TypeError` without asking a wallet.
+
+### Fixed
+
+- `getSigner('xverse')` takes the signature from the window provider's
+  JSON-RPC answer, `{ jsonrpc, id, result }`, the way `@sats-connect/core`
+  reads it, not from a `status` field that only sats-connect's own wrapper
+  adds. A failure keeps the wallet's code and its words.
 
 ## [0.9.3] — 2026-12-14
 
