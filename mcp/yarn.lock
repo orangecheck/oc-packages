@@ -229,9 +229,9 @@
     jose "^6.2.2"
 
 "@orangecheck/me-client@^0.71.0":
-  version "0.71.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.71.0.tgz#bc7b33ad97e0d790a49d509eeb1303a4385786f8"
-  integrity sha512-DG2ToD+0QpRCWAZ75HArcv983lIYTsyxmJlX66UwdxdLHAGBTjAuYkFkiwWWLsmq7Wkx0Qi3WWbH7VcUrZ9W7w==
+  version "0.71.1"
+  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.71.1.tgz#e1109875643ab5eea4a8a1ef8dbda0b22505cf0b"
+  integrity sha512-wSmAIimDdjhW2zpL/VP8CLuKVWI3tCDr4k0f1FW/+TVmfnu7bac7QfqJsPledUJtasBVFa8akXrodw488zF7Bw==
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
