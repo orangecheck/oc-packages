@@ -42,7 +42,8 @@ function rpc(signed: (m: string) => void) {
       if (method === "getAddresses") return { result: { addresses: [{ address: ADDRESS }] } };
       if (method === "signMessage") {
         signed(params!.message);
-        return { status: "success", result: { signature: sign(params!.message), address: ADDRESS } };
+        // The window provider answers a JSON-RPC envelope; sats-connect adds `status` only in its own wrapper.
+        return { jsonrpc: "2.0", id: "1", result: { signature: sign(params!.message), address: ADDRESS } };
       }
       throw new Error(`unexpected ${method}`);
     },

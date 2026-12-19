@@ -14,11 +14,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 (globalThis as any).window ??= {};
 
 import { WalletRejectedError } from "../failure";
-import { getSigner } from "../sign";
+import { getSigner, WrongAccountError } from "../sign";
 
 const privateKey = new Uint8Array(32).fill(7);
 const ADDRESS = addressFromPrivateKey(privateKey, "p2wpkh");
-const MESSAGE = "orangecheck xverse envelope test";
+// Ends in one LF, as every family text does, so a refusal runs assertSignedBy to its end.
+const MESSAGE = "orangecheck xverse envelope test\n";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const win = () => (globalThis as any).window;
@@ -73,6 +74,6 @@ describe("getSigner('xverse')", () => {
     win().BitcoinProvider = {
       request: async () => envelope({ signature: signMessage(otherAddress, MESSAGE, other), address: otherAddress }),
     };
-    await expect(getSigner("xverse", { address: ADDRESS })(MESSAGE)).rejects.toThrow();
+    await expect(getSigner("xverse", { address: ADDRESS })(MESSAGE)).rejects.toBeInstanceOf(WrongAccountError);
   });
 });
