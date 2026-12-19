@@ -17,6 +17,8 @@
  *   import { OcWalletButton } from '@orangecheck/wallet-adapter/react';
  */
 
+export { getAddress } from './address';
+export type { AddressWalletId } from './address';
 export { detectWallets, isWalletDetected } from './detect';
 export { passkeyPurpose, PasskeySignError, WindowBlockedError } from './passkey';
 export {
