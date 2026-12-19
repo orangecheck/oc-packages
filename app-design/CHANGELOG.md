@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.20.4] — 2026-12-19
+
+- `CodeTabs` gives each tab its index as its value, so the shown tab's
+  `aria-controls` names its panel by one id. A label with a space in it
+  ("Grant, then act") made the id two words, and a screen reader found no
+  panel. `syncKey` still remembers the label.
+
 ## [2.20.3] — 2026-12-17
 
 - `StepGrid` sets four steps two by two from md and four across from xl.
