@@ -36,12 +36,25 @@ import { inheritedKeys } from './own-options';
 
 const DEFAULT_POPUP_ORIGIN = 'https://me.ochk.io';
 const DEFAULT_POPUP_PATH = '/popup/signin';
-const DEFAULT_FEATURES = 'width=480,height=720,resizable=yes,scrollbars=yes';
+const POPUP_WIDTH = 480;
+const POPUP_HEIGHT = 720;
 /** The popup's challenge nonce: base64url, 16 to 128 characters. */
 const CHALLENGE_NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 /** A window that reads closed this soon was cut off by the page's opener policy: browsers do it in well under a second, a person takes longer. */
 const CUT_OFF_WITHIN_MS = 3000;
 const OPENER_POLICY_DOCS = 'https://ochk.io/docs/me/quickstart#2--add-the-sign-in-popup';
+
+/** The default window, centred over the page's own: screenX and screenY count from the desktop's corner, so any monitor works. */
+function centredFeatures(w: Pick<Window, 'screenX' | 'screenY' | 'outerWidth' | 'outerHeight'>): string {
+    const size = `width=${POPUP_WIDTH},height=${POPUP_HEIGHT},resizable=yes,scrollbars=yes`;
+    const { screenX, screenY, outerWidth, outerHeight } = w;
+    if (![screenX, screenY, outerWidth, outerHeight].every(Number.isFinite) || outerWidth <= 0 || outerHeight <= 0) {
+        return size;
+    }
+    const left = Math.round(screenX + (outerWidth - POPUP_WIDTH) / 2);
+    const top = Math.round(screenY + (outerHeight - POPUP_HEIGHT) / 2);
+    return `${size},left=${left},top=${top}`;
+}
 
 /** The account the sign-in popup hands your page, the same on every way of
  *  signing in: who signed in, and nothing more. An email or a Bitcoin address
@@ -81,7 +94,7 @@ export interface SignInWithOcOptions {
     /** Path on the popup origin. Defaults to /popup/signin. */
     popupPath?: string;
     /** window.open features string. Defaults to a 480x720 resizable
-     *  popup with scrollbars. */
+     *  popup with scrollbars, centred over the page's window. */
     features?: string;
     /** AbortSignal that cancels the wait and closes the popup. */
     signal?: AbortSignal;
@@ -143,7 +156,6 @@ export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Pr
     checkPopupOptions(options);
     const popupOrigin = options.popupOrigin ?? DEFAULT_POPUP_ORIGIN;
     const popupPath = options.popupPath ?? DEFAULT_POPUP_PATH;
-    const features = options.features ?? DEFAULT_FEATURES;
 
     return new Promise((resolve) => {
         if (typeof window === 'undefined') {
@@ -153,6 +165,7 @@ export async function signInWithOcOutcome(options: SignInWithOcOptions = {}): Pr
 
         const url = new URL(popupPath, popupOrigin);
         url.searchParams.set('opener_origin', window.location.origin);
+        const features = options.features ?? centredFeatures(window);
         const popup = window.open(url.toString(), 'oc-signin', features);
         if (!popup) {
             resolve({ status: 'blocked' });
