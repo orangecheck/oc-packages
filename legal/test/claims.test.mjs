@@ -528,10 +528,11 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // Each note names every change to what is kept or who sees it (site-attest, 2026-10-31).
     const notes = {
         www: {
-            first: '9 December',
-            updated: '2026-12-09',
-            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 9 December changed one of the relays its records go to and named the block explorers and relays our pages read from in your browser\./,
+            first: '19 December',
+            updated: '2026-12-19',
+            lead: /^\*\*What changed, 8 October to 19 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, on 7 December added the identity key we hold for an account made without a Bitcoin wallet, and what we keep if you take it over, and on 19 December changed one of the relays its records go to, named the block explorers and relays our pages read from in your browser, and set out in its own section what Google sign-in gives us and what we do with it\./,
             facts: [
+                'a Google user data section says what Google sign-in gives us',
                 'ochk.io publishes identity key records to nostr-01.yakihonne.com in place of nostr.oxtr.dev',
                 'pages on attest, lock, vote, stamp, agent and pledge.ochk.io read Bitcoin data from mempool.space or blockstream.info in your browser, and Nostr relays when they check who holds a key; each sees your IP address',
                 "an account made without a Bitcoin wallet gets an identity key that ochk.io makes and holds, only ever sealed. Its binding, which shows your did:oc beside the key's address and Nostr key, is published to Nostr relays and timestamped on Bitcoin, and stays public after your account is deleted, with a record that retires it and says why, or one that records your takeover. If you take the key over, we keep only copies locked under your passkeys or recovery phrase, which we cannot open",
@@ -569,9 +570,9 @@ test('each privacy policy opens with a dated note of what changed, newest first'
             ],
         },
         vault: {
-            first: '9 December',
-            updated: '2026-12-09',
-            lead: /^\*\*What changed, 8 October to 9 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 9 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key\./,
+            first: '19 December',
+            updated: '2026-12-19',
+            lead: /^\*\*What changed, 8 October to 19 December 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it, and on 19 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key\./,
             facts: [
                 'where the web app checks who holds the key behind a signature, your browser reads Nostr relays and mempool.space or blockstream.info; each sees your IP address',
                 'page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them',
@@ -595,7 +596,8 @@ test('each privacy policy opens with a dated note of what changed, newest first'
     // 0.7.39 says ochk.io makes and holds an identity key for each account made without a wallet,
     // which changes what is kept and who sees it, so ochk.io's policy gets a 7 December note and date.
     // 0.7.40 names a new relay and what the verb sites' and vault's pages read from the browser, which
-    // changes who sees your IP address, so ochk.io's and vault's policies get a 9 December note and date.
+    // changes who sees your IP address, so ochk.io's and vault's policies get a 19 December note and date.
+    // It also adds ochk.io's Google user data section, under the same date.
     const NOVEMBER = /^\*\*What changed, 8 October to 20 November 2026\.\*\* We corrected this policy where it did not say what is kept or who sees it\./;
     for (const [site, { first, facts, updated = '2026-11-20', lead: heading = NOVEMBER }] of Object.entries(notes)) {
         const doc = buildDoc(site, 'privacy');
@@ -650,6 +652,32 @@ test('ochk.io terms and privacy say orangecheck holds an identity key that signs
     }
     const app = DOCS.find(([n]) => n === 'me/terms')[1];
     assert.match(app, /ochk\.io also holds an identity key for an account made without a Bitcoin wallet\./);
+});
+
+test('ochk.io privacy has a Google user data section that names the scopes, each use, and Limited Use', () => {
+    const doc = buildDoc('www', 'privacy');
+    const section = doc.sections.find((s) => s.id === 'google-user-data');
+    assert.ok(section, 'a google-user-data section');
+    assert.equal(section.heading, 'Google user data');
+    const text = flatten({ ...doc, preamble: [], sections: [section] });
+    // ochk.io asks Google for openid and email only (oc-www src/lib/auth/oauth/google.ts).
+    assert.match(text, /two scopes only, openid and email\./);
+    for (const got of ['your Google account id', 'your email address', 'whether Google has verified it', 'its domain'])
+        assert.ok(text.includes(got), got);
+    assert.match(text, /never ask for your name, your profile picture/);
+    for (const k of ['what we receive', 'how we use it', 'how we store it', 'whether we share it', 'how long we keep it', 'how to delete it'])
+        assert.ok(section.blocks.some((b) => b.kind === 'bullets' && b.items.some((it) => it.k === k)), k);
+    assert.match(text, /keep it nowhere/);
+    assert.match(text, /ask for no refresh token/);
+    assert.match(text, /https:\/\/ochk\.app\/me\/account/);
+    assert.ok(
+        text.includes(
+            "OrangeCheck's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements."
+        )
+    );
+    // No other profile claims Google's scopes: only ochk.io holds the Google client.
+    for (const site of Object.keys(LEGAL_SITES).filter((s) => s !== 'www'))
+        assert.ok(!buildDoc(site, 'privacy').sections.some((s) => s.id === 'google-user-data'), site);
 });
 
 test("ochk.io's privacy policy names exactly the calendars its identity key records go to", () => {

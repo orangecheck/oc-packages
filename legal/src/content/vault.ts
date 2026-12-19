@@ -223,16 +223,16 @@ const privacy: DocSpec = {
     metaDescription:
         'OC Vault privacy policy. End-to-end encrypted; OrangeCheck stores ciphertext only and cannot read your vault contents.',
     effective: '2026-05-15',
-    updated: '2026-12-09',
+    updated: '2026-12-19',
     preamble: [
         {
             kind: 'callout',
-            text: "**What changed, 8 October to 9 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 9 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
+            text: "**What changed, 8 October to 19 December 2026.** We corrected this policy where it did not say what is kept or who sees it, and on 19 December named the relays and block explorers the web app reads from in your browser when it checks who holds a key. Newest first; the [changelog](https://github.com/orangecheck/oc-packages/blob/main/legal/CHANGELOG.md) lists every change.",
         },
         {
             kind: 'bullets',
             items: [
-                { k: "9 December", v: "where the web app checks who holds the key behind a signature, your browser reads Nostr relays and mempool.space or blockstream.info; each sees your IP address." },
+                { k: "19 December", v: "where the web app checks who holds the key behind a signature, your browser reads Nostr relays and mempool.space or blockstream.info; each sees your IP address." },
                 { k: "20 November", v: "page views are counted only by our own cookieless analytics at insights.ochk.io; no third-party analytics service counts them." },
                 { k: "31 October", v: "an emailed team invite keeps the invitee's address on the invite and shows it to the team's managers, the email goes through our email provider (Resend), and its link carries the team key only sealed under a one-time code." },
                 { k: "29 October", v: "the browser extension is described. Deleting your account removes the sealed vault key and the rest of your vault data, keeps payment records under a keyed id, and is refused while you own a team that still has other members." },
