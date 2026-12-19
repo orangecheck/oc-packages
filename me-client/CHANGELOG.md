@@ -10,6 +10,17 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.71.2] — 2026-12-19
+
+### Changed
+
+- `signInWithOc` and `signInWithOcOutcome` open the sign-in window centred over
+  the page's own window, on whichever monitor that window is on. Its left and
+  top come from the page's `screenX`, `screenY`, `outerWidth` and
+  `outerHeight`, which count from the desktop's corner, so a monitor to the
+  left of or above the main one works too. A page that gives no size leaves the
+  place to the browser. A `features` string you pass is used as given.
+
 ## [0.71.1] — 2026-12-17
 
 ### Added

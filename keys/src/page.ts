@@ -210,17 +210,31 @@ export interface FrameRun {
 
 /** The key page's window: one name, so a second attempt reuses it, sized for the passkey prompts. */
 export const KEYS_WINDOW_NAME = 'oc-keys';
-export const KEYS_WINDOW_FEATURES = 'popup,width=480,height=680';
+const KEYS_WINDOW_WIDTH = 480;
+const KEYS_WINDOW_HEIGHT = 680;
+/** Its size; openKeysWindow adds the left and top that centre it over the opener's window. */
+export const KEYS_WINDOW_FEATURES = `popup,width=${KEYS_WINDOW_WIDTH},height=${KEYS_WINDOW_HEIGHT}`;
+
+type WindowPlace = Partial<Pick<Window, 'screenX' | 'screenY' | 'outerWidth' | 'outerHeight'>>;
+
+/** The features, centred over `w`: screenX and screenY count from the desktop's corner, so any monitor works. */
+function centredKeysFeatures({ screenX = NaN, screenY = NaN, outerWidth = NaN, outerHeight = NaN }: WindowPlace): string {
+    const known = [screenX, screenY, outerWidth, outerHeight].every(Number.isFinite);
+    if (!known || outerWidth <= 0 || outerHeight <= 0) return KEYS_WINDOW_FEATURES;
+    const left = Math.round(screenX + (outerWidth - KEYS_WINDOW_WIDTH) / 2);
+    const top = Math.round(screenY + (outerHeight - KEYS_WINDOW_HEIGHT) / 2);
+    return `${KEYS_WINDOW_FEATURES},left=${left},top=${top}`;
+}
 
 /**
  * Opens the key page top-level, on the person's click; null when the browser blocked it. Never with noopener or
  * noreferrer: the key page talks only to the window that opened it.
  */
 export function openKeysWindow(
-    w: { open(url: string, target: string, features: string): Window | null },
+    w: { open(url: string, target: string, features: string): Window | null } & WindowPlace,
     origin: string
 ): Window | null {
-    return w.open(`${origin}/`, KEYS_WINDOW_NAME, KEYS_WINDOW_FEATURES);
+    return w.open(`${origin}/`, KEYS_WINDOW_NAME, centredKeysFeatures(w));
 }
 
 /** Calls `closed` once, when `win` has closed. Returns the stop. */

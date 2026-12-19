@@ -67,6 +67,20 @@ describe('openKeysWindow', () => {
         expect(calls[0]![2]).not.toMatch(/noopener|noreferrer/);
         expect(openKeysWindow({ open: () => null }, 'https://keys.ochk.app')).toBeNull();
     });
+
+    it('centres the window over the opener, on whichever monitor it is on', () => {
+        const features: string[] = [];
+        const open = (_url: string, _target: string, f: string) => (features.push(f), null);
+        const origin = 'https://keys.ochk.app';
+        openKeysWindow({ open, screenX: 1920, screenY: 0, outerWidth: 1200, outerHeight: 900 }, origin);
+        openKeysWindow({ open, screenX: -1600, screenY: -200, outerWidth: 1600, outerHeight: 1000 }, origin);
+        openKeysWindow({ open, screenX: 0, screenY: 0, outerWidth: 0, outerHeight: 0 }, origin);
+        expect(features).toEqual([
+            'popup,width=480,height=680,left=2280,top=110',
+            'popup,width=480,height=680,left=-1040,top=-40',
+            'popup,width=480,height=680',
+        ]);
+    });
 });
 
 describe('watchClosed', () => {

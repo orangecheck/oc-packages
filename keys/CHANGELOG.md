@@ -8,6 +8,16 @@ until it moves to a spec repo, and `test-vectors/keys-v1.json` pins it.
 
 ## [Unreleased]
 
+## [0.10.5] — 2026-12-19
+
+### Changed
+
+- `openKeysWindow` opens the key page centred over the window that opens it,
+  on whichever monitor that window is on, from its `screenX`, `screenY`,
+  `outerWidth` and `outerHeight`. Its first argument may carry those four
+  numbers, and a browser `window` does; without them the browser places the
+  window. `KEYS_WINDOW_FEATURES` is still the window's size.
+
 ## [0.10.4] — 2026-12-18
 
 ### Changed
