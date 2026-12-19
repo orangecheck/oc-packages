@@ -999,6 +999,26 @@ for (const mode of ['dark', 'light']) {
     window.history.replaceState(null, '', '/');
 }
 
+// CodeTabs: each tab's value is its index, so a press must map back to the label it shows and stores.
+{
+    const items = [
+        { label: 'First, then act', lang: 'sh', code: 'echo one' },
+        { label: 'Second', lang: 'sh', code: 'echo two' },
+    ];
+    window.localStorage.removeItem('oca-code-tab:dom-tabs');
+    const { host, unmount } = await mount(h(C.CodeTabs, { items, syncKey: 'dom-tabs' }));
+    const tabs = () => [...host.querySelectorAll('[role="tab"]')];
+    await act(async () => tabs()[1].dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0 })));
+    const chosen = tabs()[1];
+    const panel = document.getElementById(chosen.getAttribute('aria-controls') ?? '');
+    check(
+        chosen.getAttribute('aria-selected') === 'true' && !!panel && !panel.hidden && /echo two/.test(panel.textContent ?? '') && !/echo one/.test(panel.textContent ?? ''),
+        `CodeTabs: a press on the second tab does not show its panel (${show(chosen.getAttribute('aria-selected'))}, ${show(panel?.textContent?.slice(0, 40))})`
+    );
+    check(window.localStorage.getItem('oca-code-tab:dom-tabs') === 'Second', `CodeTabs: the press stores ${show(window.localStorage.getItem('oca-code-tab:dom-tabs'))}, not its label`);
+    await unmount();
+}
+
 if (failures) {
     console.error(`\n${failures} dom failure(s)`);
     process.exit(1);
