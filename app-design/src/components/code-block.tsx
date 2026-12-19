@@ -363,22 +363,26 @@ export function CodeTabs({
     const pick = [local, synced, defaultValue].find((v): v is string => !!v && labels.includes(v)) ?? labels[0] ?? '';
     const active = items.find((it) => it.label === pick);
     const prepared = useMemo(() => items.map((it) => prepare(it.code, it.lang, undefined, it.lang === 'diff')), [items]);
+    // Radix makes each tab's ids from its value, so a value is the tab's index: a label with a space
+    // ("Grant, then act") would split aria-controls in two. syncKey still remembers the label.
     return (
         <TabsPrimitive.Root
-            value={pick}
+            value={String(labels.indexOf(pick))}
             onValueChange={(v) => {
-                setLocal(v);
-                setSynced(v);
+                const label = labels[Number(v)];
+                if (label === undefined) return;
+                setLocal(label);
+                setSynced(label);
             }}
             className={cn(FRAME, className)}
         >
             <div className="flex h-11 items-center justify-between gap-3 border-b border-[var(--oca-code-line)] pl-2 pr-2">
                 <ScrollFade fade="var(--oca-code-surface)" label={label} className="min-w-0 flex-1">
                     <TabsPrimitive.List aria-label={label} className="flex w-max items-center gap-0.5">
-                        {items.map((it) => (
+                        {items.map((it, i) => (
                             <TabsPrimitive.Trigger
                                 key={it.label}
-                                value={it.label}
+                                value={String(i)}
                                 data-ui="tab"
                                 className={cn(
                                     'relative inline-flex h-11 items-center whitespace-nowrap px-3 text-[0.8125rem] text-oca-ink-subtle outline-none transition-colors',
@@ -401,7 +405,7 @@ export function CodeTabs({
                 ) : null}
             </div>
             {items.map((it, i) => (
-                <TabsPrimitive.Content key={it.label} value={it.label} className="outline-none" tabIndex={-1}>
+                <TabsPrimitive.Content key={it.label} value={String(i)} className="outline-none" tabIndex={-1}>
                     <Well
                         label={it.label}
                         html={prepared[i]!.html}

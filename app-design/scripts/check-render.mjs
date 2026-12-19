@@ -192,6 +192,12 @@ const html = (el) => renderToStaticMarkup(el);
     check(listName(out) === 'Package manager', `InstallTabs: its tabs are named ${listName(out)}, not Package manager`);
     check(listName(html(h(C.CodeTabs, { items }))) === 'Code examples', 'CodeTabs: with no label its tabs are not named Code examples');
     check(listName(html(h(C.CodeTabs, { items, label: 'Language' }))) === 'Language', 'CodeTabs: its tabs do not take the label it is given');
+    // The shown tab points at its panel by one id, even when its label has spaces in it.
+    const spaced = html(h(C.CodeTabs, { items: [{ label: 'Grant, then act', code: 'a' }, { label: 'Verify an action', code: 'b' }] }));
+    const shown = /<button[^>]*aria-selected="true"[^>]*>/.exec(spaced)?.[0] ?? '';
+    const controls = shown.match(/aria-controls="([^"]*)"/)?.[1] ?? '';
+    check(controls !== '' && !/\s/.test(controls) && spaced.includes(`id="${controls}"`), `CodeTabs: the shown tab controls "${controls}", not one panel's id`);
+    check(shown.includes('Grant, then act') || spaced.includes('>Grant, then act</button>'), 'CodeTabs: the shown tab lost its label');
 }
 
 // SearchButton: its name is its visible word.
