@@ -675,6 +675,16 @@ test('ochk.io privacy has a Google user data section that names the scopes, each
         assert.ok(text.includes(sent), sent);
     assert.match(text, /The address you signed up with is your account's main identity: it is deleted, with its hashes, only when your account is deleted/);
     assert.doesNotMatch(text, /remove Google or the email address/);
+    // An address added later is not the main identity, and ochk.app removes it on its own (LinkedIdentities.tsx).
+    assert.match(text, /An address added after you signed up, as when you link Google to an account you made with a wallet, is deleted with its hashes when you remove it\./);
+    assert.match(text, /remove an address you added after signing up/);
+    // me.ochk.io's EMAIL_KINDS: money, projects and a deletion request, all behind ochk.app's switch.
+    assert.match(text, /emails about money on your account, projects you run there and a deletion you ask for, which you can turn off on your account page there;/);
+    // An unconfirmed address keeps only the keyed lookup (oc-www linked-identities.ts, email_hash null).
+    assert.match(text, /one-way hashes of it so we can find your account, one until the address is proven and two after\. Google proves a Gmail or Google Workspace address, and a code we email you proves any other\./);
+    assert.doesNotMatch(text, /two one-way hashes/);
+    assert.match(text, /Our own sites \(ochk\.io and its subdomains, such as vault\.ochk\.io, and ochk\.app\) use it only as this section says\./);
+    assert.match(text, /That withdraws the consent you gave Google, but deletes nothing we hold: signing in with Google again asks for it again and reaches the same account/);
     assert.match(text, /A site outside orangecheck that you sign in to with orangecheck gets/);
     assert.ok(
         text.includes(
