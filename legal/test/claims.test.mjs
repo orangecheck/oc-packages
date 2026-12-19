@@ -670,6 +670,12 @@ test('ochk.io privacy has a Google user data section that names the scopes, each
     assert.match(text, /keep it nowhere/);
     assert.match(text, /ask for no refresh token/);
     assert.match(text, /https:\/\/ochk\.app\/me\/account/);
+    // Every sender of mail to the address, and the main identity going only with the account.
+    for (const sent of ['the codes you ask for', 'your identity key is taken over', 'notice of a change to our Terms', 'emails about money on your account', 'vault.ochk.io, its payment receipts'])
+        assert.ok(text.includes(sent), sent);
+    assert.match(text, /The address you signed up with is your account's main identity: it is deleted, with its hashes, only when your account is deleted/);
+    assert.doesNotMatch(text, /remove Google or the email address/);
+    assert.match(text, /A site outside orangecheck that you sign in to with orangecheck gets/);
     assert.ok(
         text.includes(
             "OrangeCheck's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements."

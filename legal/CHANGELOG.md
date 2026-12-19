@@ -8,6 +8,21 @@ plainly what was claimed before and what is claimed now.
 
 ## [Unreleased]
 
+## [0.7.41] — 2026-12-19
+
+### Changed — what ochk.io's Google user data section says about email and deletion
+
+The `protocol` profile's Privacy policy.
+
+- **Privacy.** The Google user data section lists every email we send to the address: it adds
+  the identity key notices, ochk.app's emails about money (which you can turn off there) and
+  vault.ochk.io's payment receipts. It says our own sites use the address as the section says,
+  and only a site outside orangecheck needs you to share it.
+- **Privacy.** It says the address you signed up with is the account's main identity, deleted
+  only with the account, where it said the address could be removed on its own. It says that
+  removing our access in your Google Account deletes nothing we hold, and that signing in with
+  Google again asks for consent again. It counts the two hashes kept beside the address.
+
 ## [0.7.40] — 2026-12-19
 
 ### Added — a Google user data section in ochk.io's Privacy policy
