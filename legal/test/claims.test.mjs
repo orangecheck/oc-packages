@@ -683,6 +683,11 @@ test('ochk.io privacy has a Google user data section that names the scopes, each
     // An unconfirmed address keeps only the keyed lookup (oc-www linked-identities.ts, email_hash null).
     assert.match(text, /one-way hashes of it so we can find your account, one until the address is proven and two after\. Google proves a Gmail or Google Workspace address, and a code we email you proves any other\./);
     assert.doesNotMatch(text, /two one-way hashes/);
+    // oc-www at-rest-crypto.ts: AES-256-GCM under EMAIL_AT_REST_KEY, an environment key, never a column.
+    assert.match(text, /in ochk\.io's database, hosted by our provider Supabase: your Google account id; your email address, encrypted \(AES-256-GCM, under a key kept outside the database\);/);
+    assert.match(text, /It travels only over HTTPS/);
+    // oc-www google.ts verifiedIdentity: an unverified address is refused, and hd only decides email_authoritative.
+    assert.match(text, /Google must say the address is verified, or the sign-in is refused\. The domain is read during sign-in and not stored\./);
     assert.match(text, /Our own sites \(ochk\.io and its subdomains, such as vault\.ochk\.io, and ochk\.app\) use it only as this section says\./);
     assert.match(text, /That withdraws the consent you gave Google, but deletes nothing we hold: signing in with Google again asks for it again and reaches the same account/);
     assert.match(text, /A site outside orangecheck that you sign in to with orangecheck gets/);
