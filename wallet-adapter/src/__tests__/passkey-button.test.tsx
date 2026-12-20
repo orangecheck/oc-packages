@@ -77,7 +77,12 @@ describe("OcWalletButton with a passkey ticket", () => {
       root.render(<OcWalletButton address={A} message={BIND} onSigned={(s) => signed.push(s)} passkey={PASSKEY} />),
     );
     act(() => passkeyRow().click());
-    expect(open).toHaveBeenCalledWith(`${KEYS}/`, "oc-keys", "popup,width=480,height=680");
+    // keys 0.10.5 adds the left and top that centre the window over this one; 0.10.4 leaves them out.
+    expect(open).toHaveBeenCalledWith(
+      `${KEYS}/`,
+      "oc-keys",
+      expect.stringMatching(/^popup,width=480,height=680(,left=-?\d+,top=-?\d+)?$/),
+    );
     const ready = new Event("message");
     Object.defineProperties(ready, {
       origin: { value: KEYS },

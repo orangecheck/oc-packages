@@ -48,6 +48,11 @@ describe('the sign-in window', () => {
         expect([unknown.mock.calls[0]![2], zero.mock.calls[0]![2]]).toEqual([SIZE, SIZE]);
     });
 
+    it('reports a failed sign-in, without reading a window, where there is none', async () => {
+        vi.stubGlobal('window', undefined);
+        expect(await signInWithOcOutcome()).toEqual({ status: 'failed' });
+    });
+
     it('uses the features a site passes as given', async () => {
         const open = stubWindow({ screenX: 1920, screenY: 0, outerWidth: 1200, outerHeight: 900 });
         await signInWithOcOutcome({ features: 'width=600,height=800' });
