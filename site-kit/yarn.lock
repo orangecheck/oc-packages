@@ -565,9 +565,9 @@
   integrity sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==
 
 "@orangecheck/app-design@^2.0.0":
-  version "2.20.3"
-  resolved "https://registry.yarnpkg.com/@orangecheck/app-design/-/app-design-2.20.3.tgz#128c0ed8dd501e8d2595e6ff16b601c0042c15f1"
-  integrity sha512-zBaMR6FFaUxqjRMVFAju5tfrwL9qJVarvOrNVSwzxTTvzemjhdlvNvZellrgeBJvGJIDBWm/+sTqY7EPFBqQnQ==
+  version "2.20.4"
+  resolved "https://registry.yarnpkg.com/@orangecheck/app-design/-/app-design-2.20.4.tgz#238ec3abc109a01d519622394d9d1c6d9cc56924"
+  integrity sha512-ccBEMOM4HNunU62G9/Le7qD2xeKghUvB2SpGWkp8Rf5khR0gf5NQ8tEm1atT4DHckp/+xJMYwLCJvL8zLmNAdQ==
   dependencies:
     "@orangecheck/mark" "^0.4.0"
     "@radix-ui/react-checkbox" "^1.3.3"
