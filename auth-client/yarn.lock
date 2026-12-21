@@ -347,9 +347,9 @@
     "@scure/base" "^1.2.6"
 
 "@orangecheck/keys@^0.10.0":
-  version "0.10.4"
-  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.10.4.tgz#6aecafcce3b5714a490173121fc54c367ca4d853"
-  integrity sha512-RSqu09htPnJK96InzAxBv2cAO0traRgsJNRB9R2nHYe/e7wSJ5X33n9wW6c1RU4qAjbNzQSllPZARsr4mYMeFg==
+  version "0.10.5"
+  resolved "https://registry.yarnpkg.com/@orangecheck/keys/-/keys-0.10.5.tgz#817d83bae7798313944510d1d999bf79c78b2f32"
+  integrity sha512-FXUPl07J/lMECeEMiKTyODJZizashkVIvGbhwz0bLH+e+GNkpxoktd8SijVP9cTBnpisva9UYmEVPVsh5F1xCQ==
   dependencies:
     "@hpke/core" "1.10.1"
     "@hpke/dhkem-x25519" "1.8.1"
@@ -388,9 +388,9 @@
     "@orangecheck/stamp-core" "^1.0.0"
 
 "@orangecheck/wallet-adapter@^0.9.0":
-  version "0.9.3"
-  resolved "https://registry.yarnpkg.com/@orangecheck/wallet-adapter/-/wallet-adapter-0.9.3.tgz#f81ab2edabb84509fa2965dba8b7773d172831b1"
-  integrity sha512-l0Q7WBcVtyfsPWkU2tim8XzBRK0Zc02+Bigb3SSiGtpOfuwq/44ce2nVrW+3Szed5msXPIlxvQLl/BISsmE/DA==
+  version "0.9.4"
+  resolved "https://registry.yarnpkg.com/@orangecheck/wallet-adapter/-/wallet-adapter-0.9.4.tgz#bc39cebb969a5c076e7ff6eb2c6e4c4198aa15ac"
+  integrity sha512-G42F1wnX5SBkExktroM4kMfGYWp+Pw/IJVmDdN7pjTOTpH8bH/QgP4eKDxMVqMcSKoCrD0SIOkuKXGi+GexP5Q==
   dependencies:
     "@orangecheck/bip322" "^1.2.0"
     "@orangecheck/keys" "^0.10.0"
