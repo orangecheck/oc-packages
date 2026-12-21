@@ -71,6 +71,28 @@ for (const [entry, target] of Object.entries(pkg.exports)) {
 check(/Kanstein/.test(graph(pkg.exports['./acknowledgement'].import).text), './acknowledgement does not carry the credit');
 // One sonner: sites call its toast() themselves, so the package must use the same copy, never one of its own.
 check(!/function toast|toasts?\s*=\s*\[\]/.test(graph(pkg.exports['./primitives'].import).text.replace(/\/\/#.*$/gm, '')) && graph(pkg.exports['./primitives'].import).bare.has('sonner'), './primitives bundles its own sonner instead of importing the site\'s');
+// sonner loads only with the Toaster: a page with a Button and an ErrorBoundary and no toaster (the sign-in popup) carries none of it.
+{
+    const { build } = await import('esbuild');
+    const loadsSonner = async (code) => {
+        const r = await build({
+            stdin: { contents: code, resolveDir: root, loader: 'js' },
+            bundle: true,
+            write: false,
+            format: 'esm',
+            packages: 'external',
+            metafile: true,
+            logLevel: 'silent',
+        });
+        return Object.values(r.metafile.outputs).some((o) => o.imports.some((i) => i.path === 'sonner'));
+    };
+    const esm = (entry) => `./${pkg.exports[entry].import.replace(/^\.\//, '')}`;
+    check(
+        !(await loadsSonner(`import { Button, Separator, Spinner } from '${esm('./primitives')}';\nimport { ErrorBoundary } from '${esm('./components')}';\nconsole.log(Button, Separator, Spinner, ErrorBoundary);`)),
+        'a page with a Button, a Spinner and an ErrorBoundary loads sonner; only the Toaster should'
+    );
+    check(await loadsSonner(`import { Toaster } from '${esm('./primitives')}';\nconsole.log(Toaster);`), 'the Toaster no longer loads sonner, so the check above proves nothing');
+}
 
 // ./vitest: run as a vitest config would, from this package's directory, which has next installed.
 {
@@ -107,4 +129,4 @@ if (failures) {
     console.error(`\n${failures} entry failure(s)`);
     process.exit(1);
 }
-console.log(`✓ entries: ${checks} checks; the optional peer stays in ./session and ./signin, ./code, ./format and ./vitest load no React, ./vitest aliases next, only ./acknowledgement names the credit`);
+console.log(`✓ entries: ${checks} checks; the optional peer stays in ./session and ./signin, ./code, ./format and ./vitest load no React, ./vitest aliases next, only ./acknowledgement names the credit, sonner loads only with the Toaster`);

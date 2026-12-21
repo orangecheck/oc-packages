@@ -112,7 +112,7 @@ try {
         ),
         toasts: mount(
             `import { useEffect } from 'react';\n` +
-                `import { Toaster, toast } from '${src('primitives/feedback.tsx')}';\n` +
+                `import { Toaster, toast } from '${src('primitives/toast.tsx')}';\n` +
                 `function Page() {\n` +
                 `  useEffect(() => { toast('Saved', { duration: Infinity, action: { label: 'Undo', onClick() {} } }); }, []);\n` +
                 `  return <div className="p-6"><button id="before">Before</button><Toaster /><button id="after">After</button></div>;\n` +
