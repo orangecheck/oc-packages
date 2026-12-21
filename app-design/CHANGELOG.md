@@ -6,8 +6,9 @@
 
 - `Toaster` and `toast` live in a module of their own. sonner used to load
   with `Spinner`, so every `Button` and `ErrorBoundary` brought it, and a page
-  with no toaster (the sign-in popup) carried about 7 kB of it. Now it loads
-  only where a page mounts the `Toaster`. Imports are unchanged.
+  with no toaster (the sign-in popup) carried about 4 kB of it gzipped (20 kB
+  minified). Now it loads only where a page mounts the `Toaster`. Imports are
+  unchanged.
 
 ## [2.20.4] — 2026-12-19
 
