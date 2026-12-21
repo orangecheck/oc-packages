@@ -58,7 +58,8 @@ export {
     TooltipTrigger,
 } from './overlay';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
-export { Kbd, Separator, Skeleton, Spinner, StatusDot, toast, Toaster, useTimedOut } from './feedback';
+export { Kbd, Separator, Skeleton, Spinner, StatusDot, useTimedOut } from './feedback';
+export { toast, Toaster } from './toast';
 export { ScrollFade } from './scroll-fade';
 export { Accordion, AccordionItem } from './accordion';
 export { confirm, DialogHost, prompt } from './dialogs';
