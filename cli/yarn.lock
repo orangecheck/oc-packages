@@ -279,9 +279,9 @@
     "@orangecheck/lock-crypto" "^0.1.0"
 
 "@orangecheck/me-client@^0.71.0":
-  version "0.71.1"
-  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.71.1.tgz#e1109875643ab5eea4a8a1ef8dbda0b22505cf0b"
-  integrity sha512-wSmAIimDdjhW2zpL/VP8CLuKVWI3tCDr4k0f1FW/+TVmfnu7bac7QfqJsPledUJtasBVFa8akXrodw488zF7Bw==
+  version "0.71.2"
+  resolved "https://registry.yarnpkg.com/@orangecheck/me-client/-/me-client-0.71.2.tgz#f7786016ee2de3006ca2e81501a4fea3d1bf1eba"
+  integrity sha512-YMUUtMuF+V6WLZd9jSQ+RwjzmJj+wE9BK6AamW7MLTig0g+b4/DH4rsT4seEnrMV/Fdntxqxu+bPQW87wLVM1g==
   dependencies:
     "@orangecheck/auth-core" "^2.34.0"
 
