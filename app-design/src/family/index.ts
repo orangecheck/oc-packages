@@ -22,6 +22,7 @@ export type FamilySlug =
     | 'chat'
     | 'cosign'
     | 'me-demo'
+    /** @deprecated globe.ochk.io is retired (2026-12-23): no menu lists it. Kept so a site that passes it still compiles. */
     | 'globe'
     | 'btc';
 
@@ -178,14 +179,6 @@ export const FAMILY: readonly FamilySite[] = [
         href: 'https://me-demo.ochk.io',
         group: 'app',
         line: 'Lumen Notes, a made-up app that signs in with orangecheck.',
-        status: 'live',
-    },
-    {
-        slug: 'globe',
-        label: 'globe',
-        href: 'https://globe.ochk.io',
-        group: 'public-good',
-        line: 'The Bitcoin network, live, on a globe.',
         status: 'live',
     },
     {

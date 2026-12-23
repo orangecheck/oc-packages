@@ -147,7 +147,7 @@ export function AppCard({ name, line, href, protocols = [], status = 'live', as:
     );
 }
 
-/** The apps in a group, from the registry: `app` for the showcase apps, `public-good` for globe and btc. */
+/** The apps in a group, from the registry: `app` for the showcase apps, `public-good` for btc. */
 export function AppGrid({
     group = 'app',
     sites,

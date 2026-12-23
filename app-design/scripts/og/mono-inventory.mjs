@@ -74,10 +74,6 @@ export const SITE_KIT_SITES = {
         file: 'src/pages/api/og/index.tsx @ 42355d2c',
         options: { product: 'attest', eyebrow: 'OC Attest', defaultTitle: 'Proof of Bitcoin stake for the open web', host: 'attest.ochk.io' },
     },
-    'oc-globe-web': {
-        file: 'src/pages/api/og.tsx @ 1f95cf6b',
-        options: { product: 'globe', eyebrow: 'OC Globe', defaultTitle: 'The bitcoin network, made visible.', host: 'globe.ochk.io' },
-    },
     'oc-lock-web': {
         file: 'src/pages/api/og.tsx @ 4db28853',
         options: { defaultTitle: 'Encrypt to a Bitcoin address. Open it in one click.', host: 'lock.ochk.io', product: 'OC Lock', eyebrow: 'Confidentiality' },
