@@ -6,7 +6,8 @@
 
 - globe.ochk.io is retired, so the family menu, footer and `AppGrid` no
   longer list it, and the public goods group holds btc alone. `FamilySlug`
-  keeps `'globe'`, deprecated, so a site that passes it still compiles.
+  keeps `'globe'`, deprecated, so a site that passes it still compiles;
+  `familySite('globe')` now returns `undefined`.
 
 ## [2.20.5] — 2026-12-21
 

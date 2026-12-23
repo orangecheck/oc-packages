@@ -87,7 +87,7 @@ Result: net manual work on a routine publish — **zero**.
 
 ## Repos under management
 
-The 22 repos listed in [`renovate-global.json`](./renovate-global.json) —
+The 21 repos listed in [`renovate-global.json`](./renovate-global.json) —
 every repo that pins `@orangecheck/*` via npm, this one included. Add a new site by
 appending it to that file _and_ dropping a `renovate.json` in its
 repo (copy any existing one: it is the four `extends` and three limits),
