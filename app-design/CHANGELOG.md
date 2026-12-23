@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.21.0] — 2026-12-23
+
+- globe.ochk.io is retired, so the family menu, footer and `AppGrid` no
+  longer list it, and the public goods group holds btc alone. `FamilySlug`
+  keeps `'globe'`, deprecated, so a site that passes it still compiles.
+
 ## [2.20.5] — 2026-12-21
 
 - `Toaster` and `toast` live in a module of their own. sonner used to load
