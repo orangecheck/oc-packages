@@ -940,9 +940,9 @@ def the_release_leaves_a_pr_before_its_t_ticked_passed_or_not_renovates():
     assert w.writes == [] and out == ["would tick oc-packages#6, held until 2026-12-08T02:00Z"], (w.writes, out)
 
 
-# The 22 repos whose gating job runs the release-age step (DEPENDENCY-MERGE-GATE.md, section 1).
+# The 21 repos whose gating job runs the release-age step (DEPENDENCY-MERGE-GATE.md, section 1).
 EVERY_GATED = ("oc-packages", "oc-me-demo-web", "oc-agent-web", "oc-analytics-web", "oc-app-web", "oc-attest-web",
-               "oc-bot-web", "oc-btc-web", "oc-chat-web", "oc-cosign-web", "oc-forge-web", "oc-globe-web", "oc-lock-web",
+               "oc-bot-web", "oc-btc-web", "oc-chat-web", "oc-cosign-web", "oc-forge-web", "oc-lock-web",
                "oc-me-web", "oc-onboarding-examples", "oc-pledge-web", "oc-stamp-web", "oc-vault-extension",
                "oc-vault-web", "oc-vote-web", "oc-www", "oc-docs")
 

@@ -69,7 +69,7 @@ CONTEXT = "oc/release-age"
 # Repos whose gating job runs the release-age action. Each joins as its step lands, so --release never names a
 # repo that cannot have a status.
 GATED = ("oc-packages", "oc-me-demo-web", "oc-agent-web", "oc-analytics-web", "oc-app-web", "oc-attest-web",
-         "oc-bot-web", "oc-btc-web", "oc-chat-web", "oc-cosign-web", "oc-forge-web", "oc-globe-web", "oc-lock-web",
+         "oc-bot-web", "oc-btc-web", "oc-chat-web", "oc-cosign-web", "oc-forge-web", "oc-lock-web",
          "oc-me-web", "oc-onboarding-examples", "oc-pledge-web", "oc-stamp-web", "oc-vault-extension", "oc-vault-web",
          "oc-vote-web", "oc-www", "oc-docs")
 SHORT_HOLD = timedelta(minutes=30)
