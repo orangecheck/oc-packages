@@ -23,7 +23,7 @@ const ENTRIES = [
     name: "family-origins",
     probe:
       'return ["https://vault.ochk.io", "https://btcpay.ochk.io", "http://localhost:3000"].map((o) => m.isFamilyOrigin(o, false)).concat(m.isFamilyOrigin("http://localhost:3000"), m.FAMILY_ORIGINS.size);',
-    answer: [true, false, false, false, 17],
+    answer: [true, false, false, false, 16],
   },
   {
     name: "identifiers",

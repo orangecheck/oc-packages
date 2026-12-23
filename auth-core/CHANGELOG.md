@@ -9,6 +9,14 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.38.0] — 2026-12-23
+
+### Removed
+
+- **`https://globe.ochk.io` is no longer a family origin.** The site is
+  retired and its domain redirects to ochk.io, so it no longer inherits a
+  signed-in visitor's session or receives a returning sign-in.
+
 ## [2.37.0] — 2026-12-04
 
 ### Added

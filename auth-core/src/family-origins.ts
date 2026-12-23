@@ -21,7 +21,6 @@ const LISTED: readonly string[] = Object.freeze([
   "https://chat.ochk.io",
   "https://cosign.ochk.io",
   "https://me-demo.ochk.io",
-  "https://globe.ochk.io",
   "https://btc.ochk.io",
   "https://analytics.ochk.io",
   "https://bot.ochk.io",
