@@ -4,7 +4,7 @@ import { FAMILY_ORIGINS, isFamilyOrigin } from "../family-origins";
 import * as root from "../index";
 
 describe("the family origins", () => {
-  it("are the seventeen family sites", () => {
+  it("are the sixteen family sites", () => {
     expect([...FAMILY_ORIGINS].sort()).toEqual(
       [
         "https://ochk.io",
