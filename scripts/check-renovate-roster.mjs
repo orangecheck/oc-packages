@@ -30,8 +30,8 @@ const arg = (name) => {
 const WORKSPACE = arg('--workspace') ?? join(HERE, '..', '..');
 const ROSTER = arg('--roster') ?? join(HERE, '..', 'renovate-global.json');
 
-// Archived repos take no bumps by design: oc-fleet-web was retired on 2026-09-04.
-const RETIRED = new Set(['oc-fleet-web']);
+// Archived repos take no bumps by design: oc-fleet-web was retired on 2026-09-04, oc-globe-web on 2026-12-23.
+const RETIRED = new Set(['oc-fleet-web', 'oc-globe-web']);
 
 const roster = new Set(
     JSON.parse(readFileSync(ROSTER, 'utf8')).repositories.map(
