@@ -69,6 +69,12 @@ for (const [entry, target] of Object.entries(pkg.exports)) {
     }
 }
 check(/Kanstein/.test(graph(pkg.exports['./acknowledgement'].import).text), './acknowledgement does not carry the credit');
+// Retired sites stay off the family list: fleet.ochk.io (2026-09-04), globe.ochk.io (2026-12-23).
+{
+    const { FAMILY } = await import(join(root, pkg.exports['./family'].import));
+    const retired = FAMILY.filter((s) => ['fleet', 'globe'].includes(s.slug) || /\/\/(fleet|globe)\.ochk\.io/.test(s.href));
+    check(FAMILY.length > 0 && retired.length === 0, `the family lists a retired site: ${retired.map((s) => s.slug).join(', ')}`);
+}
 // One sonner: sites call its toast() themselves, so the package must use the same copy, never one of its own.
 check(!/function toast|toasts?\s*=\s*\[\]/.test(graph(pkg.exports['./primitives'].import).text.replace(/\/\/#.*$/gm, '')) && graph(pkg.exports['./primitives'].import).bare.has('sonner'), './primitives bundles its own sonner instead of importing the site\'s');
 // sonner loads only with the Toaster: a page with a Button and an ErrorBoundary and no toaster (the sign-in popup) carries none of it.
@@ -129,4 +135,4 @@ if (failures) {
     console.error(`\n${failures} entry failure(s)`);
     process.exit(1);
 }
-console.log(`✓ entries: ${checks} checks; the optional peer stays in ./session and ./signin, ./code, ./format and ./vitest load no React, ./vitest aliases next, only ./acknowledgement names the credit, sonner loads only with the Toaster`);
+console.log(`✓ entries: ${checks} checks; the optional peer stays in ./session and ./signin, ./code, ./format and ./vitest load no React, ./vitest aliases next, only ./acknowledgement names the credit, sonner loads only with the Toaster, no retired site in the family`);
