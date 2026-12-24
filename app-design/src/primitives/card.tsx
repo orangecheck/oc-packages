@@ -77,7 +77,7 @@ export function CardNumeral({ className, ...props }: HTMLAttributes<HTMLSpanElem
 }
 
 export function CardTitle({ className, as: Tag = 'h3', ...props }: HTMLAttributes<HTMLHeadingElement> & { as?: HeadingTag }) {
-    return <Tag className={cn('oca-title flex flex-wrap items-center gap-2.5', className)} {...props} />;
+    return <Tag className={cn('oca-title flex flex-wrap items-center gap-2.5 text-balance', className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {

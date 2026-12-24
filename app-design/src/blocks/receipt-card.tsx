@@ -73,7 +73,7 @@ export function ReceiptCard({ label, title, facts, rows, unit, caption, split, f
             {label || title ? (
                 <div className="flex flex-col gap-3">
                     {label ? <MonoLabel as="span" className={QUIET}>{label}</MonoLabel> : null}
-                    {title ? <span className="text-[1.375rem] leading-[1.2] tracking-[-0.015em] md:text-[1.625rem]">{title}</span> : null}
+                    {title ? <span className="text-balance text-[1.375rem] leading-[1.2] tracking-[-0.015em] md:text-[1.625rem]">{title}</span> : null}
                 </div>
             ) : null}
             {facts && facts.length > 0 ? (
