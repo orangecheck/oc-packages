@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Titles that set their own size balance their lines, as the display
+  headings do: a `PackageCard` tile's, `ReceiptCard`'s, `BentoTile`'s and
+  `CardTitle`. A caller's own `text-pretty` on `CardTitle` still wins.
+
 ## [2.21.0] — 2026-12-23
 
 - globe.ochk.io is retired, so the family menu, footer and `AppGrid` no

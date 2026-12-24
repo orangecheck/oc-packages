@@ -67,7 +67,7 @@ export function PackageCard(props: PackageCardProps) {
                     </div>
                 ) : null}
                 <div className="flex flex-col gap-3">
-                    <Tag className="text-[1.75rem] font-light leading-tight tracking-[-0.025em]">{title}</Tag>
+                    <Tag className="text-balance text-[1.75rem] font-light leading-tight tracking-[-0.025em]">{title}</Tag>
                     {note ? <p className="max-w-[34rem] text-[1rem] leading-relaxed text-muted-foreground">{note}</p> : null}
                 </div>
                 {children}

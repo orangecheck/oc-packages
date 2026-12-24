@@ -103,6 +103,7 @@ export function BentoTile({ tone = 'paper', label, numeral, title, children, art
                         {title ? (
                             <Title
                                 className={cn(
+                                    'text-balance',
                                     rows === 2
                                         ? 'text-[2rem] font-light leading-[1.02] tracking-[-0.035em] md:text-[3.25rem]'
                                         : 'text-[1.375rem] leading-[1.15] tracking-[-0.015em] md:text-[1.75rem]'
