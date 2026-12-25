@@ -325,9 +325,9 @@
     "@simplewebauthn/browser" "^13.3.0"
 
 "@orangecheck/auth-core@^2.34.0", "@orangecheck/auth-core@^2.35.0":
-  version "2.37.0"
-  resolved "https://registry.yarnpkg.com/@orangecheck/auth-core/-/auth-core-2.37.0.tgz#71cf9b50cec95f64fec1ba479b5a321108cb7f17"
-  integrity sha512-2ZECZS0XsTEdJOx1TymYPz0wdqcf+FZ3vObQjJk13xLAkG3DiUga14MVs3+in4CiAdzVoE0HJ5nKk/TAUaYocQ==
+  version "2.38.0"
+  resolved "https://registry.yarnpkg.com/@orangecheck/auth-core/-/auth-core-2.38.0.tgz#bbd40ecab7bff2a2b4a66eed8b0271d243244469"
+  integrity sha512-2ZVmkNZh9crFTiX9rSQX6Zg/RNohbXbaGMQ0Fxdv6JfQ6XYEdlJhCDxos7Ydd4U6Jmf6IJZmmV4C+SHZJfQ6jg==
   dependencies:
     "@orangecheck/stamp-core" "1.5.0"
     jose "^6.2.2"
