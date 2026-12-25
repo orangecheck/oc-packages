@@ -15,7 +15,7 @@ describe('isFamilyOrigin', () => {
         expect(isFamilyOrigin).toBe(authCore.isFamilyOrigin);
     });
 
-    it('holds the seventeen family sites', () => {
+    it('holds the sixteen family sites', () => {
         expect([...FAMILY_ORIGINS].sort()).toEqual(
             [
                 'https://ochk.io',
@@ -30,7 +30,6 @@ describe('isFamilyOrigin', () => {
                 'https://chat.ochk.io',
                 'https://cosign.ochk.io',
                 'https://me-demo.ochk.io',
-                'https://globe.ochk.io',
                 'https://btc.ochk.io',
                 'https://analytics.ochk.io',
                 'https://bot.ochk.io',
