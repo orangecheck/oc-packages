@@ -78,8 +78,8 @@ export const WRITE_QUORUM = 2;
 
 /**
  * How many of `asked` relays must finish a read before what it did not return
- * counts as absent (OC Lock SPEC §3.5; OC Attest KEY-HOLDER §7 has the same
- * floor): "live", "bound now", "not bound" and "no newer version". It is
+ * counts as absent (OC Lock SPEC §3.5; OC Attest KEY-HOLDER §7 sets its own,
+ * on a quorum of 3): "live", "bound now", "not bound" and "no newer version". It is
  * `asked - WRITE_QUORUM + 1`, at least 1, so the floor plus the quorum exceeds
  * the relays asked. Then a revocation that WRITE_QUORUM of those
  * relays sent OK for is missed only when every one of them is silent in the same
