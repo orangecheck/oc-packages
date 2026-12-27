@@ -8,8 +8,9 @@ import { join, relative } from 'node:path';
 
 // One in brackets ends at its closing bracket, so a full stop after that is the sentence's.
 const ADDRESS = /(?:https?|orangecheck):\/\/[^\s'"`()]+$/;
-// An interpolation that holds an address, by the name the code gives it; a bare host is not one.
-const ADDRESS_VALUE = /\$\{(?![^}]*\.host\})[^}]*(?:url|origin|offsite|issuer)[^}]*\}$/i;
+// An interpolation that holds an address, by the name the code gives it, with any path after
+// it; a bare host is not one.
+const ADDRESS_VALUE = /\$\{(?![^}]*\.host\})[^}]*(?:url|origin|offsite|issuer)[^}]*\}(?:\/[^\s'"`()]*)?$/i;
 // A full stop, any escaped line breaks, then the quote that closes the literal.
 const FULL_STOP_THEN_CLOSE = /\.((?:\\n)*)(['"`])/g;
 

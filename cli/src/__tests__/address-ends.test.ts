@@ -29,6 +29,7 @@ describe('a message that ends with an address', () => {
                     'const b = `next: submit it at https://ochk.app/me/projects.\\n`;',
                     'const c = `not switched on at ${issuer}.`;',
                     "const d = 'A page, e.g. orangecheck://docs/me/quickstart.';",
+                    'const e = `Start at ${DOCS_URL}/me/quickstart.`;',
                 ].join('\n')
             );
             writeFileSync(
@@ -50,6 +51,7 @@ describe('a message that ends with an address', () => {
                 'bad.ts:2',
                 'bad.ts:3',
                 'bad.ts:4',
+                'bad.ts:5',
             ]);
         } finally {
             rmSync(dir, { recursive: true, force: true });
