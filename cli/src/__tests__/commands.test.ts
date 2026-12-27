@@ -272,7 +272,8 @@ describe('oc me init', () => {
                 name: 'Example',
                 out: join(dir, 'oc-config.json'),
             });
-            expect(stdout).toMatch(/then submit it from your project at https:\/\/ochk\.app\/me\/projects\.$/m);
+            // The address ends the line, so a terminal that links it opens the page.
+            expect(stdout).toMatch(/then submit it from your project at https:\/\/ochk\.app\/me\/projects$/m);
             expect(stdout).not.toMatch(/me\.ochk\.io\/me\/projects/);
         } finally {
             rmSync(dir, { recursive: true, force: true });

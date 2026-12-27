@@ -7,6 +7,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A message or description that ends with an address now ends with the address,
+  with no full stop after it, so a client that links it opens the page: the
+  project key and setup messages, the docs tool's example, the quickstart section
+  link, the docs resources and the site inputs. A test holds every source file to it.
+
 ## [0.2.1] — 2026-12-12
 
 - `integration_guide` follows the docs quickstart's sign-in steps as they now

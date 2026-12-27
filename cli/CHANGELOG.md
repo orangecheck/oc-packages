@@ -14,6 +14,8 @@ this file tracks the package's TS / Node / runtime API surface.
 - Depends on `@orangecheck/nostr-core` `^0.9.1`, and on `chat-core` `^0.4.2` and
   `sdk` `^1.30.0`, the first releases that declare that range, so every install
   resolves one copy instead of two.
+- `me init` ends its next-step line with the projects address alone, so a
+  terminal that links it opens the page. A test holds every source file to it.
 
 ## [0.8.0] — 2026-12-09
 

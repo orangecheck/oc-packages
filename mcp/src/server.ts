@@ -257,14 +257,14 @@ export function createServer(opts: ServerOptions = {}): McpServer {
     server.registerResource(
         'docs-index',
         'orangecheck://docs/llms.txt',
-        { title: 'orangecheck docs index', description: `Every docs page, from ${LLMS_URL}.`, mimeType: 'text/plain' },
+        { title: 'orangecheck docs index', description: `Every docs page, from ${LLMS_URL}`, mimeType: 'text/plain' },
         async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/plain', text: await docs.indexText() }] })
     );
 
     server.registerResource(
         'docs-page',
         new ResourceTemplate('orangecheck://docs/{+route}', { list: undefined }),
-        { title: 'orangecheck docs page', description: 'A docs page as markdown, e.g. orangecheck://docs/me/quickstart.', mimeType: 'text/markdown' },
+        { title: 'orangecheck docs page', description: 'A docs page as markdown, e.g. orangecheck://docs/me/quickstart', mimeType: 'text/markdown' },
         async (uri, variables) => {
             const raw = Array.isArray(variables.route) ? variables.route.join('/') : String(variables.route ?? '');
             const { route } = parsePageRef(`/${raw}`);
@@ -280,7 +280,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
             description: 'Walk the quickstart for a stack: steps from the docs, then the checks once the site is deployed.',
             argsSchema: z.object({
                 stack: z.string().describe(`One of: ${STACKS.join(', ')}.`),
-                site: z.string().optional().describe('Your site, e.g. https://yourapp.example.'),
+                site: z.string().optional().describe('Your site, e.g. https://yourapp.example'),
                 project_key: z.string().optional().describe('Your project key, if you have one.'),
             }),
         },
@@ -314,7 +314,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
             title: 'Check a site before real people sign in',
             description: "Run check_setup on a deployed site, then walk the quickstart's checklist against the code.",
             argsSchema: z.object({
-                site: z.string().describe('The deployed site, e.g. https://yourapp.example.'),
+                site: z.string().describe('The deployed site, e.g. https://yourapp.example'),
                 project_key: z.string().optional().describe('The project key, pk_test_… or pk_live_….'),
             }),
         },

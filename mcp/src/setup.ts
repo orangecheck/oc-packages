@@ -99,7 +99,7 @@ export async function checkSetup(
     if (http.error) {
         findings.push({ check: 'HTTP redirect', verdict: 'info', detail: `http://${domain}/ did not answer (${http.error.message}). Fine if nothing serves plain HTTP.` });
     } else if (http.final && http.hops.length > 1 && finalUrl(http)?.startsWith('https://')) {
-        findings.push({ check: 'HTTP redirect', verdict: 'pass', detail: `http://${domain}${start.pathname} redirects to ${finalUrl(http)}.` });
+        findings.push({ check: 'HTTP redirect', verdict: 'pass', detail: `http://${domain}${start.pathname} redirects to ${finalUrl(http)}` });
     } else if (http.final && http.final.status >= 200 && http.final.status < 300 && http.final.url.startsWith('http:')) {
         findings.push({
             check: 'HTTP redirect',
@@ -108,7 +108,7 @@ export async function checkSetup(
             docs: INTEGRATIONS_ERRORS,
         });
     } else if (http.offsite) {
-        findings.push({ check: 'HTTP redirect', verdict: 'info', detail: `http://${domain}/ redirects off the site, to ${http.offsite}.` });
+        findings.push({ check: 'HTTP redirect', verdict: 'info', detail: `http://${domain}/ redirects off the site, to ${http.offsite}` });
     } else if (httpLast) {
         findings.push({ check: 'HTTP redirect', verdict: 'info', detail: `http://${domain}/ answered ${httpLast.status}.` });
     }
@@ -239,7 +239,7 @@ function describeFound(c: DomainCheck): string {
 
 function projectFindings(p: ProjectReport, host: string): Finding[] {
     if (p.unknown) {
-        return [{ check: 'Project', verdict: 'fail', detail: `No project has the key ${p.projectKey} (me.ochk.io answered 404). Copy it from https://ochk.app/me/projects.` }];
+        return [{ check: 'Project', verdict: 'fail', detail: `No project has the key ${p.projectKey} (me.ochk.io answered 404). Copy it from https://ochk.app/me/projects` }];
     }
     const out: Finding[] = [];
     const id = p.identity.ok ? p.identity.data : undefined;
