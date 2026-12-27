@@ -170,6 +170,39 @@ def test_signed_vectors_cover_every_address_type() -> None:
     assert any(c["expected"]["outcome"] == "REJECT" for c in checks)
 
 
+def _walk_envelopes(o: Any, found: list[tuple[str, str, str]]) -> None:
+    """Every dict with an id and a pledge's, outcome's or abandonment's fields, with the id of its bytes."""
+    if isinstance(o, list):
+        for v in o:
+            _walk_envelopes(v, found)
+        return
+    if not isinstance(o, dict):
+        return
+    if isinstance(o.get("id"), str):
+        if isinstance(o.get("swearer"), dict) and "nonce" in o:
+            flat = {**o, "swearer": o["swearer"]["address"]}
+            found.append(("pledge", o["id"], compute_pledge_id(pledge_input_from_dict(flat))))
+        elif "outcome" in o and "pledge_id" in o:
+            found.append(("outcome", o["id"], compute_outcome_id(outcome_input_from_dict(o))))
+        elif "abandoned_at" in o and "pledge_id" in o:
+            found.append(
+                ("abandonment", o["id"], compute_abandonment_id(abandonment_input_from_dict(o)))
+            )
+    for v in o.values():
+        _walk_envelopes(v, found)
+
+
+def test_every_envelope_id_is_the_hash_of_its_own_bytes() -> None:
+    kinds = set()
+    for name, data in VECTORS:
+        found: list[tuple[str, str, str]] = []
+        _walk_envelopes(data, found)
+        for kind, stored, computed in found:
+            assert computed == stored, f"{name}: {kind} envelope {stored}"
+            kinds.add(kind)
+    assert kinds == {"pledge", "outcome", "abandonment"}
+
+
 # ─── Shape A — pledge ─────────────────────────────────────────────────────
 
 

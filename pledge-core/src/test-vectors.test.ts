@@ -28,6 +28,7 @@ import {
     computeAbandonmentId,
     computeOutcomeId,
     computePledgeId,
+    pledgeCanonicalInputFromEnvelope,
 } from './canonical.js';
 import { createPledge, PledgeError, verifyPledge } from './pledge.js';
 import { verifyOutcome } from './outcome.js';
@@ -180,6 +181,17 @@ describe('oc-pledge-protocol test vectors', () => {
         expect(ks.some((k) => k.abandonment?.verdict.accept)).toBe(true);
     });
 
+    it('every envelope id in the vectors is the hash of its own bytes, rejected ones included', () => {
+        const kinds = new Set<string>();
+        for (const { name, data } of vectors) {
+            walkEnvelopes(data, (env, kind, id) => {
+                expect(id, `${name}: ${kind} envelope ${String(env['id'])}`).toBe(env['id']);
+                kinds.add(kind);
+            });
+        }
+        expect(kinds).toEqual(new Set(['pledge', 'outcome', 'abandonment']));
+    });
+
     it('signed vectors cover every address type, and one tampered signature is refused', () => {
         const checks = vectors.flatMap(({ data }) => (data.signature_check ? [data.signature_check] : []));
         const accepted = checks.filter((c) => c.expected.outcome === 'ACCEPT').map((c) => c.address_type);
@@ -190,6 +202,23 @@ describe('oc-pledge-protocol test vectors', () => {
 
 // Positive vectors before OC Pledge 3.0.0, which retires them; until the spec
 // drops them, each must be refused, whatever the vector says (§3.4.4).
+// Every object with an id and a pledge's, outcome's or abandonment's fields, with the id of its bytes.
+function walkEnvelopes(o: unknown, f: (env: Record<string, unknown>, kind: string, id: string) => void): void {
+    if (Array.isArray(o)) return o.forEach((v) => walkEnvelopes(v, f));
+    if (!o || typeof o !== 'object') return;
+    const e = o as Record<string, unknown>;
+    if (typeof e['id'] === 'string') {
+        if (e['swearer'] && typeof e['swearer'] === 'object' && 'nonce' in e) {
+            f(e, 'pledge', computePledgeId(pledgeCanonicalInputFromEnvelope(e as unknown as PledgeEnvelope)));
+        } else if ('outcome' in e && 'pledge_id' in e) {
+            f(e, 'outcome', computeOutcomeId(e as unknown as OutcomeCanonicalInput));
+        } else if ('abandoned_at' in e && 'pledge_id' in e) {
+            f(e, 'abandonment', computeAbandonmentId(e as unknown as AbandonmentCanonicalInput));
+        }
+    }
+    Object.values(e).forEach((v) => walkEnvelopes(v, f));
+}
+
 const STAMP_PUBLISHED_VECTORS = new Set([
     'v02-pledge-stamp-published.json',
     'v09-pledge-edge-same-time.json',
