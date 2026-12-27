@@ -42,7 +42,7 @@ export interface DelegationBond {
 }
 
 export interface DelegationRevocationRef {
-    /** Who MAY publish a revocation. Default ["principal"]. */
+    /** Informational, outside the signed bytes: the principal and the agent may always revoke. Default ["principal"]. */
     holders: RevocationHolder[];
     /** Optional Nostr-addressable pointer to a published revocation. Non-cryptographic. */
     ref: string | null;

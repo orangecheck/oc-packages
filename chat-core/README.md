@@ -58,9 +58,10 @@ the public read the walk itself (§8.2.6).
 ### Relay floor and write quorum (OC Lock SPEC §3.3, §3.5)
 
 OC Lock SPEC §3.3 sets the write quorum and §3.5 the read floor for device
-records and revocations; OC Attest KEY-HOLDER §7 uses the same floor. OC Chat's
+records and revocations. OC Attest KEY-HOLDER §7 sets its own floor for key
+records, which carry a write quorum of their own (Lock SPEC §3.5). OC Chat's
 spec names no floor of its own, and chat-core counts its channel-version reads
-the same way.
+as Lock counts device records.
 
 A record is on whichever relays its publisher reached, so an answer that rests
 on something not being there ("live", "bound now", "not bound", "no newer
