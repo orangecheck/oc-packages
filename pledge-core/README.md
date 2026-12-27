@@ -8,7 +8,7 @@ Reference TypeScript SDK for the [OC Pledge protocol](https://github.com/orangec
 
 OC Pledge is a Bitcoin-anchored, custody-free commitment primitive: a swearer signs a forward-looking proposition (BIP-322), bonds an OrangeCheck attestation to the pledge, and names a pure-function resolution rule that any verifier can evaluate against public state. Outcomes are recorded as separate envelopes; abandonment counts as `broken`. The protocol never holds the bonded sats — enforcement is by public exposure.
 
-This package implements the load-bearing parts of OC Pledge v1.0:
+This package implements the load-bearing parts of OC Pledge v3.1:
 
 - canonical messages for `pledge`, `pledge-outcome`, and `pledge-abandonment`
 - content-addressed ids (`sha256(canonical_message)`)
@@ -21,7 +21,7 @@ This package implements the load-bearing parts of OC Pledge v1.0:
 
 The package does **not** ship a Bitcoin RPC client, a Nostr relay client, an HTTPS fetch client, or a BIP-322 signing/verification implementation — those are caller-supplied adapters so the SDK works in browsers, Node, mobile, and CLIs without imposing a runtime opinion.
 
-> **Status:** v1.0.0 — Stable. Tracks [`oc-pledge-protocol`](https://github.com/orangecheck/oc-pledge-protocol) v1.0. Cross-impl conformance with [`orangecheck.pledge`](https://pypi.org/project/orangecheck/) (Python) is gated in CI on every PR.
+> **Status:** tracks [`oc-pledge-protocol`](https://github.com/orangecheck/oc-pledge-protocol) v3.1, a Draft. Cross-impl conformance with [`orangecheck.pledge`](https://pypi.org/project/orangecheck/) (Python) is gated in CI on every PR.
 
 ## Install
 
@@ -209,7 +209,7 @@ The validator catches malformed queries and refused mechanisms per SPEC §3.4: `
 
 ## Conformance
 
-`pledge-core` is conformant with `oc-pledge-protocol` v1.0 if:
+`pledge-core` is conformant with `oc-pledge-protocol` v3.1 if:
 
 - canonical messages reconstruct byte-identical from inputs
 - ids equal `sha256(canonical_message_bytes)` as 64 lowercase hex
