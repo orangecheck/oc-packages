@@ -597,7 +597,7 @@ function refusalFrom(
 ): CliAuthError {
     const reason = typeof json?.reason === 'string' ? json.reason : '';
     if (status === 404)
-        return new CliAuthError('not_on', `Command-line sign-in is not switched on at ${issuer}.`);
+        return new CliAuthError('not_on', `Command-line sign-in is not switched on at ${issuer}`);
     if (status === 429) {
         const at =
             typeof json?.retry_at === 'string'

@@ -84,7 +84,7 @@ export async function readProject(fetchImpl: FetchLike, projectKey: string, meOr
     const key = projectKey.trim();
     if (!PROJECT_KEY_RE.test(key)) {
         throw new Error(
-            `"${projectKey}" is not a project key. A key starts pk_test_ or pk_live_; it is on your project's Keys & webhooks tab at https://ochk.app/me/projects.`
+            `"${projectKey}" is not a project key. A key starts pk_test_ or pk_live_; it is on your project's Keys & webhooks tab at https://ochk.app/me/projects`
         );
     }
     const k = encodeURIComponent(key);
@@ -145,7 +145,7 @@ export function formatProject(r: ProjectReport): string {
     }
     const out: string[] = [`# Project ${r.projectKey}`, ''];
     out.push(
-        `Key: ${r.keyPrefix}. A project keeps its key when it goes live or back to test, so the prefix does not say which mode it is in now: its Overview on ochk.app does, and so does get_project when this server is signed in. A test project records events only for its owner; see https://ochk.io/docs/me/quickstart#1--when-you-pay.`
+        `Key: ${r.keyPrefix}. A project keeps its key when it goes live or back to test, so the prefix does not say which mode it is in now: its Overview on ochk.app does, and so does get_project when this server is signed in. A test project records events only for its owner; see https://ochk.io/docs/me/quickstart#1--when-you-pay`
     );
     out.push('');
     out.push('## Identity');

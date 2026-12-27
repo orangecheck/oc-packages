@@ -10,6 +10,12 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- The warning for a project key that names no project, and the command line's
+  answer when sign-in is not switched on, end with the address alone, so a console
+  that links it opens the page. A test holds every source file to it.
+
 ## [0.71.2] — 2026-12-19
 
 ### Changed

@@ -45,7 +45,7 @@ export const mdUrl = (route: string) => `${DOCS_URL}/${route === '/' ? 'index' :
  */
 export function parsePageRef(ref: string): { route: string; anchor?: string } {
     let s = ref.trim();
-    if (!s) throw new Error('Name a docs page, e.g. /me/quickstart or https://ochk.io/docs/me/quickstart.');
+    if (!s) throw new Error('Name a docs page, e.g. /me/quickstart or https://ochk.io/docs/me/quickstart');
     if (/^(ochk\.io|docs\.ochk\.io|www\.ochk\.io)(\/|$)/i.test(s)) s = `https://${s}`;
     let u: URL;
     if (/^[a-z][a-z0-9+.-]*:/i.test(s)) {

@@ -688,7 +688,7 @@ async function readProjectRule(base: string, key: string, slot: string): Promise
         if (r.status === 404) {
             if (!unknownKeys.has(slot)) {
                 console.error(
-                    `[@orangecheck/me-client] projectKey "${key}" is not a project. Copy yours from https://ochk.app/me/projects.`
+                    `[@orangecheck/me-client] projectKey "${key}" is not a project. Copy yours from https://ochk.app/me/projects`
                 );
             }
             unknownKeys.set(slot, stamp());
