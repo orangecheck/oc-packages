@@ -723,5 +723,8 @@ export interface Federation {
  *  remains stable across all three states. Transitions are recorded as
  *  anchored "rebind" envelopes on the canonical event log. Graduation
  *  is the product thesis; this discriminator is the structural primitive
- *  that records where a user is on the custody-state graph. */
+ *  that records where a user is on the custody-state graph. It types
+ *  me.ochk.io's rebind records, not the session's signing_method claim,
+ *  which says only whether the account signs with a Bitcoin wallet of
+ *  its own (auth-core SessionPayload). */
 export type SigningMethod = 'fedimint_threshold' | 'fedimint_client' | 'bip322';
