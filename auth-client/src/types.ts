@@ -55,11 +55,12 @@ export interface OcAccount {
      */
     homeFederation?: string | null;
     /**
-     * Whether the account signs with its own Bitcoin key, derived by the
-     * auth host from its verified linked identities; no one can set it.
-     * 'bip322' when a BIP-322-verified address is linked, otherwise
-     * 'fedimint_threshold'. 'fedimint_client' is reserved and never set.
-     * It says who holds the signing key, never who holds the sats.
+     * Whether the account signs with a Bitcoin wallet of its own, derived
+     * by the auth host from its verified linked identities; no one can set
+     * it. 'bip322' when a BIP-322-verified wallet address is linked,
+     * otherwise 'fedimint_threshold', whoever holds the account's own key.
+     * 'fedimint_client' is reserved and never set. It never says who holds
+     * the sats.
      */
     signingMethod?: 'fedimint_threshold' | 'fedimint_client' | 'bip322' | null;
     /**
