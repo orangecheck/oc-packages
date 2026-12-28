@@ -127,15 +127,15 @@ export interface SessionPayload extends JWTPayload {
    */
   home_federation?: string | null;
   /**
-   * Whether the account signs with its own Bitcoin key. The auth host
-   * derives it at every mint from the account's verified linked
+   * Whether the account signs with a Bitcoin wallet of its own. The auth
+   * host derives it at every mint from the account's verified linked
    * identities; no one can set it.
    *
-   *   - 'bip322'             — a BIP-322-verified Bitcoin address is linked.
-   *   - 'fedimint_threshold' — none is, so the account holds no key here.
+   *   - 'bip322'             — a BIP-322-verified wallet address is linked.
+   *   - 'fedimint_threshold' — none is, whoever holds the account's own key.
    *   - 'fedimint_client'    — reserved; never minted.
    *
-   * It says who holds the signing key, never who holds the sats.
+   * It never says who holds the sats.
    */
   signing_method?: "fedimint_threshold" | "fedimint_client" | "bip322" | null;
   /**
