@@ -14,7 +14,8 @@
  *   page scrolls: the heading past the reading line, the last at the foot.
  *   On a short screen the list fits under the site's bar and scrolls inside
  *   itself, the marked entry kept in it; the foot of the page is its last
- *   2px, and a resize marks again.
+ *   2px, and a resize marks again. Back at the top, the list shows from its
+ *   own top, "On this page" over the first entry.
  *
  * Run after `yarn build`.
  */
@@ -256,10 +257,17 @@ try {
             await p.setViewportSize({ width: 1280, height: 500 });
             await p.waitForTimeout(250);
             const shrunk = await read();
+            await to(0);
+            const back = await p.evaluate(() => {
+                const nav = document.querySelector('nav[aria-label="On this page"]:not(details nav)');
+                const label = nav.firstElementChild.firstElementChild;
+                return { marked: nav.querySelector('[aria-current="location"]')?.getAttribute('href'), scrollTop: nav.scrollTop, label: label.textContent, inView: label.getBoundingClientRect().top >= nav.getBoundingClientRect().top - 0.5 };
+            });
             for (const [when, x] of Object.entries({ near, foot, shrunk })) {
                 check(x.top === 113 && x.bottom === x.vh && x.scrolls && x.seen, `Toc on a short screen (${when}): the list does not end at the screen's foot and scroll inside itself, the marked entry in view: ${JSON.stringify(x)}`);
             }
             check(near.marked === '#s15' && foot.marked === '#s16' && shrunk.marked === '#s15', `Toc on a short screen: marks ${JSON.stringify([near.marked, foot.marked, shrunk.marked])}, not s15 100px above the foot, s16 at it, s15 once a shorter window lifts the page off it`);
+            check(back.marked === '#s1' && back.scrollTop === 0 && back.label === 'On this page' && back.inView, `Toc on a short screen, back at the top: the list does not show from its own top, "On this page" over the first entry: ${JSON.stringify(back)}`);
             await p.close();
         }
         // The placeholder holds the drawn height: given a size, exactly, at a phone's width and a desk's.
