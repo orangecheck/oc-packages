@@ -176,7 +176,10 @@ try {
             `import { CodeBlock } from '${src('components/code-block.tsx')}';\n` +
                 `import { Tabs, TabsList, TabsTrigger, TabsContent } from '${src('primitives/tabs.tsx')}';`,
             `<div className="flex max-w-md flex-col gap-6 p-6"><CodeBlock lang="bash" code={'curl -s https://stamp.ochk.io/api/v1/stamps/86020d78db788237e9f0c1b2a3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a85eeb1c | jq .envelope.signature'} />` +
-                `<Tabs defaultValue="a"><TabsList><TabsTrigger value="a" id="ta">Envelope</TabsTrigger><TabsTrigger value="b">Proof</TabsTrigger></TabsList><TabsContent value="a" id="pa"><p>The envelope, as published.</p></TabsContent><TabsContent value="b"><p>The proof.</p></TabsContent></Tabs></div>`
+                `<Tabs defaultValue="a"><TabsList><TabsTrigger value="a" id="ta">Envelope</TabsTrigger><TabsTrigger value="b">Proof</TabsTrigger></TabsList><TabsContent value="a" id="pa"><p>The envelope, as published.</p></TabsContent><TabsContent value="b"><p>The proof.</p></TabsContent></Tabs>` +
+                // A caption with code in it, with and without a label: only a string names the code.
+                `<CodeBlock lang="bash" label="Check a stamp with curl" caption={<>Check a stamp with <code>curl</code></>} code={'curl -s https://stamp.ochk.io/api/v1/stamps/86020d78db788237e9f0c1b2a3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a85eeb1c | jq .envelope.signature'} />` +
+                `<CodeBlock lang="bash" caption={<>Check a stamp with <code>curl</code></>} code={'curl -s https://stamp.ochk.io/api/v1/stamps/86020d78db788237e9f0c1b2a3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a85eeb1c | jq .envelope.signature'} /></div>`
         ),
         // A docs table wider than its column, links in its second and last columns.
         widetable: mount(
@@ -635,6 +638,8 @@ try {
         await p.waitForTimeout(150);
         const panel = await ringOf('[role="tabpanel"]');
         check(panel.reached && panel.drawn, `TabsContent: the panel, reached by Tab, has no focus ring (${JSON.stringify(panel)})`);
+        const named = await p.evaluate(() => [...document.querySelectorAll('figure [role="region"]')].map((r) => r.getAttribute('aria-label')));
+        check(named.join('|') === 'Shell|Check a stamp with curl|Shell', `CodeBlock: its scrolling code is named ${show(named)}, not by a string caption, its label, else its language`);
         // A theme switch changes the page's colours at once, then leaves transitions as they were.
         await p.goto(client('themes'));
         await p.waitForSelector('button[aria-label^="Theme:"]');

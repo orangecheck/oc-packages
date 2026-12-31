@@ -182,6 +182,12 @@ export interface CodeBlockProps {
     lang?: string;
     /** The file name or purpose. Defaults to the language's name, or "Code". */
     caption?: ReactNode;
+    /**
+     * The code's name for a screen reader, once a long line makes it scroll. Give it when
+     * `caption` is not a string (a caption with code in it): only a string caption names it.
+     * Defaults to a string caption, else the language's name, or "Code".
+     */
+    label?: string;
     copy?: boolean;
     /** Wipe the clipboard this many milliseconds after a copy (a secret in code). */
     clearAfter?: number;
@@ -219,6 +225,7 @@ export function CodeBlock({
     trailingNewline = false,
     lang,
     caption,
+    label,
     copy = true,
     clearAfter,
     maxLines,
@@ -265,7 +272,7 @@ export function CodeBlock({
             </figcaption>
             <Well
                 preRef={preRef}
-                label={typeof caption === 'string' ? caption : (languageName(lang) ?? 'Code')}
+                label={label ?? (typeof caption === 'string' ? caption : (languageName(lang) ?? 'Code'))}
                 html={markup}
                 lang={lang}
                 lines={lines}

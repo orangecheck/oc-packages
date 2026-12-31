@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `CodeBlock` takes `label`, the name a screen reader gives its code once a
+  long line makes it scroll. Only a string `caption` named it before, so a
+  caption with code in it left the code named by its language.
+
 ## [2.21.1] — 2026-12-31
 
 - `ContentsNav` shows its sticky list from its top whenever the first entry
