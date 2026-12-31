@@ -483,6 +483,25 @@ function LoadErrorDemo() {
     );
 }
 
+export const CodeCaptionWithCode: StoryObj = {
+    name: 'Code, its caption holding code',
+    render: () => (
+        // A caption that is not a string names nothing; label names the code once its long line scrolls.
+        <div className="flex max-w-md flex-col gap-8">
+            <CodeBlock
+                lang="ts"
+                label="The session route, pages/api/auth/session.ts"
+                caption={
+                    <>
+                        The session route, <code>pages/api/auth/session.ts</code>
+                    </>
+                }
+                code={'export default withOcAuth(async (req, res) => res.status(200).json({ ok: true, did_oc: req.ocSession?.did_oc ?? null }));'}
+            />
+        </div>
+    ),
+};
+
 export const CodeAndStates: StoryObj = {
     name: 'Code, notices, loading, a failed read',
     render: () => (
