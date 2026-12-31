@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.21.1] — 2026-12-31
+
+- `ContentsNav` shows its sticky list from its top whenever the first entry
+  is the one being read, with "On this page" and anything drawn above the
+  first link (a changelog's year and month) in view. Any other entry being
+  read is kept in view as before.
 - Titles that set their own size balance their lines, as the display
   headings do: a `PackageCard` tile's, `ReceiptCard`'s, `BentoTile`'s and
   `CardTitle`. A caller's own `text-pretty` on `CardTitle` still wins.

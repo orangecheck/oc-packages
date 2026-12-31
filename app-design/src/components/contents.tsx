@@ -90,7 +90,7 @@ export function DocColumns({ nav, header, children, className }: { nav: ReactNod
 }
 
 export interface ContentsNavProps {
-    /** The id of the entry being read; its link is kept in view when the sticky list scrolls inside itself. */
+    /** The id of the entry being read; its link is kept in view when the sticky list scrolls inside itself, the first one with the list's top. */
     active?: string;
     /** The contents, drawn twice: in the sticky column and in the phone's fold. Build its links with ContentsLink. */
     list: ReactNode;
@@ -109,6 +109,11 @@ export function ContentsNav({ active, list, aside }: ContentsNavProps) {
         const nav = sticky.current;
         const link = nav?.querySelector<HTMLElement>('[aria-current="location"]');
         if (!nav || !link || nav.scrollHeight <= nav.clientHeight) return;
+        // The first entry shows the list from its own top, with what heads it.
+        if (link === nav.querySelector('a[href^="#"]')) {
+            nav.scrollTop = 0;
+            return;
+        }
         const start = link.offsetTop;
         const end = start + link.offsetHeight;
         if (start < nav.scrollTop) nav.scrollTop = start - 16;
