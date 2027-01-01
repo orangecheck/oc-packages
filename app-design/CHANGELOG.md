@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `AppShell` takes `up`, the page above this one. Below lg its place strip is
+  then a breadcrumb: a link to that page, 44px to a thumb, then the page's
+  name. Without it the strip reads the section and the page, as before.
+
 ## [2.22.0] — 2026-12-31
 
 - `CodeBlock` takes `label`, the name a screen reader gives its code once a

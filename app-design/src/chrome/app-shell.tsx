@@ -1,4 +1,4 @@
-import { ChevronRight, Ellipsis, Menu, Moon, Sun, SunMoon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, Menu, Moon, Sun, SunMoon } from 'lucide-react';
 import Link from 'next/link';
 import { ThemeProvider as NextThemeProvider, useTheme as useNextTheme, type ThemeProviderProps as NextThemeProviderProps } from 'next-themes';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -325,6 +325,11 @@ export interface AppShellProps {
     activeSection?: string;
     /** The page's name for the place strip, when it is not a nav item of its own. */
     page?: string;
+    /**
+     * `sidebar` only: the page above this one. Below lg the place strip is then the way back: this link, then the
+     * page, in place of the section. A node, so a name still being read can hold its place.
+     */
+    up?: { href: string; label: ReactNode };
     /** Groups shown under every section, after its own. */
     persistent?: ShellNavGroup[];
     home?: string;
@@ -350,6 +355,7 @@ function SidebarShell({
     sections,
     activeSection,
     page: pageOverride,
+    up,
     persistent = [],
     home = '/',
     product,
@@ -433,7 +439,26 @@ function SidebarShell({
                         </div>
                     </div>
                     {/* Phones keep it beside the tab bar, so sections that arrive after first paint move nothing. */}
-                    {place.page ? (
+                    {up ? (
+                        <nav
+                            aria-label="Breadcrumb"
+                            data-oca-place=""
+                            className="flex h-9 items-center gap-1.5 border-t border-border px-4 text-[0.875rem]"
+                        >
+                            <Link
+                                href={up.href}
+                                className={cn('-ml-1 flex min-w-0 max-w-[60%] shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground', HIT_LINK)}
+                            >
+                                <ChevronLeft aria-hidden className="size-4 shrink-0" />
+                                <span className="truncate">{up.label}</span>
+                            </Link>
+                            {place.page ? (
+                                <span aria-current="page" className="ml-1.5 truncate font-medium">
+                                    {place.page}
+                                </span>
+                            ) : null}
+                        </nav>
+                    ) : place.page ? (
                         <div data-oca-place="" className="flex h-9 items-center gap-1.5 border-t border-border px-4 text-[0.875rem]">
                             {place.section ? (
                                 <>

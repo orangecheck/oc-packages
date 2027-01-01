@@ -715,7 +715,7 @@ try {
         renderToStaticMarkup(
             h(
                 Ch.AppShell,
-                { product: 'ochk.app', nav: [{ items: [{ href: '/a', label: 'Entries', active: true }] }], account: h(Ch.AccountMenu, { name: 'Ada Lovelace', items: [{ label: 'Sign out', onSelect: () => {} }] }) },
+                { product: 'ochk.app', nav: [{ items: [{ href: '/a', label: 'Entries', active: true }] }], page: 'Keys and webhooks', up: { href: '/b', label: 'A project with a name too long for a phone' }, account: h(Ch.AccountMenu, { name: 'Ada Lovelace', items: [{ label: 'Sign out', onSelect: () => {} }] }) },
                 h(
                     'div',
                     { className: 'flex flex-col items-start gap-8 p-6' },
@@ -3402,6 +3402,7 @@ try {
                     [
                         ['menu', 'header button[aria-label="Open navigation"]'],
                         ['home lockup', 'header a'],
+                        ['the page above', '[data-oca-place] a'],
                         ['account menu', 'header button[aria-label$="account menu"]'],
                         ['Switch', '[data-t="switch"]'],
                         ['Checkbox', '[data-t="checkbox"]'],
@@ -3417,6 +3418,13 @@ try {
                     })
                 );
                 const DRAWN = { Switch: [44, 24], Checkbox: [20, 20], 'Tabs trigger': [null, 36] };
+                // The strip is one line: a long name above gives way, and the page's own name still shows.
+                const strip = await c.evaluate(() => {
+                    const bar = document.querySelector('[data-oca-place]');
+                    const page = bar.querySelector('[aria-current="page"]').getBoundingClientRect();
+                    return { h: bar.offsetHeight, over: bar.scrollWidth - bar.clientWidth, page: Math.round(page.width), past: page.right > document.documentElement.clientWidth };
+                });
+                check(strip.h === 36 && strip.over <= 0 && strip.page >= 60 && !strip.past, `[${width} touch] the place strip with a long name above: ${JSON.stringify(strip)}`);
                 for (const g of got) {
                     const [dw, dh] = DRAWN[g.name] ?? [null, null];
                     check(!g.missing && g.reach && (dw === null || g.w === dw) && (dh === null || g.h === dh), `[${width} touch] ${g.name}: drawn ${g.w}×${g.h}px, a 44px target ${g.reach}${g.missing ? ' (not found)' : ''}`);
