@@ -9,6 +9,13 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- `<OcSignIn>` and `<OcLinkedIdentities>` say when to try again on a
+  `rate_limited` answer that carries `retry_at`: "Too many tries. Try again
+  after 11:51 AM, or sign in another way." `capText` returns that sentence. An
+  answer with no `retry_at` reads as before.
+
 ## [2.54.0] — 2026-12-14
 
 ### Changed

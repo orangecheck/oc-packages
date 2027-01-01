@@ -52,6 +52,9 @@ export function capText(reason: string, retryAt: unknown, alternative = 'sign in
     const retry = at ? `Try again after ${at}` : 'Try again later';
     const or = alternative ? `, or ${alternative}` : '';
     switch (reason) {
+        // A limit that says when it ends; one that doesn't keeps its own sentence.
+        case 'rate_limited':
+            return at ? `Too many tries. ${retry}${or}.` : null;
         case 'otp_network_cap':
             return otpNetworkCapText(retryAt, alternative.charAt(0).toUpperCase() + alternative.slice(1));
         case 'new_accounts_capped':

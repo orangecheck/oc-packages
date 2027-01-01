@@ -61,6 +61,14 @@ describe('capText · a code check that is held or cannot count', () => {
         );
     });
 
+    it('says when a limit ends, when the answer does', () => {
+        expect(capText('rate_limited', RETRY)).toBe(`Too many tries. Try again after ${AT}, or sign in another way.`);
+        expect(capText('rate_limited', RETRY, '')).toBe(`Too many tries. Try again after ${AT}.`);
+        // With no time to give it is no cap's sentence: the caller's own stands.
+        expect(capText('rate_limited', undefined)).toBeNull();
+        expect(capText('rate_limited', 1)).toBeNull();
+    });
+
     it('says the code still works when the count cannot be read', () => {
         expect(capText('code_check_unavailable', undefined)).toBe(UNAVAILABLE);
     });
