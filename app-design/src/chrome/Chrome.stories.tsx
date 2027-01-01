@@ -125,6 +125,28 @@ export const ProductShell: StoryObj = {
     ),
 };
 
+/** A page below another: under lg the strip is the way back to the page above it. */
+export const PageBelow: StoryObj = {
+    name: 'Signed-in shell, a page below another',
+    render: () => (
+        <AppShell
+            nav={[
+                {
+                    items: [
+                        { href: '/me', label: 'Home', icon: <House /> },
+                        { href: '/me/activity', label: 'Activity', icon: <Activity /> },
+                        { href: '/me/account', label: 'Account', icon: <CircleUser />, active: true },
+                    ],
+                },
+            ]}
+            page="Alerts"
+            up={{ href: '/me/account', label: 'Account' }}
+        >
+            <PageHeader title="Alerts" description="What we write to you about, and where." />
+        </AppShell>
+    ),
+};
+
 export const SignedIn: StoryObj = {
     name: 'Signed-in shell',
     render: () => (

@@ -92,6 +92,26 @@ const root = (html) => opening(html, /^<div[^>]*>/);
     check(!placeStrip(html).includes('max-md:hidden'), 'a page with no tab of its own keeps the place strip');
 }
 
+// A page below another: the strip is a link to the one above, then the page, and no section.
+{
+    const sections = [
+        { id: 'you', label: 'You', href: '/me', groups: [{ items: items(3, 2) }] },
+        { id: 'build', label: 'Build', href: '/build', groups: [{ items: items(2, 9) }] },
+    ];
+    const strip = (html) => html.match(/<(nav|div)[^>]*data-oca-place[^>]*>[\s\S]*?<\/\1>/)?.[0] ?? '';
+    const words = (html) => html.replace(/<[^>]+>/g, ' ').trim().split(/\s{2,}/);
+    const up = { href: '/me/account', label: h('b', null, 'Account') };
+    const html = render({ sections, activeSection: 'you', page: 'Alerts', up });
+    const nav = strip(html);
+    check(/^<nav[^>]*aria-label="Breadcrumb"/.test(nav), 'up: the strip is the breadcrumb');
+    check(words(nav).join() === 'Account,Alerts', `up: the strip reads the page above, then the page (got ${words(nav).join()})`);
+    check(/<a[^>]*href="\/me\/account"/.test(nav) && (nav.match(/<a\b/g) ?? []).length === 1, 'up: the page above is the strip\'s one link');
+    check(/aria-current="page"[^>]*>Alerts</.test(nav), 'up: the page itself is current');
+    check((html.match(/data-oca-place/g) ?? []).length === 1, 'up: there is one strip');
+    const without = strip(render({ sections, activeSection: 'you', page: 'Alerts' }));
+    check(/^<div/.test(without) && words(without).join() === 'You,Alerts' && !without.includes('<a'), 'without up, the strip reads the section, then the page');
+}
+
 // Persistent groups count toward the five.
 check(tabBar(render({ nav: [{ items: items(4) }], persistent: [{ items: [{ href: '/x', label: 'X', icon: h(Settings) }] }] })), 'four pages and one persistent make five tabs');
 
