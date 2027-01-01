@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.23.0] — 2027-01-01
+
 - `AppShell` takes `up`, the page above this one. Below lg its place strip is
   then a breadcrumb: a link to that page, 44px to a thumb, then the page's
   name. Without it the strip reads the section and the page, as before.
