@@ -43,7 +43,7 @@ import { browserSupportsWebAuthnAutofill } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { addressInputValue } from './address';
-import { capText, otpNetworkCapText } from './caps';
+import { capText } from './caps';
 import { DesignCheckbox } from './controls';
 import {
     FINAL_LINK_REFUSALS,
@@ -1760,7 +1760,8 @@ function EmailFlow({
                 reason?: string;
                 retry_at?: unknown;
             };
-            if (json.reason === 'otp_network_cap') return otpNetworkCapText(json.retry_at);
+            const cap = json.reason ? capText(json.reason, json.retry_at) : null;
+            if (cap) return cap;
             if (!res.ok || !json.token) return humanSigninError(json.reason ?? 'server_error', 'email');
             setToken(json.token);
             return null;

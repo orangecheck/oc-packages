@@ -209,6 +209,38 @@ describe('OcSignIn · email path', () => {
     });
 });
 
+describe('OcSignIn · a limit on codes', () => {
+    async function refusedWith(body: object) {
+        stubFetch((url) => {
+            if (url.endsWith('/api/auth/providers')) return { body: { providers: [] } };
+            if (url.endsWith('/email-otp/start')) return { status: 429, body };
+            return undefined;
+        });
+        render(<OcSignIn audience="https://ochk.io" linkPrompt={false} />);
+        fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+            target: { value: 'a@example.com' },
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: /Send one-time code/ }));
+        });
+        return screen.getByRole('alert').textContent;
+    }
+
+    it('says when it ends, where the host does', async () => {
+        const retryAt = Math.floor(Date.now() / 1000) + 2400;
+        const at = new Date(retryAt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        expect(await refusedWith({ ok: false, reason: 'rate_limited', retry_at: retryAt })).toBe(
+            `Too many tries. Try again after ${at}, or sign in another way.`
+        );
+    });
+
+    it('keeps its sentence where the host gives no time', async () => {
+        expect(await refusedWith({ ok: false, reason: 'rate_limited' })).toBe(
+            'Too many tries. Wait a minute, then try again.'
+        );
+    });
+});
+
 describe('OcSignIn · a network past its hour of codes', () => {
     it('says so, and when the next code frees, never "wait a minute"', async () => {
         const retryAt = Math.floor(Date.now() / 1000) + 1800;
