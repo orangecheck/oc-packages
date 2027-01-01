@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.54.1] — 2027-01-01
+
 ### Changed
 
 - `<OcSignIn>` and `<OcLinkedIdentities>` say when to try again on a
