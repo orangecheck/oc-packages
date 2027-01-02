@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.24.0] — 2027-01-02
+
 - The family menu says what ochk.app is for: "Sign in with Bitcoin, for
   everyone."
 - The way in says "Sign in" on every site: `GET_AN_ACCOUNT.label` is now
