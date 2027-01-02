@@ -99,14 +99,14 @@ export const Deck: StoryObj = {
             <Section>
                 <SectionIntro>
                     <Eyebrow>For your users</Eyebrow>
-                    <Display level={2}>Sign in. Earn. Own.</Display>
+                    <Display level={2}>Sign in. Make it yours. Use it everywhere.</Display>
                 </SectionIntro>
                 <StepGrid
                     className="mt-12"
                     items={[
                         { title: 'Sign in', body: 'The way they always do. Email or a wallet. Nothing new to learn.' },
-                        { title: 'Earn', badge: 'in testing', body: 'Small amounts for things they already do online, shared by your app.' },
-                        { title: 'Own', badge: 'on the path', body: 'Over time, it moves into a wallet they hold themselves.' },
+                        { title: 'Make it yours', badge: 'in testing', body: 'Every account has its own Bitcoin address. A passkey makes it theirs alone. No bitcoin needed.' },
+                        { title: 'Use it everywhere', body: 'One account in every app that adds orangecheck. They choose what each app sees.' },
                     ]}
                 />
             </Section>

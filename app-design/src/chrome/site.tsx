@@ -6,7 +6,7 @@ import { logoAttrs } from '../brand/logo';
 import { Lockup } from '../brand/mark';
 import { PIXEL_SIGNATURE } from '../brand/pixel.data';
 import { Reveal } from '../components/motion';
-import { familyByGroup, GET_AN_ACCOUNT, LEGAL_LINKS, OCHK_IO, OCHK_IO_FOOTER, PROTOCOLS, type FamilySlug } from '../family';
+import { familyByGroup, GET_AN_ACCOUNT, LEGAL_LINKS, OCHK_IO, OCHK_IO_FOOTER, PROTOCOLS, SIGN_IN_LABEL, type FamilySlug } from '../family';
 import { cn } from '../lib/cn';
 import { png } from '../lib/png';
 import { HIT_LINK, HIT_LINKS } from '../lib/hit';
@@ -142,7 +142,7 @@ export interface SiteHeaderProps {
     /**
      * 2.0's page CTA: deep orange, the header's full height, flush to the
      * frame's right rule, with the trailing "+". `true` is the registry's
-     * "Get an account" to the family sign-in; an object names its own. In the
+     * "Sign in" to the family sign-in; an object names its own. In the
      * phone's menu it is a full-width button at the bottom.
      *
      * `pending` is the moment a session check runs: the block keeps its width
@@ -152,7 +152,10 @@ export interface SiteHeaderProps {
      * the nav. Not drawn with `account`: a site's own action goes in its menu.
      */
     cta?: boolean | { label?: ReactNode; href?: string; pending?: boolean; reserve?: readonly ReactNode[] };
-    /** "Sign in" before the CTA; in the phone's menu, a row. `true` links the family sign-in. Not drawn with `account`. */
+    /**
+     * "Sign in" before the CTA; in the phone's menu, a row. `true` links the family sign-in. Not drawn
+     * with `account`, nor where the CTA already says the same words to the same place.
+     */
     signIn?: boolean | { label?: ReactNode; href?: string };
     /**
      * The one account control (SessionAccount, or SessionAccountView): the
@@ -166,7 +169,7 @@ export interface SiteHeaderProps {
 }
 
 /**
- * The header's "Get an account", in the registry's words. It links ochk.io's
+ * The header's "Sign in", in the registry's words. It links ochk.io's
  * sign-in, returning to the page it is on; ochk.app passes its own sign-in as
  * `href`.
  */
@@ -218,7 +221,8 @@ export function SiteHeader({
                   reserve: ctaOwn.reserve ?? [],
               }
             : null;
-    const headerSignIn = signIn && !account ? { label: signInOwn.label ?? 'Sign in', href: signInOwn.href ?? familySignIn } : null;
+    const signInLink = signIn && !account ? { label: signInOwn.label ?? SIGN_IN_LABEL, href: signInOwn.href ?? familySignIn } : null;
+    const headerSignIn = signInLink?.label === headerCta?.label && signInLink?.href === headerCta?.href ? null : signInLink;
     // The account is the block at the right rule, in the bar and at the phone menu's foot.
     const slot = (where: AccountSlot['where']): AccountSlot => ({ look: 'block', where });
     // 2.0's header: the flat mark and the wordmark at 21px.

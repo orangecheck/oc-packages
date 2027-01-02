@@ -16,7 +16,7 @@ export interface StepItem {
 export interface StepGridProps {
     items: StepItem[];
     /**
-     * `cards` (white cards, "Sign in. Earn. Own."), `plain` (open columns,
+     * `cards` (white cards, "Sign in. Make it yours. Use it everywhere."), `plain` (open columns,
      * "Ask for something a bot can't fake cheaply."), `ink` (dark cards,
      * "Why partner now") or `line` (one rule across the steps, a square node
      * on it at each, "From signing in to getting paid."). Numerals are

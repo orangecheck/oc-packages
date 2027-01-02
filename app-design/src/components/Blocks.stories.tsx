@@ -207,7 +207,7 @@ export const ClosingLinks: StoryObj = {
                 </Button>
             }
             links={[
-                { href: '/signin', label: 'Get an account' },
+                { href: '/signin', label: 'Sign in' },
                 { href: 'https://ochk.app', label: 'Open ochk.app', external: false },
             ]}
             fineprint={<Acknowledgement />}
