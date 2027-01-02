@@ -20,6 +20,11 @@ All notable changes to the **`orangecheck`** Python package. Follows
   (v65, v66) and check its `expected` with `linked_now` answering from the
   block's verdict.
 
+### Changed
+
+- `Session`'s description says to key your user records on `did_oc`, and what
+  its `sub` is. Nothing it holds has changed.
+
 ## [3.25.0] — 2026-12-04
 
 ### Added

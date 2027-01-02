@@ -249,7 +249,7 @@ export default withOcAuth(async (req, res) => {
     if (!req.ocSession) return res.status(401).json({ ok: false });
     res.status(200).json({
         account: {
-            id: req.ocSession.sub,
+            // Key your user records on this, the person's orangecheck id.
             did_oc: req.ocSession.did_oc,
         },
     });
