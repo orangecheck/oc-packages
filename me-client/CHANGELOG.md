@@ -10,6 +10,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [0.71.3] — 2027-01-02
+
 ### Changed
 
 - `WebhookPayload` and `oc.scope.granted`'s result say which id to keep: key
