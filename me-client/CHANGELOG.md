@@ -14,7 +14,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 - `WebhookPayload` and `oc.scope.granted`'s result say which id to keep: key
   your user records on the person's `did_oc`, and keep your project's `sub`
-  beside it to match a webhook to its user. The README's server example returns
+  beside it to match a webhook to its user, and each session's `rh`, which
+  `matchMergedUser` finds them by after a merge. The README's server example returns
   `did_oc`. Types and values are unchanged.
 - The warning for a project key that names no project, and the command line's
   answer when sign-in is not switched on, end with the address alone, so a console

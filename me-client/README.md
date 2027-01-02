@@ -249,7 +249,9 @@ export default withOcAuth(async (req, res) => {
     if (!req.ocSession) return res.status(401).json({ ok: false });
     res.status(200).json({
         account: {
-            // Key your user records on this, the person's orangecheck id.
+            // Key your user records on this, the person's orangecheck id. Keep each
+            // session's `rh` with the user too: after the person merges two accounts,
+            // `matchMergedUser` finds their row by it.
             did_oc: req.ocSession.did_oc,
         },
     });

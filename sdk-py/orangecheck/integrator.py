@@ -87,6 +87,9 @@ class InvalidWebhook(OrangeCheckError):
 class Session:
     """A verified sign-in. ``did_oc`` is the person: key your user records on it.
 
+    Keep each session's ``rh`` with the user too: after the person merges two
+    accounts, ``match_merged_user`` finds their row by it.
+
     ``sub`` is ochk.io's internal id for the account, for its list of ended
     sessions. It is not the ``sub`` a webhook names the person by.
     """
