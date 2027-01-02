@@ -404,7 +404,7 @@ function ForYou({ steps }: { steps: { title: string; body: string; state: 'live'
                 <div className="flex flex-col gap-10 lg:col-span-7">
                     <Reveal className="flex flex-col gap-4">
                         <Eyebrow>For you</Eyebrow>
-                        <Display level={2}>Sign in. Earn. Own.</Display>
+                        <Display level={2}>Sign in. Make it yours. Use it everywhere.</Display>
                     </Reveal>
                     <ol className="relative flex flex-col">
                         <span aria-hidden className="absolute bottom-6 left-[0.6875rem] top-6 w-px bg-border" />
@@ -504,8 +504,8 @@ export const Home: StoryObj = {
                 <ForYou
                     steps={[
                         { title: 'Sign in', state: 'live', body: 'The way you always do. Email or a wallet. Nothing new to learn.' },
-                        { title: 'Earn', state: 'testing', body: 'Apps price the moments they value and pass you up to 80% of each, in sats. Not points.' },
-                        { title: 'Own', state: 'ahead', body: 'Over time, it moves into a wallet you hold yourself.' },
+                        { title: 'Make it yours', state: 'testing', body: 'Your account has its own Bitcoin address. A passkey makes it yours alone. No bitcoin needed.' },
+                        { title: 'Use it everywhere', state: 'live', body: 'One account in every app that adds orangecheck. You choose what each app sees.' },
                     ]}
                 />
                 <Costs feePct={20} maxUserSharePct={80} action={<Button>See pricing</Button>} />

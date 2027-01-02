@@ -227,7 +227,7 @@ const html = (el) => renderToStaticMarkup(el);
     check(shell.includes('id="docs-content"') && shell.includes('id="main-content"'), 'DocsShell: the page has no content landmark');
     // ochk.io/docs draws ochk.io's header: Sign in and the account CTA, as SiteHeader takes them.
     {
-        const signedOut = html(h(Ch.DocsShell, { nav, current: '/stamp', signIn: true, cta: true }, h('p', null, 'page')));
+        const signedOut = html(h(Ch.DocsShell, { nav, current: '/stamp', signIn: true, cta: { label: 'Open your account' } }, h('p', null, 'page')));
         const header = signedOut.slice(0, signedOut.indexOf('</header>'));
         check(/>Sign in</.test(header) && /data-oca-cta/.test(header), 'DocsShell: signIn and cta do not reach its header');
     }
@@ -597,7 +597,11 @@ const html = (el) => renderToStaticMarkup(el);
         check(!withCta.includes('data-oca-cta') && !withCta.includes('Open your vault'), `Account (${state}): SiteHeader draws its cta beside the account`);
     }
     const both = html(h(Ch.SiteHeader, { nav, signIn: true, cta: true, account: view('out') }));
-    check((both.match(/>Sign in</g) ?? []).length === 1 && !both.includes('Get an account'), `Account: SiteHeader draws signIn or cta beside the account (${(both.match(/>Sign in</g) ?? []).length} ways in)`);
+    check((both.match(/>Sign in</g) ?? []).length === 1 && !both.includes('data-oca-cta'), `Account: SiteHeader draws signIn or cta beside the account (${(both.match(/>Sign in</g) ?? []).length} ways in)`);
+    // The registry's button says "Sign in" too: beside it, the same link is not drawn twice, and a link of its own still is.
+    const bar = (props) => (html(h(Ch.SiteHeader, { nav, ...props })).match(/>Sign in</g) ?? []).length;
+    check(bar({ signIn: true, cta: true }) === bar({ cta: true }) && bar({ cta: true }) > 0, 'SiteHeader: signIn and the registry\'s cta say Sign in twice');
+    check(bar({ signIn: { href: '/signin' }, cta: true }) > bar({ cta: true }) && bar({ signIn: true, cta: { label: 'Open' } }) > 0, 'SiteHeader: a sign-in link with its own place, or beside another cta, is not drawn');
     // The words come from the registry, and a site may say its own.
     check(blockOut.includes('>Sign in</span>') && html(places.site(view('out', { signInLabel: 'Get an account' }))).includes('>Get an account</span>'), 'Account: the way in does not say SIGN_IN_LABEL, or ignores signInLabel');
     // A refused sign-out leaves the person signed in, and the header says so under the trigger.
@@ -790,7 +794,7 @@ const html = (el) => renderToStaticMarkup(el);
     const cta = html(h(Ch.AccountCta));
     check(cta.includes(`href="${F.GET_AN_ACCOUNT.href}"`) && cta.includes(`>${F.GET_AN_ACCOUNT.label}</a>`) && F.GET_AN_ACCOUNT.href === 'https://ochk.io/signin', 'AccountCta: not the registry\'s phrase to ochk.io\'s sign-in');
     // Typed as a string, so it passes where a string label is asked for.
-    check(/label: "Get an account"/.test(require('node:fs').readFileSync(join(here, '../dist/family.d.ts'), 'utf8') + require('node:fs').readdirSync(join(here, '../dist')).filter((f) => /^index-.*\.d\.ts$/.test(f)).map((f) => require('node:fs').readFileSync(join(here, '../dist', f), 'utf8')).join('')), 'GET_AN_ACCOUNT: its label is not typed as the string it is');
+    check(/label: "Sign in"/.test(require('node:fs').readFileSync(join(here, '../dist/family.d.ts'), 'utf8') + require('node:fs').readdirSync(join(here, '../dist')).filter((f) => /^index-.*\.d\.ts$/.test(f)).map((f) => require('node:fs').readFileSync(join(here, '../dist', f), 'utf8')).join('')), 'GET_AN_ACCOUNT: its label is not typed as the string it is');
     check(html(h(Ch.AccountCta, { href: '/signin' })).includes('href="/signin"'), 'AccountCta: ochk.app cannot point it at its own sign-in');
     const frame = html(h(Ch.SignInFrame, { protocol: 'stamp' }, h('p', null, 'ceremony')));
     check(/h-5 w-px[^>]*><\/span><span[^>]*>stamp<\/span>/.test(frame), 'SignInFrame: a tool site\'s sign-in does not carry its word');

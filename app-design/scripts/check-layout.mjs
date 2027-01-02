@@ -703,7 +703,7 @@ try {
             h(
                 'div',
                 null,
-                h(Ch.SiteHeader, { nav: [{ href: '/how', label: 'How it works' }, { href: '/apps', label: 'For apps' }], family: true, actions: h(Ch.ThemeToggle, {}), signIn: true, cta: true }),
+                h(Ch.SiteHeader, { nav: [{ href: '/how', label: 'How it works' }, { href: '/apps', label: 'For apps' }], family: true, actions: h(Ch.ThemeToggle, {}), signIn: true, cta: { label: 'Open your account' } }),
                 h(Ch.SiteFooter, { legal: true, columns: [{ heading: 'Product', links: [{ href: '/how', label: 'How it works' }, { href: '/apps', label: 'For apps' }] }] })
             )
         )
@@ -830,7 +830,7 @@ try {
     const { SignInPage } = require(join(pkg, 'dist/signin.js'));
     const touchSignInPage = page('touch-signin-page', renderToStaticMarkup(h(SignInPage, { protocol: 'lock', defaultReturnTo: '/app' })));
     // A site header with short nav words (ochk.app's Earn and Trust): its nav shows from 1024, where a tablet is touch.
-    const touchNav = page('touch-nav', renderToStaticMarkup(h(Ch.SiteHeader, { nav: [{ href: '/earn', label: 'Earn' }, { href: '/trust', label: 'Trust' }], signIn: true, cta: true })));
+    const touchNav = page('touch-nav', renderToStaticMarkup(h(Ch.SiteHeader, { nav: [{ href: '/earn', label: 'Earn' }, { href: '/trust', label: 'Trust' }], signIn: true, cta: { label: 'Open your account' } })));
     // Block heights as globe's feed sets them, eight cards in a grid, and two in one line of small text (BlockCountdown's
     // "Target · tip"): each link is a line of text, so its target is a ::before, and no two may share a pixel.
     const heights = [971632, 971631, 971630, 971629, 971628, 971627, 971626, 971625];

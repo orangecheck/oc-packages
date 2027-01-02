@@ -4,6 +4,9 @@
 
 - The family menu says what ochk.app is for: "Sign in with Bitcoin, for
   everyone."
+- The way in says "Sign in" on every site: `GET_AN_ACCOUNT.label` is now
+  `SIGN_IN_LABEL`, so `AccountCta` and a header's `cta` read it. Signing in
+  makes the account. A header given both `signIn` and that `cta` draws one.
 
 ## [2.23.0] — 2027-01-01
 

@@ -72,15 +72,15 @@ export const DOCS_HREF = `${OCHK_IO}/docs`;
 export const OCHK_APP = 'https://ochk.app';
 
 /**
- * The family's one account phrase. ochk.io and its docs offer it in the
- * header and link ochk.io's sign-in, which returns a person to the page they
- * started on (`useFamilySignInHref` adds it); making an account is signing in.
- * ochk.app offers it signed out and links its own sign-in. A tool site signs
- * a person in where they are, so it says SIGN_IN_LABEL instead. The label is
- * a string, so it passes anywhere one is asked for.
+ * The family's one way in, on every site: signing in makes the account, so
+ * there is no second phrase for that. It links ochk.io's sign-in, which
+ * returns a person to the page they started on (`useFamilySignInHref` adds
+ * it); ochk.app links its own. The label is a string, so it passes anywhere
+ * one is asked for.
  */
-export const GET_AN_ACCOUNT = { href: `${OCHK_IO}/signin`, label: 'Get an account' } as const satisfies NavItem;
 export const SIGN_IN_LABEL = 'Sign in';
+/** The same words with their link. The name is from when it read "Get an account". */
+export const GET_AN_ACCOUNT = { href: `${OCHK_IO}/signin`, label: SIGN_IN_LABEL } as const satisfies NavItem;
 
 function protocol(
     slug: ProtocolSlug,
