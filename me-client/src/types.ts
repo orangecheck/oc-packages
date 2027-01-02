@@ -472,15 +472,16 @@ export interface DropResponseBlock {
  *     if (!v.ok) return new Response(v.reason, { status: 401 });
  *     const payload = JSON.parse(body) as WebhookPayload;
  *     if (payload.subtype === 'payment_authorization') {
- *       creditUser(payload.sub, payload.user_earned_sats); // once per v.id
+ *       // The `sub` you keep beside this person's `did_oc`.
+ *       creditUserWithSub(payload.sub, payload.user_earned_sats); // once per v.id
  *     }
  *   }
  *
  * Headers carry the signature and metadata (see WebhookHeaders below).
  *
- * Privacy contract · the master oc identity is NEVER in the payload.
- * Integrators see `sub` (per-integrator anonymous id) plus any
- * `scopes` the user explicitly granted. See PRIVACY-ARCHITECTURE.md.
+ * The payload names the person by `sub`, your project's own id for them, with
+ * any `scopes` they granted. It holds no `did_oc`; the public receipt its
+ * `verify_url` opens does.
  */
 export interface WebhookPayload extends BillableEvent {
     /** Discriminator · identifies the payload kind for routing on
@@ -488,10 +489,11 @@ export interface WebhookPayload extends BillableEvent {
      *  webhook payload kinds (refunds, charters, etc) will use
      *  distinct discriminator values. */
     kind: 'oc-billable-event';
-    /** Per-integrator anonymous subject id · stable across events for
-     *  the same (oc_identity, project_key) pair. Key your user records
-     *  on this; OC will never give you the master address unless the
-     *  user explicitly grants `bitcoin_address` or `email` scope. */
+    /** Your project's own id for the person, made from their `did_oc`: the
+     *  same in every event, and another at every other project. Key your user
+     *  records on `did_oc`, which sign-in gives you, and keep this beside it to
+     *  match a webhook to its user. It changes when the person merges two
+     *  accounts; `matchMergedUser` finds their row then. */
     sub: string;
     /** Resolved scoped fields · only present for scopes the user has
      *  granted to this project. Wire format is string-keyed (every

@@ -85,7 +85,11 @@ class InvalidWebhook(OrangeCheckError):
 
 @dataclass(frozen=True)
 class Session:
-    """A verified sign-in. ``did_oc`` is the person; ``sub`` is their account id."""
+    """A verified sign-in. ``did_oc`` is the person: key your user records on it.
+
+    ``sub`` is ochk.io's internal id for the account, for its list of ended
+    sessions. It is not the ``sub`` a webhook names the person by.
+    """
 
     sub: str
     did_oc: str
