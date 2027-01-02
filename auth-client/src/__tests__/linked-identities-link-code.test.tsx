@@ -25,12 +25,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 type Mail = { to: string; kind: 'sign-in code' | 'sign-in link' | 'link code' };
 let mailbox: Mail[];
 let linked: Array<{ email: string; token: string }>;
+/** Why ochk.io refuses to send a code yet; null: it sends. */
+let refuses: string | null;
 
 // ochk.io as far as these forms reach it. An address held after wrong codes
 // gets a sign-in link from the sign-in start, and nothing from the link start.
 beforeEach(() => {
     mailbox = [];
     linked = [];
+    refuses = null;
     globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
         const path = new URL(String(url)).pathname;
         const body = (init?.body ? JSON.parse(String(init.body)) : {}) as { email?: string; token?: string };
@@ -41,6 +44,7 @@ beforeEach(() => {
         }
         if (path === '/api/auth/link/email-code') {
             if (init?.credentials !== 'include') return json({ ok: false, reason: 'not_authenticated' }, 401);
+            if (refuses) return json({ ok: false, reason: refuses }, 401);
             if (body.email === HELD) return json({ ok: false, reason: 'otp_wrong_code_cap', retry_at: RETRY }, 429);
             mailbox.push({ to: body.email ?? '', kind: 'link code' });
             return json({ ok: true, token: `link:${body.email}` });
@@ -77,6 +81,31 @@ describe('OcLinkedIdentities · the code that links an email', () => {
         });
         expect(linked).toEqual([{ email: 'new@example.com', token: 'link:new@example.com' }]);
         expect(document.querySelector('[data-oc-li-form="email"]')).toBeNull();
+    });
+
+    it('goes to confirm who they are when ochk.io asks for that first, and no code is sent', async () => {
+        const original = window.location;
+        const assign = vi.fn();
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            value: { ...original, href: 'https://me.ochk.io/settings', assign },
+        });
+        try {
+            refuses = 'sudo_required';
+            await addEmail('new@example.com');
+            expect(assign).toHaveBeenCalledOnce();
+            expect(String(assign.mock.calls[0]![0])).toContain('/sudo');
+            expect(screen.queryByRole('alert')).toBeNull();
+            cleanup();
+            // Confirmed as another account than this tab's: said here, since going there again can't help.
+            refuses = 'sudo_account_mismatch';
+            await addEmail('new@example.com');
+            expect(assign).toHaveBeenCalledOnce();
+            expect(screen.getByRole('alert').textContent).toContain('Switch this tab to that account first');
+            expect(mailbox).toEqual([]);
+        } finally {
+            Object.defineProperty(window, 'location', { configurable: true, value: original });
+        }
     });
 
     it('a held address is mailed nothing, and the form says when it frees and offers the wallet', async () => {
