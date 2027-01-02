@@ -493,7 +493,8 @@ export interface WebhookPayload extends BillableEvent {
      *  same in every event, and another at every other project. Key your user
      *  records on `did_oc`, which sign-in gives you, and keep this beside it to
      *  match a webhook to its user. It changes when the person merges two
-     *  accounts; `matchMergedUser` finds their row then. */
+     *  accounts. Keep each session's `rh` with the user too: after a merge
+     *  `matchMergedUser` finds their row by it. */
     sub: string;
     /** Resolved scoped fields · only present for scopes the user has
      *  granted to this project. Wire format is string-keyed (every

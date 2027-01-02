@@ -22,8 +22,8 @@ All notable changes to the **`orangecheck`** Python package. Follows
 
 ### Changed
 
-- `Session`'s description says to key your user records on `did_oc`, and what
-  its `sub` is. Nothing it holds has changed.
+- `Session`'s description says to key your user records on `did_oc` and keep
+  each session's `rh`, and what its `sub` is. Nothing it holds has changed.
 
 ## [3.25.0] — 2026-12-04
 

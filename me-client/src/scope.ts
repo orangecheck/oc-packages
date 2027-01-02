@@ -145,7 +145,9 @@ export interface GrantedOptions {
 export interface GrantedResult {
     /** Your project's own id for the person, the one webhooks name them by.
      *  Keep it beside their `did_oc`, which is what to key your user records
-     *  on. It is not the sign-in token's `sub`. */
+     *  on. It is not the sign-in token's `sub`. Keep each
+     *  session's `rh` with the user too: after a merge `matchMergedUser` finds
+     *  their row by it. */
     sub: string;
     /** Scopes the user has actively granted to this project. Subset of
      *  the requested scopes, filtered for not-revoked + not-expired. */
