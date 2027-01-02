@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The family menu says what ochk.app is for: "Sign in with Bitcoin, for
+  everyone."
+
 ## [2.23.0] — 2027-01-01
 
 - `AppShell` takes `up`, the page above this one. Below lg its place strip is

@@ -68,7 +68,7 @@ export const SITE_KIT_SITES = {
     },
     'oc-app-web': {
         file: 'src/pages/api/og.ts @ 4182836c',
-        options: { defaultTitle: 'Sign in · Back it · Get paid · Own it', eyebrow: 'One account, with Bitcoin behind it', host: 'ochk.app', tone: 'paper' },
+        options: { defaultTitle: 'Sign in · Make it yours · Use it everywhere', eyebrow: 'Sign in with Bitcoin, for everyone', host: 'ochk.app', tone: 'paper' },
     },
     'oc-attest-web': {
         file: 'src/pages/api/og/index.tsx @ 42355d2c',

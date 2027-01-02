@@ -56,7 +56,7 @@ export const PublicFrame: StoryObj = {
             />
             <div className="oca-container py-32 text-center oca-body">Page content</div>
             <SiteFooter
-                fineprint="Sign in. Back it. Get paid. Own it."
+                fineprint="Sign in. Make it yours. Use it everywhere."
                 columns={[
                     { heading: 'Product', links: [{ href: '/how', label: 'How it works' }, { href: '/apps', label: 'For apps' }] },
                     { heading: 'Trust', links: [{ href: '/today', label: "What's true today" }, { href: '/custody', label: 'Who holds what' }] },
@@ -525,7 +525,7 @@ export const ProductFooter: StoryObj = {
                 ]}
                 family
                 legal={SELF_HOSTED_LEGAL_LINKS}
-                fineprint="Sign in. Back it. Get paid. Own it."
+                fineprint="Sign in. Make it yours. Use it everywhere."
             />
         </div>
     ),
@@ -589,9 +589,9 @@ export const SignIn: StoryObj = {
             caption={
                 <>
                     <p className="oca-display-3">
-                        One account, with <Accent>Bitcoin</Accent> behind it.
+                        Sign in with <Accent>Bitcoin</Accent>, for everyone.
                     </p>
-                    <p className="text-[0.9375rem] text-oca-ink-muted">Sign in. Back it. Get paid. Own it.</p>
+                    <p className="text-[0.9375rem] text-oca-ink-muted">Sign in. Make it yours. Use it everywhere.</p>
                 </>
             }
         >
