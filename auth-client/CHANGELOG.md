@@ -9,6 +9,8 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+## [2.54.2] — 2027-01-02
+
 ### Changed
 
 - `<OcLinkedIdentities>` takes the person to confirm it's them when ochk.io
