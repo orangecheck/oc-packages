@@ -9,6 +9,12 @@ this file tracks the package's TS / Node / runtime API surface.
 
 ## [Unreleased]
 
+### Changed
+
+- `<OcLinkedIdentities>` takes the person to confirm it's them when ochk.io
+  asks for that before it sends the code that links an email, as it already did
+  at the last step.
+
 ## [2.54.1] — 2027-01-01
 
 ### Changed

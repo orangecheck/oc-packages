@@ -616,6 +616,12 @@ function EmailLinkForm({
                 reason?: string;
                 retry_at?: unknown;
             };
+            // ochk.io asks who you are before it sends a code.
+            if (handleSudoRequired(j, { purpose: 'link an email' })) return;
+            if (isSudoAccountMismatch(j)) {
+                setErr(SUDO_ACCOUNT_MISMATCH_MESSAGE);
+                return;
+            }
             if (!r.ok || !j.token) {
                 const reason = j.reason ?? `http_${r.status}`;
                 throw new Error(capText(reason, j.retry_at, 'link a Bitcoin wallet instead') ?? reason);
