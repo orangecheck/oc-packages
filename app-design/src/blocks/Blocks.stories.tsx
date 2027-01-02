@@ -205,7 +205,7 @@ export const Path: StoryObj = {
     render: () => (
         <div className="bg-background p-6 md:p-16">
             <div className="mx-auto max-w-[36rem]">
-                <StepPath current={2} steps={[{ label: 'Sign in' }, { label: 'Back it' }, { label: 'Get paid' }, { label: 'Own it' }]} />
+                <StepPath current={2} steps={[{ label: 'Sign in' }, { label: 'Make it yours' }, { label: 'Back it' }, { label: 'Get paid' }]} />
             </div>
         </div>
     ),

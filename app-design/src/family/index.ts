@@ -132,7 +132,7 @@ export const FAMILY: readonly FamilySite[] = [
         label: 'ochk.app',
         href: OCHK_APP,
         group: 'orangecheck',
-        line: 'One account, with Bitcoin behind it.',
+        line: 'Sign in with Bitcoin, for everyone.',
         status: 'testing',
     },
     {
